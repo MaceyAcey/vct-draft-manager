@@ -596,7 +596,7 @@ img.flag{width:20px;height:20px;object-fit:contain;vertical-align:-5px;margin-ri
 .row:has(>.pills)>select,.row:has(>.pills)>label>select{padding-right:30px}
 .row:has(>.pills)>input::placeholder{font-weight:600}
 .pills button{height:38px}
-.admL{display:grid;gap:6px;margin-top:10px}.aedG{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.aedF{display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:var(--card2)}.aedF span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}.aedF input{width:100%;font-size:18px;font-weight:700;padding:4px 6px}.aedF b{font-size:18px;padding:6px 0}.aedO{font-size:13px;color:var(--mute);margin:8px 0 12px;font-weight:600;letter-spacing:.06em}.aedO b{font-size:34px;color:var(--acc);margin-left:8px;letter-spacing:0}.admR{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--card2)}.admR b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.admR button{min-height:32px;padding:4px 10px;font-size:12.5px}
+.admL{display:grid;gap:6px;margin-top:10px}.agPk{display:grid;gap:10px;margin-top:6px}.agPkR{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.agPkB{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;min-width:64px;border-radius:10px;background:var(--card2);border:1px solid transparent;opacity:.45}.agPkB small{font-size:11px;color:var(--mute)}.agPkB.agOn{opacity:1;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--card2))}.agPkB.agOn small{color:#fff}.aedG{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.aedF{display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:var(--card2)}.aedF span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}.aedF input{width:100%;font-size:18px;font-weight:700;padding:4px 6px}.aedF b{font-size:18px;padding:6px 0}.aedO{font-size:13px;color:var(--mute);margin:8px 0 12px;font-weight:600;letter-spacing:.06em}.aedO b{font-size:34px;color:var(--acc);margin-left:8px;letter-spacing:0}.admR{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--card2)}.admR b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.admR button{min-height:32px;padding:4px 10px;font-size:12.5px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1023,7 +1023,7 @@ const baseDefault=()=>({teams:Object.fromEntries(TEAMS.map(t=>[t[0],t[6].map(n=>
 // and potential. Pros get them when a new game is built; free agents get them in the pool itself.
 function applyProEdits(S0){const E=(BASEROS&&BASEROS.edits)||{};if(!BASEROS)return;const C=S0.cvRef||S0.cv||CV0;for(const p of Object.values(S0.players)){if(p.trial)continue;const k=p.fa?'f:'+p.vid:'n:'+p.name,cu=p.fa&&cuGet(p.vid),e=cu||E[k]?Object.assign({},cu?{d:cu.d,bb:cu.bb,dp:cu.dp}:{},E[k]||{}):null;if(e)edApply(p,e,C)}}
 // Typed overalls are on the displayed scale, so they are turned into raw attributes on the game's rating curve C.
-function edApply(p,e,C){if(e.d){const r=edRaw(e.d,C||CV0);for(const [k] of ATTRS)if(Number.isFinite(r[k]))p[k]=r[k]}if(Array.isArray(e.bb)&&e.bb.length===3)p.bb=e.bb.slice();
+function edApply(p,e,C){if(Array.isArray(e.ag)){const a=e.ag.filter(x=>ALLAG.includes(x)).slice(0,5);if(a.length)p.ag=a}if(ROLES.includes(e.role))p.role=e.role;if(e.d){const r=edRaw(e.d,C||CV0);for(const [k] of ATTRS)if(Number.isFinite(r[k]))p[k]=r[k]}if(Array.isArray(e.bb)&&e.bb.length===3)p.bb=e.bb.slice();
   if(Number.isFinite(e.dp)){p.dp=clamp(Math.round(e.dp),1,99);if(p.id){const c=S;if(!c)S={cv:C||CV0};try{p.pot=Math.max(ovr(p),Math.round(invO(p.dp)))}finally{S=c}}}}
 // Raw attributes for displayed ones: all attributes share the overall's curve offset, so solve the overall once.
 function edRaw(D,C){const W=ATTRS.reduce((x,[k])=>x+OVW[k]*(+D[k]||0),0);let lo=0,hi=130;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(cvI(C,m)<W)lo=m;else hi=m}
@@ -1036,8 +1036,8 @@ function faCustom(s){const L=CUSTOM();if(!L.length)return;const C=(s&&(s.cvRef||
   for(const c of L){if(!c||!REG[c.reg]||!ROLES.includes(c.role)||!c.d)continue;const f={vid:String(c.vid),name:String(c.name).slice(0,24),flag:FLAGS.has(c.flag)?c.flag:'un',tag:String(c.tag||'').slice(0,8),reg:c.reg,ev:'custom',role:c.role,ag:cuAg(c),maps:0,rt:null,acs:null,kd:0,...edRaw(c.d,C),cu:1};
     if(Array.isArray(c.bb))f.bb=c.bb.slice();if(Number.isFinite(c.dp))f.dp=c.dp;f.ovr=ovr(f);f._m={a:clamp(+c.age||20,14,45),pot:f.ovr};FA.push(f)}}
 function faApplyEdits(s){const E=(BASEROS&&BASEROS.edits)||{},C=(s&&(s.cvRef||s.cv))||baseCurve();for(const f of FA){if(f.rk)continue;const e=E['f:'+f.vid];
-  if(!e&&!f._orig)continue;if(!f._orig){f._orig={bb:f.bb,dp:f.dp};for(const [k] of ATTRS)f._orig[k]=f._b0&&f._b0[k]!=null?f._b0[k]:f[k]}
-  const o=f._orig;for(const [k] of ATTRS)if(o[k]!=null)f[k]=o[k];if(o.bb)f.bb=o.bb;else delete f.bb;if(o.dp!=null)f.dp=o.dp;else delete f.dp;
+  if(!e&&!f._orig)continue;if(!f._orig){f._orig={bb:f.bb,dp:f.dp,ag:f.ag.slice(),role:f.role};for(const [k] of ATTRS)f._orig[k]=f._b0&&f._b0[k]!=null?f._b0[k]:f[k]}
+  const o=f._orig;for(const [k] of ATTRS)if(o[k]!=null)f[k]=o[k];if(o.ag)f.ag=o.ag.slice();if(o.role)f.role=o.role;if(o.bb)f.bb=o.bb;else delete f.bb;if(o.dp!=null)f.dp=o.dp;else delete f.dp;
   if(e)edApply(f,e,C);if(f._b0)for(const k in f._b0)f._b0[k]=f[k];f.ovr=ovr(f);if(!e)delete f._orig}}
 // The rating curve a brand-new game starts on (base rosters, before free agency): what the admin editor shows.
 let BCV=null,BCVK='';
@@ -2947,7 +2947,7 @@ async function areReset(){ADMMSG='';try{const hasE=BASEROS&&BASEROS.edits&&Objec
 // ---------- admin player editor ----------
 // Edits are stored on the base scale (the game's starting rating curve, CV0): the admin types the overalls players see,
 // and they are turned back into raw attributes here. Saving writes only the edits, so unsaved roster changes stay pending.
-let AEDK=null,ADMTAB='people',AED=null;
+let AEDAG=[],AEDK=null,ADMTAB='people',AED=null;
 const edDisp=(p,C)=>{const e=eovr(p),o=cvI(C,e)-e;const a={};for(const [k] of ATTRS)a[k]=clamp(Math.round((p[k]??0)+o),1,99);return a};
 const edOvr=(p,C)=>clamp(Math.round(cvI(C,eovr(p))),1,99);
 const edTag=k=>BASEROS&&BASEROS.edits&&BASEROS.edits[k]?'<span class="note" style="color:var(--acc)">edited</span>':'';
@@ -2955,7 +2955,7 @@ const edTag=k=>BASEROS&&BASEROS.edits&&BASEROS.edits[k]?'<span class="note" styl
 function edProto(key){const C=baseCurve(),s0=S;S={players:{},season:2027,cv:C};try{let p=null;
   if(key.startsWith('n:')){const nm=key.slice(2);for(const t of TEAMS){const i=t[6].findIndex(n=>(typeof n==='object'?n.trial:n)===nm);if(i>=0){p=mkPro(t[0],t[4],i,t[6][i]);break}}
     if(!p)return null;initMeta(p);p.src='Pro'}
-  else{const f=FAMAP.get(key.slice(2));if(!f||f.rk)return null;p={...f};delete p._b0;delete p._orig;if(f._orig){for(const [k] of ATTRS)if(f._orig[k]!=null)p[k]=f._orig[k];if(f._orig.bb)p.bb=f._orig.bb;else delete p.bb;if(f._orig.dp!=null)p.dp=f._orig.dp;else delete p.dp}else if(f._b0)Object.assign(p,f._b0);
+  else{const f=FAMAP.get(key.slice(2));if(!f||f.rk)return null;p={...f};delete p._b0;delete p._orig;if(f._orig){for(const [k] of ATTRS)if(f._orig[k]!=null)p[k]=f._orig[k];if(f._orig.bb)p.bb=f._orig.bb;else delete p.bb;if(f._orig.dp!=null)p.dp=f._orig.dp;else delete p.dp;if(f._orig.ag)p.ag=f._orig.ag.slice();if(f._orig.role)p.role=f._orig.role}else if(f._b0)Object.assign(p,f._b0);
     p.ovr=ovr(p);p.age=faMeta(p).age;p.src=(f.cu?'Added player · ':'Free agent · ')+(REG[f.reg]||f.reg);p.cu=f.cu}
   p.C=C;p.D0=p.cu&&cuGet(p.vid)?{...cuGet(p.vid).d}:edDisp(p,C);p.o0=p.cu?edOvr(edRaw(p.D0,C),C):edOvr(p,C);p.bb0=devPct(p);p.dp0=dpot(p);return p}finally{S=s0}}
 function edRead(){const D={};for(const [k] of ATTRS){const v=+(($('aed_'+k)||{}).value);if(!Number.isFinite(v)||v<1||v>99)return{err:'Each overall has to be a number from 1 to 99.'};D[k]=Math.round(v)}
@@ -2971,14 +2971,21 @@ async function edSave(key,e,fn){ADMMSG='';try{const B=JSON.parse(JSON.stringify(
     if(FAREADY)injectRookies(S);
     if(fn){ADMMSG=typeof fn.msg==='string'?fn.msg:'Saved.'}else{const p=edProto(key);ADMMSG=(e?'Saved ':'Reset ')+(p?p.name:'player')+'. New games use '+(e?'these ratings.':'the original ratings.')}}
   catch(x){ADMMSG='Saving did not work: '+((x&&x.message)||'unknown error')}render();window.scrollTo(0,0)}
+// Agent picker: up to 5 agents, in the order picked (the first ones are the player's main agents).
+function agPick(){return `<p class="note" style="margin:6px 0">Pick up to 5 agents, mains first. Picked: <b id="aed_agn">${AEDAG.length}</b>/5 <span id="aed_agl">${AEDAG.map(esc).join(', ')}</span></p>
+  <div class="agPk">${Object.entries(AG).map(([r,L])=>`<div><div class="lbl">${r}</div><div class="agPkR">${L.map(a=>`<button class="agPkB ${AEDAG.includes(a)?'agOn':''}" data-aedag="${esc(a)}" title="${esc(a)}">${agIcon(a)}<small>${esc(a)}</small></button>`).join('')}</div></div>`).join('')}</div>`}
+function agPickTog(a,btn){const i=AEDAG.indexOf(a);if(i>=0)AEDAG.splice(i,1);else if(AEDAG.length<5)AEDAG.push(a);else{const m=$('aed_msg');if(m)m.textContent='A player can have at most 5 agents. Remove one first.';return}
+  const m=$('aed_msg');if(m)m.textContent='';btn.classList.toggle('agOn',AEDAG.includes(a));const n=$('aed_agn'),l=$('aed_agl');if(n)n.textContent=AEDAG.length;if(l)l.textContent=AEDAG.join(', ')}
 function edView(){const p=edProto(AED);if(!p)return `<div class="panel"><p class="note">That player could not be found.</p><button data-act="aedback">Back</button></div>`;
-  const ed=BASEROS&&BASEROS.edits&&BASEROS.edits[AED],D=ed&&ed.d?ed.d:p.D0,bb=ed&&ed.bb||p.bb0,dp=ed&&Number.isFinite(ed.dp)?ed.dp:p.dp0,o=ed&&ed.d?edOvr(edRaw(D,p.C),p.C):p.o0;AEDK={D:{...D},o,hasD:!!(ed&&ed.d)};
+  const ed=BASEROS&&BASEROS.edits&&BASEROS.edits[AED],D=ed&&ed.d?ed.d:p.D0,bb=ed&&ed.bb||p.bb0,dp=ed&&Number.isFinite(ed.dp)?ed.dp:p.dp0,o=ed&&ed.d?edOvr(edRaw(D,p.C),p.C):p.o0;AEDK={D:{...D},o,hasD:!!(ed&&ed.d)};AEDAG=(ed&&Array.isArray(ed.ag)?ed.ag:p.ag||[]).filter(x=>ALLAG.includes(x)).slice(0,5);const role=ed&&ROLES.includes(ed.role)?ed.role:p.role;
   const inp=(id,v,lbl)=>`<label class="aedF"><span>${lbl}</span><input id="${id}" type="number" min="0" max="99" value="${v}" inputmode="numeric"></label>`;
   return `<div class="panel"><div class="row" style="gap:10px;align-items:center">${flag(p.flag)}<h2 style="margin:0">${esc(p.name)}</h2><span class="note">${esc(p.role||'')} · ${esc(p.src)} · age ${p.age??'?'}${ed?' · edited':''}</span></div>
     <p class="note">Overalls are the numbers players see when a new game starts. Changes apply to new games, solo and shared; games already running keep their players.</p>
     <div class="aedO">OVR <b id="aed_o">${o}</b></div>
     <div class="lbl">Overalls</div><div class="aedG">${ATTRS.map(([k,l])=>inp('aed_'+k,D[k],l)).join('')}</div>
     <div class="lbl" style="margin-top:14px">Potential and development</div><div class="aedG">${inp('aed_dp',dp,'Potential')}${inp('aed_b',bb[0],'Boom %')}<label class="aedF"><span>Average %</span><b id="aed_avg">${bb[1]}%</b></label>${inp('aed_u',bb[2],'Bust %')}</div>
+    <div class="lbl" style="margin-top:14px">Role and agents</div><div class="aedG" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))"><label class="aedF"><span>Role</span><select id="aed_role">${ROLES.map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')}</select></label></div>
+    ${agPick()}
     <p class="note" id="aed_msg" style="color:#ff8a8a;min-height:18px"></p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="pri" data-act="aedsave">Save player</button>${ed?'<button data-act="aedreset">Reset to original</button>':''}${p.cu?'<button data-act="cudel">Delete player</button>':''}<button data-act="aedback">Back</button></div></div>`}
 let AFV={reg:'all',role:'all',ctry:'all',sort:'ovr',q:'',page:0};
@@ -3146,6 +3153,7 @@ app.addEventListener('click',e=>{
   const pr=e.target.closest('[data-prof]');if(pr&&S){e.preventDefault();const [k,...r]=pr.dataset.prof.split(':');const id=r.join(':');if((k==='t'&&S.teams[id])||(k==='p'&&S.players[id])||(k==='f'&&FAMAP.has(id))){PSTACK.push({prof:VIEWP,msel:MSEL,tab:S.tab,y:window.scrollY||0});VIEWP={k,id};render();window.scrollTo(0,0)}return}
   const mc=e.target.closest('[data-match]');if(mc&&S){if(!MSEL)MRETY=VIEWP?0:window.scrollY||0;MRET=S.tab==='home'&&!VIEWP?'home':MSEL?MRET:null;VIEWP=null;const [ev,m]=mc.dataset.match.split('|');const E=S.events[ev],M=E&&E.m[m];if(M&&(M.res||(src(E,M.a)&&src(E,M.b)))){MSEL={ev,m};MTAB=0;S.tab='event';render();window.scrollTo(0,0)}return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.aedag){agPickTog(d.aedag,b);return}
   if(d.aed){AED=d.aed;ADMMSG='';render();window.scrollTo(0,0);return}
   if(d.afreg){AFV.reg=d.afreg;AFV.page=0;render();return}
   if(d.afpage!=null&&d.afpage!==''){AFV.page=+d.afpage;render();window.scrollTo(0,0);return}
@@ -3219,7 +3227,7 @@ app.addEventListener('click',e=>{
   if(a==='admclose'){SHOWADMIN=false;AED=null;render();return}
   if(a.startsWith('adm_')){ADMTAB=a.slice(4);AED=null;ADMMSG='';render();window.scrollTo(0,0);return}
   if(a==='aedback'){AED=null;render();return}
-  if(a==='aedsave'&&AED){const r=edRead();if(r.err){const m=$('aed_msg');if(m)m.textContent=r.err;return}edSave(AED,Object.assign(r.d?{d:r.d}:{},{bb:r.bb,dp:r.dp}));return}
+  if(a==='aedsave'&&AED){const r=edRead();if(r.err){const m=$('aed_msg');if(m)m.textContent=r.err;return}if(!AEDAG.length){const m=$('aed_msg');if(m)m.textContent='Pick at least one agent.';return}const ro=(($('aed_role')||{}).value);edSave(AED,Object.assign(r.d?{d:r.d}:{},{bb:r.bb,dp:r.dp,ag:AEDAG.slice(),...(ROLES.includes(ro)?{role:ro}:{})}));return}
   if(a==='aedreset'&&AED){edSave(AED,null);return}
   if(a==='cuvlr'){vlrFill();return}
   if(a==='cunew'){AED='new';AEDK=null;CUAG=null;ADMMSG='';render();window.scrollTo(0,0);return}
