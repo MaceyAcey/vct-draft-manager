@@ -1014,6 +1014,21 @@ function renderSaves(){
   shell(side,main)}
 function load(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):null}catch(e){return null}}
 
+// ---------- base rosters (set by admins on the hosted site) ----------
+// BASEROS = {teams:{teamId:[{n:proName} | {f:freeAgentVid}, ...]}} for all 32 teams. A new game builds the usual rosters,
+// then moves players to match it: pros left out of every list start as free agents, and free agents listed are signed.
+let BASEROS=(()=>{try{const v=JSON.parse(localStorage.getItem('vdm-base')||'null');return v&&v.teams?v:null}catch(e){return null}})();
+const baseDefault=()=>({teams:Object.fromEntries(TEAMS.map(t=>[t[0],t[6].map(n=>({n:typeof n==='object'?n.trial:n}))]))});
+function applyBase(S0){const B=BASEROS;if(!B||!B.teams)return;const byName={};for(const p of Object.values(S0.players))if(!(p.name in byName))byName[p.name]=p.id;
+  const used=new Set();
+  for(const [tid,T] of Object.entries(S0.teams)){const L=B.teams[tid];if(!Array.isArray(L))continue;const ids=[];
+    for(const e of L.slice(0,ROSTERMAX)){let pid=null;
+      if(e&&typeof e.n==='string'&&byName[e.n])pid=byName[e.n];
+      else if(e&&typeof e.f==='string'){const fr=FAMAP.get(e.f);if(fr){pid=faId(fr.vid);const fm=faMeta(fr);if(!S0.players[pid])S0.players[pid]={age:fm.age,pot:fm.pot,id:pid,team:tid,name:fr.name,flag:fr.flag,fa:true,vid:fr.vid,tag:fr.tag,from:fr.reg,ev:fr.ev,role:fr.role,ag:fr.ag.slice(),aim:fr.aim,util:fr.util,iq:fr.iq,hsr:fr.hsr,ent:fr.ent,dmg:fr.dmg,clu:fr.clu,st:{m:0,k:0,d:0,a:0},t1:true}}}
+      if(pid&&!used.has(pid)){used.add(pid);ids.push(pid)}}
+    T.players=ids;T.starters=ids.slice(0,5)}
+  for(const p of Object.values(S0.players)){if(used.has(p.id)){const T=Object.values(S0.teams).find(t=>t.players.includes(p.id));p.team=T.id;continue}
+    if(p.team&&B.teams[p.team]){if(p.fa){delete S0.players[p.id];continue}p.team=null;p.lastTeam=null;if(p.trial)delete S0.players[p.id]}}}
 function newGame(uid){
   const teams={},players={};
   for(const [id,name,short,reg,base,st,pl,style] of TEAMS){
@@ -1033,6 +1048,7 @@ function newGame(uid){
   for(const id in teams)S.pts[id]=0;
   // Drop any rookie classes left in the free agent pool by a previous save.
   injectRookies(S);
+  applyBase(S);
   // Unfinished rosters: the game signs open-qualifier players for every team except yours, which keeps its open slots for you to fill.
   S.cv=buildCurve(S)||CV0;S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;
   for(const p of Object.values(players))initMeta(p);
@@ -2839,7 +2855,9 @@ function sbInit(){if(!SBCFG)return Promise.resolve(null);if(SBP)return SBP;
     const {data}=await SB.auth.getSession();SBUSER=data&&data.session?data.session.user:null;
     if(/[?&]code=/.test(location.search))history.replaceState(null,'',location.pathname+location.hash);
     SB.auth.onAuthStateChange((ev,ses)=>{const was=SBUSER&&SBUSER.id;SBUSER=ses?ses.user:null;if((SBUSER&&SBUSER.id)!==was){if(SBUSER)setTimeout(sbProfileSync,0);if(MODE==='league')openLeague()}});
-    if(SBUSER)await sbProfileSync();return SB})().catch(e=>{console.error(e);SBP=null;return null});return SBP}
+    baseFetch();if(SBUSER)await sbProfileSync();return SB})().catch(e=>{console.error(e);SBP=null;return null});return SBP}
+async function baseFetch(){if(!SB)return;try{const {data,error}=await SB.from('base_roster').select('data').eq('id','base').maybeSingle();if(error)return;
+  BASEROS=data&&data.data&&data.data.teams?data.data:null;try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(e){}}catch(e){}}
 const sbName=u=>{const m=(u&&u.user_metadata)||{};return String((m.custom_claims&&m.custom_claims.global_name)||m.full_name||m.name||m.user_name||'Player').slice(0,32)};
 async function sbProfileSync(){const u=SBUSER;if(!u)return;const name=sbName(u),av=(u.user_metadata||{}).avatar_url||'';
   try{await SB.from('profiles').upsert({id:u.id,name,avatar:av})}catch(e){}try{const r=await SB.rpc('claim_admin');const was=SBADMIN;SBADMIN=!!(r&&r.data);if(was!==SBADMIN)render()}catch(e){}
@@ -2871,6 +2889,31 @@ async function admLoad(){if(!SB||!SBADMIN)return;ADMD=null;render();
 async function admSet(uid,on){ADMMSG='';try{const r=on?await SB.from('admins').insert({user_id:uid}):await SB.from('admins').delete().eq('user_id',uid);if(r.error)throw r.error;ADMMSG=on?'Admin added.':'Admin removed.'}
   catch(e){ADMMSG='That did not work: '+((e&&e.message)||'unknown error')}await admLoad()}
 async function admKick(uid){ADMMSG='';try{const r=await SB.from('managers').delete().eq('user_id',uid);if(r.error)throw r.error;ADMMSG='Removed from their team.'}catch(e){ADMMSG='That did not work: '+((e&&e.message)||'unknown error')}await admLoad()}
+let ARE=null,ARTEAM='sen',ARQ='';
+function areInit(){ARE=JSON.parse(JSON.stringify(BASEROS&&BASEROS.teams?BASEROS:baseDefault()));for(const t of TEAMS)if(!Array.isArray(ARE.teams[t[0]]))ARE.teams[t[0]]=[]}
+const areKey=e=>e.n?'n:'+e.n:'f:'+e.f;
+function areWhere(e){const k=areKey(e);for(const [tid,L] of Object.entries(ARE.teams))if(L.some(x=>areKey(x)===k))return tid;return null}
+function areInfo(e){if(e.n){const ps=PSTAT[e.n],pr=PROLE[e.n];return{name:e.n,flag:PFLAG[e.n]||'un',role:pr&&pr[0]||'',src:'Pro'+(ps&&ps[4]!=null?' · '+(+ps[4]).toFixed(2)+' R':'')}}
+  const f=FAMAP.get(e.f);return f?{name:f.name,flag:f.flag,role:f.role,src:'Free agent · '+(REG[f.reg]||f.reg)+' · '+dovN(f.ovr)+' OVR'}:{name:'Unknown',flag:'un',role:'',src:''}}
+function areSearch(){const q=ARQ.trim().toLowerCase();if(q.length<2)return[];const out=[];const seen=new Set();
+  for(const t of TEAMS)for(const n of t[6]){const nm=typeof n==='object'?n.trial:n;if(nm.toLowerCase().includes(q)&&!seen.has('n:'+nm)){seen.add('n:'+nm);out.push({n:nm})}}
+  for(const L of Object.values(ARE.teams))for(const e of L)if(e.n&&e.n.toLowerCase().includes(q)&&!seen.has('n:'+e.n)){seen.add('n:'+e.n);out.push({n:e.n})}
+  for(const f of FA){if(out.length>=40)break;if(!f.rk&&f.name.toLowerCase().includes(q)&&!seen.has('f:'+f.vid)){seen.add('f:'+f.vid);out.push({f:f.vid})}}
+  return out.slice(0,12)}
+function areView(){if(!ARE)areInit();const L=ARE.teams[ARTEAM]||[];const T=TEAMS.find(t=>t[0]===ARTEAM);
+  const row=(e,i)=>{const x=areInfo(e);return `<div class="admR">${flag(x.flag)}<b>${esc(x.name)}</b><span class="note">${i<5?'Starter':'Bench'} · ${esc(x.role)} · ${esc(x.src)}</span><button data-areup="${i}" ${i?'':'disabled'}>▲</button><button data-arerm="${i}">Remove</button></div>`};
+  const res=areSearch();
+  return `<div class="panel" style="margin-top:16px"><h2>Starting rosters</h2><p class="note">The rosters every new game starts with, solo and shared. The first 5 start. Players you remove from every team start the game as free agents. Save when you're done.</p>
+  <div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><select id="areteam">${TEAMS.map(t=>`<option value="${t[0]}" ${t[0]===ARTEAM?'selected':''}>${esc(t[1])} (${(ARE.teams[t[0]]||[]).length})</option>`).join('')}</select>
+    <button class="pri" data-act="aresave">Save as base rosters</button><button data-act="areundo">Discard changes</button><button data-act="aredef">Reset to the default rosters</button></div>
+  <div class="lbl">${esc(T?T[1]:ARTEAM)} · ${L.length}/${ROSTERMAX}</div><div class="admL">${L.map(row).join('')||'<p class="note">No players.</p>'}</div>
+  <div class="lbl" style="margin-top:14px">Add a player</div><input id="areq" placeholder="Search pros and free agents by name" value="${esc(ARQ)}" autocomplete="off" style="width:min(420px,100%)">
+  ${res.length?`<div class="admL">${res.map((e,i)=>{const x=areInfo(e),w=areWhere(e);const wt=w&&TEAMS.find(t=>t[0]===w);return `<div class="admR">${flag(x.flag)}<b>${esc(x.name)}</b><span class="note">${esc(x.role)} · ${esc(x.src)}${wt?' · on '+esc(wt[2]):''}</span>${w===ARTEAM?'<span class="note">on this team</span>':`<button data-areadd="${esc(areKey(e))}" ${L.length>=ROSTERMAX?'disabled':''}>${wt?'Move here':'Add'}</button>`}</div>`}).join('')}</div>`:ARQ.trim().length>=2?'<p class="note">No matches.</p>':''}
+  ${BASEROS?'<p class="note" style="margin-top:10px">Custom base rosters are in use.</p>':'<p class="note" style="margin-top:10px">Using the default rosters.</p>'}</div>`}
+async function areSave(){ADMMSG='';try{const {error}=await SB.from('base_roster').upsert({id:'base',data:ARE,updated_at:new Date().toISOString()});if(error)throw error;BASEROS=JSON.parse(JSON.stringify(ARE));try{localStorage.setItem('vdm-base',JSON.stringify(BASEROS))}catch(e){}ADMMSG='Base rosters saved. New games start with them.'}
+  catch(e){ADMMSG='Saving did not work: '+((e&&e.message)||'unknown error')}render();window.scrollTo(0,0)}
+async function areReset(){ADMMSG='';try{const {error}=await SB.from('base_roster').delete().eq('id','base');if(error)throw error;BASEROS=null;try{localStorage.removeItem('vdm-base')}catch(e){}areInit();ADMMSG='Back to the default rosters.'}
+  catch(e){ADMMSG='That did not work: '+((e&&e.message)||'unknown error')}render();window.scrollTo(0,0)}
 function renderAdmin(){
   const side=`${BRAND('Admin')}<nav class="navs"><h4>Admin</h4>${NB('','Back','exit',false,'admclose')}</nav><div class="sidefoot">${profBtn()}</div>`;
   const D=ADMD;let body;
@@ -2886,7 +2929,7 @@ function renderAdmin(){
     </div>
     <div class="panel"><h2>Players</h2><p class="note">Everyone who has logged in with Discord.</p>
       <div class="admL">${D.profiles.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<div class="admR">${av(p.id)}<b>${esc(p.name)}</b><span class="note">${esc(teamOf(p.id)||'No team')}${isA.has(p.id)?' · admin':''}</span>${D.managers[p.id]?`<button data-admkick="${esc(p.id)}">Remove from team</button>`:''}</div>`).join('')||'<p class="note">Nobody yet.</p>'}</div></div></div>`}
-  shell(side,`<div class="head"><div><h1>Admin</h1><p>Only admins can see this page.</p></div><div><button data-act="admreload">Refresh</button></div></div>${body}`)}
+  shell(side,`<div class="head"><div><h1>Admin</h1><p>Only admins can see this page.</p></div><div><button data-act="admreload">Refresh</button></div></div>${body}${D&&!D.err&&FAREADY?areView():''}`)}
 async function openLeague(){
   MODE='league';S=null;LERR='';LG=null;LGready=false;render();
   unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];ME=null;ADMIN=false;MY=null;MGRS={};
@@ -2973,6 +3016,9 @@ app.addEventListener('click',e=>{
   const pr=e.target.closest('[data-prof]');if(pr&&S){e.preventDefault();const [k,...r]=pr.dataset.prof.split(':');const id=r.join(':');if((k==='t'&&S.teams[id])||(k==='p'&&S.players[id])||(k==='f'&&FAMAP.has(id))){PSTACK.push({prof:VIEWP,msel:MSEL,tab:S.tab,y:window.scrollY||0});VIEWP={k,id};render();window.scrollTo(0,0)}return}
   const mc=e.target.closest('[data-match]');if(mc&&S){if(!MSEL)MRETY=VIEWP?0:window.scrollY||0;MRET=S.tab==='home'&&!VIEWP?'home':MSEL?MRET:null;VIEWP=null;const [ev,m]=mc.dataset.match.split('|');const E=S.events[ev],M=E&&E.m[m];if(M&&(M.res||(src(E,M.a)&&src(E,M.b)))){MSEL={ev,m};MTAB=0;S.tab='event';render();window.scrollTo(0,0)}return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.areup!=null&&d.areup!==''&&ARE){const L=ARE.teams[ARTEAM],i=+d.areup;if(i>0&&L[i]){[L[i-1],L[i]]=[L[i],L[i-1]]}render();return}
+  if(d.arerm!=null&&d.arerm!==''&&ARE){ARE.teams[ARTEAM].splice(+d.arerm,1);render();return}
+  if(d.areadd&&ARE){const k=d.areadd,e=k.startsWith('n:')?{n:k.slice(2)}:{f:k.slice(2)};const L=ARE.teams[ARTEAM];if(L.length<ROSTERMAX){for(const tid in ARE.teams)ARE.teams[tid]=ARE.teams[tid].filter(x=>areKey(x)!==k);ARE.teams[ARTEAM].push(e)}render();return}
   if(d.admdel){admSet(d.admdel,false);return}
   if(d.admkick){admKick(d.admkick);return}
   if(d.svload){svLoad(d.svload);return}
@@ -3036,9 +3082,12 @@ app.addEventListener('click',e=>{
   if(a==='pback'){const x=PSTACK.pop();VIEWP=x?x.prof:null;if(x){MSEL=x.msel;S.tab=x.tab}render();scrollBack(x?x.y||0:0);return}
   if(a==='league'){openLeague();return}
   if(a==='dlogin'){sbLogin();return}
-  if(a==='admin'){SHOWADMIN=true;ADMMSG='';admLoad();window.scrollTo(0,0);return}
+  if(a==='admin'){SHOWADMIN=true;ADMMSG='';areInit();admLoad();window.scrollTo(0,0);return}
   if(a==='admclose'){SHOWADMIN=false;render();return}
   if(a==='admreload'){ADMMSG='';admLoad();return}
+  if(a==='aresave'){areSave();return}
+  if(a==='areundo'){areInit();render();return}
+  if(a==='aredef'){areReset();return}
   if(a==='admadd'){const v=$('admsel')&&$('admsel').value;if(v)admSet(v,true);return}
   if(a==='dlogout'){SHOWPROF=false;sbLogout().then(render);return}
   if(a==='dsync'){SHOWPROF=false;PROF=cleanProf({});sbProfileSync().then(render);return}
@@ -3092,6 +3141,7 @@ app.addEventListener('change',e=>{const t=e.target;
   if(t.id==='streg'){STV.reg=t.value==='all'||RK.includes(t.value)?t.value:'all';render();return}
   if(t.id==='stev'){STV.ev=S&&S.events[t.value]?t.value:'all';if(STV.ev!=='all'&&STV.min>3){STV.min=1;STV.minE=false}render();return}
   if(t.id==='farole'&&FAV){FAV.role=ROLES.includes(t.value)?t.value:'all';FAV.page=0;render();return}
+  if(t.id==='areteam'){ARTEAM=TEAMS.some(x=>x[0]===t.value)?t.value:ARTEAM;render();return}
   if(t.id==='factry'&&FAV){FAV.ctry=/^[a-z]{2,3}$/.test(t.value)?t.value:'all';FAV.page=0;render();return}
   if(t.id==='fasort'&&FAV){FAV.sort=['ovr','rt','acs','kd','maps','age','pot','ask',...ATTRS.map(a=>a[0])].includes(t.value)?t.value:'ovr';FAV.dir=1;FAV.us=FAV.sort!=='ovr';FAV.page=0;render();return}
   if(t.dataset.fapg&&FAV){FAV.page=+t.value||0;render();window.scrollTo(0,0);return}
@@ -3103,7 +3153,7 @@ app.addEventListener('change',e=>{const t=e.target;
     const prev=c[pid];const clash=Object.keys(c).find(k=>k!==pid&&c[k]===t.value);if(clash)c[clash]=prev;c[pid]=t.value;T.comps[m]=c;render()}
 });
 let faT=null;
-app.addEventListener('input',e=>{if(e.target.id==='stmin'){const el=e.target,v=el.value.replace(/\D/g,'').slice(0,3);if(el.value!==v)el.value=v;STV.minE=v==='';STV.min=v===''?0:+v;clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('stmin');if(n&&n.setSelectionRange){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},350);return}if(e.target.id==='stq'){STV.q=e.target.value.slice(0,30);clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('stq');if(n&&n.setSelectionRange){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250);return}if(e.target.id!=='faq'||!FAV)return;FAV.q=e.target.value.slice(0,30);FAV.page=0;clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('faq');if(n&&n.setSelectionRange){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)});
+app.addEventListener('input',e=>{if(e.target.id==='areq'){ARQ=e.target.value.slice(0,40);clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('areq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250);return}if(e.target.id==='stmin'){const el=e.target,v=el.value.replace(/\D/g,'').slice(0,3);if(el.value!==v)el.value=v;STV.minE=v==='';STV.min=v===''?0:+v;clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('stmin');if(n&&n.setSelectionRange){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},350);return}if(e.target.id==='stq'){STV.q=e.target.value.slice(0,30);clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('stq');if(n&&n.setSelectionRange){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250);return}if(e.target.id!=='faq'||!FAV)return;FAV.q=e.target.value.slice(0,30);FAV.page=0;clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('faq');if(n&&n.setSelectionRange){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)});
 
 window.claude?.hot?.snapshot?.(()=>MODE==='solo'?S:null);
 function start(data){

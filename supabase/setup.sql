@@ -90,3 +90,17 @@ drop policy if exists "admins remove" on public.admins;
 create policy "admins add"    on public.admins for insert to authenticated with check (public.is_admin());
 create policy "admins remove" on public.admins for delete to authenticated using (public.is_admin() and user_id <> auth.uid());
 grant insert, delete on public.admins to authenticated;
+
+-- Base rosters: the starting rosters for every new game, edited by admins in the admin panel.
+create table if not exists public.base_roster (
+  id text primary key,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.base_roster enable row level security;
+drop policy if exists "base readable"    on public.base_roster;
+drop policy if exists "base admin write" on public.base_roster;
+create policy "base readable"    on public.base_roster for select using (true);
+create policy "base admin write" on public.base_roster for all to authenticated using (public.is_admin()) with check (public.is_admin());
+grant select on public.base_roster to anon, authenticated;
+grant insert, update, delete on public.base_roster to authenticated;
