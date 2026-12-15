@@ -1541,10 +1541,9 @@ function aiMidseason(){for(const T of Object.values(S.teams)){if(isHuman(T.id))c
 let RLC=null;
 function repLvl(){const k=SYEAR()+'|'+S.phase+'|'+(S.off?1:0)+'|'+FA.length;if(RLC&&RLC.k===k&&RLC.s===S)return RLC.v;
   const v=FA.filter(f=>!f.rk&&!faTeam(f.vid)).map(f=>dovN(f.ovr)).concat(proFAs().map(dov)).sort((a,b)=>b-a);const r=v.length?v[Math.min(v.length-1,24)]:72;RLC={k,s:S,v:r};return r}
-// Scale: a top superstar is worth about $1.25M (most of a season's $1.5M budget), and no one more.
-let TVK=11800,TVMAX=1.25e6;
-// Cash counts for less than its face value to a team giving up a player: money can't buy a like-for-like replacement mid-season.
-let CASHW=.5;
+// Scale: a top superstar is worth about $2.5M, and no one more. Cash counts at face value.
+let TVK=23600,TVMAX=2.5e6;
+let CASHW=1;
 function tval(p){if(!p)return 0;const o=ovr(p),d=dov(p),age=p.age??24,pt=dpot(p),R=repLvl();
   const pf=age<=19?.35:age<=21?.3:age<=23?.2:age<=24?.1:0;const eff=d+Math.max(0,pt-d)*pf;
   const af=age<=26?1:age===27?.8:age===28?.65:age===29?.5:age===30?.4:.3;
@@ -1581,7 +1580,7 @@ function tradeEval(a,b,give,get,mA,mB,fair){const A=S.teams[a],B=S.teams[b];cons
   r.recv=give.map(id=>tval(S.players[id])*needMul(B,S.players[id],true)).sort((x,y)=>y-x).reduce((x,v,i)=>x+v*([1,.6,.35][i]??.2),0)+mA*CASHW;
   r.send=get.reduce((x,id)=>x+tval(S.players[id])*needMul(B,S.players[id],false),0)+mB;
   r.gap=Math.round(r.send*1.03-r.recv);
-  if(fair&&r.gap>0){const gv=Math.ceil(r.gap/5000)*5000,cash=Math.ceil(r.gap/CASHW/5000)*5000;r.need=cash;r.why=`${B.short} would want about ${money(gv)} more in value: a better player, or ${money(cash)} more cash (cash counts for half its amount in trades).`;return r}
+  if(fair&&r.gap>0){const gv=Math.ceil(r.gap/5000)*5000,cash=Math.ceil(r.gap/CASHW/5000)*5000;r.need=cash;r.why=`${B.short} would want about ${money(gv)} more in value.`;return r}
   r.ok=true;return r}
 function applyTrade(a,b,give,get,mA,mB){const A=S.teams[a],B=S.teams[b];mA=Math.max(0,+mA||0);mB=Math.max(0,+mB||0);
   const sIn=get.reduce((x,id)=>x+salOf(id),0),sOut=give.reduce((x,id)=>x+salOf(id),0);
