@@ -2982,7 +2982,7 @@ function agPick(){return `<p class="note" style="margin:6px 0">Pick up to 5 agen
   <div class="agPk">${Object.entries(AG).map(([r,L])=>`<div><div class="lbl">${r}</div><div class="agPkR">${L.map(a=>`<button class="agPkB ${AEDAG.includes(a)?'agOn':''}" data-aedag="${esc(a)}" title="${esc(a)}">${agIcon(a)}<small>${esc(a)}</small></button>`).join('')}</div></div>`).join('')}</div>`}
 function agPickTog(a,btn){const i=AEDAG.indexOf(a);if(i>=0)AEDAG.splice(i,1);else if(AEDAG.length<5)AEDAG.push(a);else{const m=$('aed_msg');if(m)m.textContent='A player can have at most 5 agents. Remove one first.';return}
   const m=$('aed_msg');if(m)m.textContent='';btn.classList.toggle('agOn',AEDAG.includes(a));const n=$('aed_agn'),l=$('aed_agl');if(n)n.textContent=AEDAG.length;if(l)l.textContent=AEDAG.join(', ')}
-const edCtrs=()=>[...FLAGS].filter(c=>c!=='un'&&CTRY(c)&&CTRY(c)!==c.toUpperCase()).sort((a,b)=>CTRY(a).localeCompare(CTRY(b)));
+const edCtrs=()=>['un',...[...FLAGS].filter(c=>c!=='un'&&CTRY(c)&&CTRY(c)!==c.toUpperCase()).sort((a,b)=>CTRY(a).localeCompare(CTRY(b)))];
 // Which starting roster a player is on (saved base rosters, or the default ones).
 function edTeamOf(key){const T=(BASEROS&&BASEROS.teams)||baseDefault().teams;for(const [tid,L] of Object.entries(T))if(L.some(x=>(x.n?'n:'+x.n:'f:'+x.f)===key))return tid;return ''}
 function edMove(B,key,tid){if(!B.teams)B.teams=JSON.parse(JSON.stringify(baseDefault().teams));for(const t in B.teams)B.teams[t]=B.teams[t].filter(x=>(x.n?'n:'+x.n:'f:'+x.f)!==key);
@@ -3060,7 +3060,7 @@ function vlrBox(){return `<div class="lbl">Fill from vlr.gg</div><div class="row
 function delView(){const R=[...DELS()];if(!R.length)return '';const nm=k=>k.startsWith('n:')?(BASEROS.edits&&BASEROS.edits[k]&&BASEROS.edits[k].name||k.slice(2))+' · pro':((FAHID.find(f=>'f:'+f.vid===k)||{}).name||'Free agent')+' · free agent';
   return `<div class="panel" style="margin-top:16px"><h2>Deleted players</h2><p class="note">Left out of every new game. Restore to bring them back.</p><div class="admL">${R.map(k=>`<div class="admR"><b>${esc(nm(k))}</b><button data-plrestore="${esc(k)}">Restore</button></div>`).join('')}</div></div>`}
 // Form for adding a brand-new free agent.
-function cuView(){const ctrs=[...FLAGS].filter(c=>c!=='un'&&CTRY(c)&&CTRY(c)!==c.toUpperCase()).sort((a,b)=>CTRY(a).localeCompare(CTRY(b)));
+function cuView(){const ctrs=['un',...[...FLAGS].filter(c=>c!=='un'&&CTRY(c)&&CTRY(c)!==c.toUpperCase()).sort((a,b)=>CTRY(a).localeCompare(CTRY(b)))];
   const inp=(id,v,lbl,t='number')=>`<label class="aedF"><span>${lbl}</span><input id="${id}" type="${t}" ${t==='number'?'min="0" max="99" inputmode="numeric"':'maxlength="24" autocomplete="off"'} value="${esc(String(v))}"></label>`;
   const sl=(id,lbl,opts,v)=>`<label class="aedF"><span>${lbl}</span><select id="${id}">${opts.map(([k,n])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
   return `<div class="panel"><h2>Add a player</h2><p class="note">He joins the free agent pool of every new game, solo and shared. Overalls are the numbers players see when a new game starts.</p>
