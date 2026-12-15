@@ -596,7 +596,7 @@ img.flag{width:20px;height:20px;object-fit:contain;vertical-align:-5px;margin-ri
 .row:has(>.pills)>select,.row:has(>.pills)>label>select{padding-right:30px}
 .row:has(>.pills)>input::placeholder{font-weight:600}
 .pills button{height:38px}
-.admL{display:grid;gap:6px;margin-top:10px}.idchip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.03em;color:var(--ic);background:color-mix(in srgb,var(--ic) 16%,transparent);border:1px solid color-mix(in srgb,var(--ic) 45%,transparent)}.idmk{display:grid;gap:12px}.idh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.idt{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.agPk{display:grid;gap:10px;margin-top:6px}.agPkR{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.agPkB{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;min-width:64px;border-radius:10px;background:var(--card2);border:1px solid transparent;opacity:.45}.agPkB small{font-size:11px;color:var(--mute)}.agPkB.agOn{opacity:1;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--card2))}.agPkB.agOn small{color:#fff}.aedG{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.aedF{display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:var(--card2)}.aedF span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}.aedF input{width:100%;font-size:18px;font-weight:700;padding:4px 6px}.aedF b{font-size:18px;padding:6px 0}.aedO{font-size:13px;color:var(--mute);margin:8px 0 12px;font-weight:600;letter-spacing:.06em}.aedO b{font-size:34px;color:var(--acc);margin-left:8px;letter-spacing:0}.admR{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--card2)}.admR b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.admR button{min-height:32px;padding:4px 10px;font-size:12.5px}
+.admL{display:grid;gap:6px;margin-top:10px}.idchip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.03em;color:var(--ic);background:color-mix(in srgb,var(--ic) 16%,transparent);border:1px solid color-mix(in srgb,var(--ic) 45%,transparent)}.idmk{display:grid;gap:12px}.idmod,.idmt{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700;color:var(--ic);border:1px dashed color-mix(in srgb,var(--ic) 60%,transparent)}.idmt{padding:0 5px;margin-left:2px;font-size:10.5px}.utl{display:inline-flex;width:28px;justify-content:center;font-size:14px;cursor:help}.idh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.idt{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.agPk{display:grid;gap:10px;margin-top:6px}.agPkR{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.agPkB{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;min-width:64px;border-radius:10px;background:var(--card2);border:1px solid transparent;opacity:.45}.agPkB small{font-size:11px;color:var(--mute)}.agPkB.agOn{opacity:1;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--card2))}.agPkB.agOn small{color:#fff}.aedG{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.aedF{display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:var(--card2)}.aedF span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}.aedF input{width:100%;font-size:18px;font-weight:700;padding:4px 6px}.aedF b{font-size:18px;padding:6px 0}.aedO{font-size:13px;color:var(--mute);margin:8px 0 12px;font-weight:600;letter-spacing:.06em}.aedO b{font-size:34px;color:var(--acc);margin-left:8px;letter-spacing:0}.admR{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--card2)}.admR b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.admR button{min-height:32px;padding:4px 10px;font-size:12.5px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1558,42 +1558,90 @@ const salOf=id=>{const p=S.players[id]||{};return p.acad&&!p.team?(demCon(p)?p.c
 const inAcad=(T,id)=>!!(T.acad&&T.acad.ids.includes(id));
 const owns=(T,id)=>T.players.includes(id)||inAcad(T,id);
 // ---------- team identities ----------
-// Every AI team picks a trade identity at the start of each split (Kickoff, Stage 1 Cup, Stage 2 Cup, offseason), or none.
+// Every AI team picks a trade identity at the start of each split (Kickoff, Stage 1 Cup, Stage 2 Cup, offseason).
+// Some teams also get a modifier that sharpens their identity (All-in, Fire sale...). Each team also has untouchables it will never trade.
 // The identity changes how much of a premium it wants on a deal (the "markup"), and which AI teams go shopping.
 const IDN={buy:['Buying','Looking to upgrade. Happy to give a lower player plus cash for a better one.'],
   sell:['Selling','Wants cash. Moves players for money more easily and is slow to spend its own.'],
   cont:['Contending','Thinks this roster can win now. Only takes a deal that is too good to pass up, above all for a starter.'],
+  retool:['Retooling','A good team reshuffling. Swaps players of similar value for a better fit and would rather not add cash.'],
   rebuild:['Rebuilding','Getting younger. Moves older players and likes young players and academy prospects.'],
   dev:['Developing','Giving its young core time to grow. Won\'t move young talent cheaply and doesn\'t want older players.']};
-const IDCOL={buy:'#7dd87d',sell:'#f2b35a',cont:'#e86a6a',rebuild:'#6ab0f2',dev:'#b48cf0'};
+const IDCOL={buy:'#7dd87d',sell:'#f2b35a',cont:'#e86a6a',retool:'#5fd6c8',rebuild:'#6ab0f2',dev:'#b48cf0'};
+const IDK=['buy','sell','cont','retool','rebuild','dev'];
+// Modifiers: [name, identity, description].
+const IDM={allin:['All-in','buy','Going for it this split. Overpays for a player who makes it better and will even give up young talent.'],
+  bargain:['Bargain hunting','buy','Tight budget. Wants upgrades but hates sending cash.'],
+  firesale:['Fire sale','sell','Over or near its budget. Takes almost any deal that lowers its payroll.'],
+  expiring:['Clearing expiring deals','sell','Moves players on their last contract year cheaply, but not the rest.'],
+  lockedin:['Locked in','cont','Top of the region. Will not move a starter at all.'],
+  missing:['One piece away','cont','Pays more for a clear upgrade on its weakest starter.'],
+  roleswap:['Role swap','retool','Missing a role. Pays more for a player who fills it.'],
+  shakeup:['Shake-up','retool','Underperforming. Open to moving a starter for the right return.'],
+  youth:['Youth movement','rebuild','Moving everyone 27 or older, and won\'t take older players back.'],
+  prospects:['Prospect hunting','rebuild','Pays more for players 20 and under and academy prospects.'],
+  patient:['Patient','dev','Won\'t trade any of its young core.'],
+  mentor:['Mentor search','dev','Wants one strong veteran to guide the young core.']};
 const splitKey=()=>SYEAR()+':'+(S.off?'off':S.phase<=1?'kick':S.phase<=3?'cup1':'cup2');
 const splitName=()=>S.off?'Offseason':S.phase<=1?'Kickoff':S.phase<=3?'Stage 1 Cup':'Stage 2 Cup';
-function identOf(T){if(!T||isHuman(T.id))return null;const k=splitKey();if(!S.idt||S.idt.k!==k)S.idt={k,m:{}};
-  if(!(T.id in S.idt.m))S.idt.m[T.id]=pickIdent(T,k);return S.idt.m[T.id]}
+function idState(){const k=splitKey();if(!S.idt||S.idt.k!==k||S.idt.v!==2)S.idt={k,v:2,m:{},x:{},u:{}};return S.idt}
+function identOf(T){if(!T||isHuman(T.id))return null;const I=idState();if(!(T.id in I.m)){const [i,x]=pickIdent(T,I.k);I.m[T.id]=i;I.x[T.id]=x}return I.m[T.id]}
+function identMod(T){return identOf(T)?S.idt.x[T.id]||null:null}
+const stRoles=T=>T.starters.map(id=>(S.players[id]||{}).role).filter(Boolean);
+const missRole=T=>{const r=stRoles(T);return r.includes('Flex')?null:['Duelist','Initiator','Controller','Sentinel'].find(x=>!r.includes(x))||null};
 function pickIdent(T,k){const reg=Object.values(S.teams).filter(t=>t.reg===T.reg&&t.starters.length).sort((a,b)=>teamOvr(b)-teamOvr(a));const r=reg.length>1?reg.indexOf(T)/(reg.length-1):.5;
-  const st=T.starters.map(id=>S.players[id]).filter(Boolean),ros=T.players.map(id=>S.players[id]).filter(Boolean);if(!st.length)return null;
+  const st=T.starters.map(id=>S.players[id]).filter(Boolean),ros=T.players.map(id=>S.players[id]).filter(Boolean);if(!st.length)return ['rebuild',null];
   const age=st.reduce((x,p)=>x+(p.age??24),0)/st.length,gap=ros.reduce((x,p)=>x+Math.max(0,dpot(p)-dov(p)),0)/Math.max(1,ros.length);
-  const room=capRoom(T),R=repLvl(),exp=ros.filter(p=>p.con&&p.con.yrs<=1&&dov(p)>=R+2).length,pr=k.endsWith('kick')||k.endsWith('off')?.5:regRank(T),rn=seeded('id'+T.id+k);
+  const early=k.endsWith('kick')||k.endsWith('off');
+  const room=capRoom(T),R=repLvl(),exp=ros.filter(p=>p.con&&p.con.yrs<=1&&dov(p)>=R+2).length,pr=early?.5:regRank(T),rn=seeded('id'+T.id+k);
   const sc={cont:(r<=.15?2.6:r<=.3?.8:0)+(pr<=.2?.8:0),dev:(r>.25?(age<=22&&gap>=5?2.6:age<=23&&gap>=4?1.3:0):0),
-    rebuild:(r>=.65?2:0)+(r>=.65&&age>=25?1:0)+(pr>=.7?.5:0),buy:(room>=450000?1.5:room>=250000?.8:0)+(r>.2&&r<.7?1:0)+(!k.endsWith('kick')&&!k.endsWith('off')&&pr>.2&&pr<.6?.5:0),
-    sell:(room<150000?1.6:0)+(exp>=2?1.6:exp>=1?1:0)+(r>=.4&&r<=.85?.8:0)+(pr>=.55&&!k.endsWith('kick')?1:0)};
-  for(const x in sc)sc[x]+=rn()*1.2;const best=Object.entries(sc).sort((a,b)=>b[1]-a[1])[0];return best[1]>=2.4?best[0]:null}
-// The markup a team wants before it says yes (1 = an even deal), from its identity and what the deal does.
-function identMarkup(B,give,get,mA,mB){const id=identOf(B);let f=1.03;if(!id)return f;const P=x=>S.players[x];
-  const weak=Math.min(...B.starters.map(x=>dov(P(x))));const upgrade=give.some(x=>dov(P(x))>weak),starterOut=get.some(x=>B.starters.includes(x));
+    rebuild:(r>=.65?2:0)+(r>=.65&&age>=25?1:0)+(pr>=.7?.5:0),buy:(room>=450000?1.5:room>=250000?.8:0)+(r>.2&&r<.7?1:0)+(!early&&pr>.2&&pr<.6?.5:0),
+    sell:(room<150000?1.6:0)+(exp>=2?1.6:exp>=1?1:0)+(r>=.4&&r<=.85?.8:0)+(pr>=.55&&!k.endsWith('kick')?1:0),
+    retool:(r>=.1&&r<=.55?2.3:0)+(!early&&pr-r>=.25?1.2:0)+(missRole(T)?.8:0)};
+  for(const x in sc)sc[x]+=rn()*1.2;const id=Object.entries(sc).sort((a,b)=>b[1]-a[1])[0][0];
+  // Modifiers: each has a condition, and even then only some teams take it.
+  const ch=rn(),weak=Math.min(...st.map(dov)),avg=st.reduce((x,p)=>x+dov(p),0)/st.length;let x=null;
+  if(id==='buy')x=!early&&(pr<=.5||k.endsWith('cup2'))&&ch<.75?'allin':room<300000&&ch<.6?'bargain':null;
+  if(id==='sell')x=room<100000&&ch<.8?'firesale':exp>=2&&ch<.6?'expiring':null;
+  if(id==='cont')x=r<=.1&&pr<=.2&&ch<.5?'lockedin':avg-weak>=4&&ch<.65?'missing':null;
+  if(id==='retool')x=missRole(T)&&ch<.7?'roleswap':!early&&pr>=.55&&ch<.7?'shakeup':null;
+  if(id==='rebuild')x=age>=25.5&&ch<.55?'youth':ch<.45?'prospects':null;
+  if(id==='dev')x=ch<.4&&ros.filter(isYoungCore).length>=2?'patient':ch<.8&&!st.some(p=>(p.age??24)>=26)?'mentor':null;
+  return [id,x]}
+const isYoungCore=p=>(p.age??24)<=23&&dpot(p)-dov(p)>=4;
+// Untouchables: the players an AI team will never trade. Its franchise player (86+ or worth $1.2M+), any 88+ or $1.5M+ player (at most 2),
+// plus its young core if it is "Patient" and every starter if it is "Locked in". A rebuilding team keeps only players 25 and under.
+function untouch(T){const M=new Map();if(!T||isHuman(T.id)||!S.teams[T.id])return M;const id=identOf(T),x=identMod(T),I=S.idt;const sig=T.players.join(',')+'|'+T.starters.join(',');
+  if(I.u[T.id]&&I.u[T.id].s===sig)return new Map(I.u[T.id].m);
+  const L=T.players.map(q=>S.players[q]).filter(Boolean).filter(p=>id!=='rebuild'||(p.age??24)<=25).sort((a,b)=>dov(b)-dov(a)||tval(b)-tval(a));
+  if(L[0]&&(dov(L[0])>=86||tval(L[0])>=1.2e6))M.set(L[0].id,'star');
+  for(const p of L.slice(1))if(M.size<2&&(dov(p)>=88||tval(p)>=1.5e6))M.set(p.id,'star');
+  if(x==='patient')for(const p of T.players.map(q=>S.players[q]).filter(Boolean))if(isYoungCore(p)&&!M.has(p.id))M.set(p.id,'patient');
+  if(x==='lockedin')for(const q of T.starters)if(!M.has(q))M.set(q,'locked');
+  I.u[T.id]={s:sig,m:[...M]};return M}
+const isUntouch=(T,id)=>untouch(T).has(id);
+function untouchWhy(T,id){const w=untouch(T).get(id);if(!w)return'';const n=esc((S.players[id]||{}).name||'');
+  return w==='locked'?`${T.short} is locked in and won't move a starter.`:w==='patient'?`${T.short} is being patient and won't trade ${n}.`:`${T.short} won't trade ${n}. He is untouchable.`}
+// The markup a team wants before it says yes (1 = an even deal), from its identity, modifier and what the deal does.
+function identMarkup(B,give,get,mA,mB){const id=identOf(B),x=identMod(B);let f=1.03;if(!id)return f;const P=x=>S.players[x];
+  const weakP=B.starters.map(P).filter(Boolean).sort((a,b)=>dov(a)-dov(b))[0],weak=weakP?dov(weakP):0;const upgrade=give.some(x=>dov(P(x))>weak),starterOut=get.some(x=>B.starters.includes(x));
   const youngIn=give.some(x=>(P(x).age??24)<=22||P(x).acad),oldIn=give.some(x=>(P(x).age??24)>=27),oldOut=get.some(x=>(P(x).age??24)>=27);
-  const youngOut=get.some(x=>{const p=P(x);return (p.age??24)<=23&&dpot(p)-dov(p)>=4});
-  if(id==='buy'){if(upgrade)f*=.88;if(mB>0)f*=.95}
-  if(id==='sell'){if(mA>0)f*=.88;if(mB>0)f*=1.2}
-  if(id==='cont')f*=starterOut?1.3:1.1;
-  if(id==='rebuild'){if(youngIn)f*=.9;if(oldOut)f*=.88;if(oldIn)f*=1.2}
-  if(id==='dev'){if(youngOut)f*=1.4;if(oldIn)f*=1.15}
+  const youngOut=get.some(x=>isYoungCore(P(x)));const sal=ids=>ids.reduce((s,q)=>s+salOf(q),0);
+  if(id==='buy'){if(upgrade)f*=x==='allin'?.75:.88;if(mB>0)f*=x==='bargain'?1.25:.95;if(x==='allin'&&youngOut)f*=.9}
+  if(id==='sell'){if(mA>0)f*=.88;if(mB>0)f*=1.2;if(x==='firesale'&&sal(get)>sal(give))f*=.8;
+    if(x==='expiring')f*=get.length&&get.every(q=>(P(q).con||{}).yrs<=1)?.85:1.1}
+  if(id==='cont'){const fill=x==='missing'&&weakP&&give.some(q=>dov(P(q))>=weak+3&&(P(q).role===weakP.role||P(q).role==='Flex'));f*=starterOut?1.3:fill?.92:1.1}
+  if(id==='retool'){if(give.length&&get.length&&!mA&&!mB)f*=.92;if(mB>0)f*=1.15;const mr=missRole(B);
+    if(x==='roleswap'&&mr&&give.some(q=>P(q).role===mr))f*=.85;if(x==='shakeup'&&starterOut)f*=.9}
+  if(id==='rebuild'){const yIn=x==='prospects'&&give.some(q=>(P(q).age??24)<=20||P(q).acad);if(youngIn)f*=yIn?.8:.9;if(oldOut)f*=x==='youth'?.75:.88;if(oldIn)f*=x==='youth'?1.5:1.2}
+  if(id==='dev'){if(youngOut)f*=1.4;const vet=give.some(q=>(P(q).age??24)>=26&&dov(P(q))>=repLvl()+5);if(oldIn)f*=x==='mentor'&&vet?.92:1.15}
   // Nobody gives a star away at a discount.
   if(get.some(x=>tval(P(x))>=1e6))f=Math.max(f,1.03);
   return f}
-function identMarket(){const ai=Object.values(S.teams).filter(t=>!isHuman(t.id));const g={};for(const t of ai){const id=identOf(t)||'none';(g[id]=g[id]||[]).push(t)}
-  const row=id=>g[id]?`<div class="idrow"><div class="idh">${id==='none'?'<span class="idchip" style="--ic:#8a8a90">No set identity</span>':`<span class="idchip" style="--ic:${IDCOL[id]}">${IDN[id][0]}</span>`}<span class="note">${id==='none'?'Takes a normal, even deal.':esc(IDN[id][1])}</span></div><div class="idt">${g[id].sort((a,b)=>a.reg.localeCompare(b.reg)||a.name.localeCompare(b.name)).map(t=>`<span class="tag">${mini(t.id)}${esc(t.short)}</span>`).join('')}</div></div>`:'';
-  return `<h3 class="mlbl">Trade market · ${splitName()}</h3><div class="panel idmk">${['buy','sell','cont','rebuild','dev','none'].map(row).join('')}<p class="note" style="margin:6px 0 0">Teams pick their identity at the start of each split: Kickoff, Stage 1 Cup, Stage 2 Cup and the offseason.</p></div>`}
+const modChip=T=>{const x=identMod(T);return x?`<span class="idmod" style="--ic:${IDCOL[IDM[x][1]]}" title="${esc(IDM[x][2])}">${IDM[x][0]}</span>`:''};
+function identMarket(){const ai=Object.values(S.teams).filter(t=>!isHuman(t.id));const g={};for(const t of ai){const id=identOf(t);if(id)(g[id]=g[id]||[]).push(t)}
+  const row=id=>g[id]?`<div class="idrow"><div class="idh"><span class="idchip" style="--ic:${IDCOL[id]}">${IDN[id][0]}</span><span class="note">${esc(IDN[id][1])}</span></div><div class="idt">${g[id].sort((a,b)=>a.reg.localeCompare(b.reg)||a.name.localeCompare(b.name)).map(t=>`<span class="tag" ${identMod(t)?`title="${esc(IDM[identMod(t)][2])}"`:''}>${mini(t.id)}${esc(t.short)}${identMod(t)?` <span class="idmt" style="--ic:${IDCOL[id]}">${IDM[identMod(t)][0]}</span>`:''}</span>`).join('')}</div></div>`:'';
+  return `<h3 class="mlbl">Trade market · ${splitName()}</h3><div class="panel idmk">${IDK.map(row).join('')}<p class="note" style="margin:6px 0 0">Teams pick their identity at the start of each split: Kickoff, Stage 1 Cup, Stage 2 Cup and the offseason. Some also have a modifier (hover it to see what it does). 🔒 marks a player his team won't trade.</p></div>`}
 const identChip=T=>{const id=identOf(T);return id?`<span class="idchip" style="--ic:${IDCOL[id]}" title="${esc(IDN[id][1])}">${IDN[id][0]}</span>`:''};
 // Checks a trade from team A (proposer) to team B. give = A's players, get = B's players, mA = money A sends, mB = money B sends.
 // fair=true also checks that B would accept it on value (solo mode and AI teams).
@@ -1609,6 +1657,7 @@ function tradeEval(a,b,give,get,mA,mB,fair){const A=S.teams[a],B=S.teams[b];cons
   if(na>ROSTERMAX||nb>ROSTERMAX){r.why=`${na>ROSTERMAX?A.short:B.short} would have more than ${ROSTERMAX} players.`;return r}
   const imp=(T,out,inn)=>T.players.filter(id=>!out.includes(id)).concat(inn).filter(id=>isImport(S.players[id],T)).length;
   if(imp(A,give,get)>MAXIMP||imp(B,get,give)>MAXIMP){r.why='That would break the import limit.';return r}
+  {const u=get.find(id=>isUntouch(B,id));if(u){r.why=untouchWhy(B,u);r.lock=1;return r}const v=give.find(id=>isUntouch(A,id));if(v){r.why=untouchWhy(A,v);r.lock=1;return r}}
   const sIn=get.reduce((x,id)=>x+salOf(id),0),sOut=give.reduce((x,id)=>x+salOf(id),0);
   const ra=capRoom(A)-sIn+sOut-mA+mB,rb=capRoom(B)-sOut+sIn-mB+mA;
   if(mA>Math.max(0,capRoom(A))||mB>Math.max(0,capRoom(B))){r.why=`${mA>Math.max(0,capRoom(A))?A.short:B.short} does not have that much budget left.`;return r}
@@ -1640,7 +1689,7 @@ function applyTrade(a,b,give,get,mA,mB){const A=S.teams[a],B=S.teams[b];mA=Math.
 // One or two AI teams a season keep a sixth man.
 const isProspect=p=>p&&(p.age??30)<=17&&(p.pot??0)>=85;
 const boughtNow=(p,T)=>!!(p&&p.buy&&p.buy.t===T.id&&p.buy.y===SYEAR());
-function aiKeep(T){const L=T.players.map(id=>S.players[id]).filter(Boolean);const pro=L.filter(p=>isProspect(p)||boughtNow(p,T)).slice(0,5);
+function aiKeep(T){const L=T.players.map(id=>S.players[id]).filter(Boolean);const pro=L.filter(p=>isProspect(p)||boughtNow(p,T)||untouch(T).get(p.id)==='star').slice(0,5);
   const rest=L.filter(p=>!pro.includes(p)).sort((a,b)=>tval(b)-tval(a)).slice(0,Math.max(0,9-pro.length));
   const need=5-pro.length;if(need<=0)return pro.map(p=>p.id);let best=null;
   const f=(i,c)=>{if(c.length===need){const pick=pro.concat(c);const v=coreScore(pick.map(p=>({o:ovr(p),r:p.role,ag:p.ag})))+pick.reduce((x,p)=>x+tval(p),0)/1e7;if(!best||v>best.v)best={v,pick};return}
@@ -1669,14 +1718,15 @@ function aiTrimAll(){if(!S)return;if(!S.k6||S.k6.y!==SYEAR()){const ai=Object.va
 function aiTrades(n){if(!S)return 0;const ai=Object.values(S.teams).filter(T=>!isHuman(T.id));if(ai.length<2)return 0;let made=0,g=0;const used=new Set();
   const pick=a=>a[Math.floor(Math.random()*a.length)];
   const wpick=(a,w)=>{const t=a.reduce((x,T)=>x+w(T),0);let q=Math.random()*t;for(const T of a){q-=w(T);if(q<=0)return T}return a[a.length-1]};
-  const BW={buy:3,cont:.8,rebuild:.6,dev:.5,sell:.25},SW={sell:3,rebuild:2,buy:.8,dev:.5,cont:.3};
-  while(made<n&&g++<Math.max(80,n*30)){const B=wpick(ai,T=>BW[identOf(T)]??1);if(used.has(B.id))continue;const wild=Math.random()<.1;
-    const bst=B.starters.map(id=>S.players[id]).filter(Boolean).sort((x,y)=>ovr(x)-ovr(y));const weak=bst[0];if(!weak||bst.length<5||boughtNow(weak,B))continue;
-    const As=ai.filter(T=>T.id!==B.id&&!used.has(T.id));if(!As.length)break;const A=wpick(As,T=>SW[identOf(T)]??1);
+  const BW={buy:3,retool:1.2,cont:.8,rebuild:.6,dev:.5,sell:.25},SW={sell:3,rebuild:2,retool:1.2,buy:.8,dev:.5,cont:.3},XW={allin:2,firesale:2,youth:1.4,lockedin:.4};
+  const bw=T=>(BW[identOf(T)]??1)*(identMod(T)==='allin'?XW.allin:1),sw=T=>(SW[identOf(T)]??1)*({firesale:2,youth:1.4,lockedin:.4,patient:.6}[identMod(T)]??1);
+  while(made<n&&g++<Math.max(80,n*30)){const B=wpick(ai,bw);if(used.has(B.id))continue;const wild=Math.random()<.1;
+    const bst=B.starters.map(id=>S.players[id]).filter(Boolean).sort((x,y)=>ovr(x)-ovr(y));const weak=bst[0];if(!weak||bst.length<5||boughtNow(weak,B)||isUntouch(B,weak.id))continue;
+    const As=ai.filter(T=>T.id!==B.id&&!used.has(T.id));if(!As.length)break;const A=wpick(As,sw);
     const fits=q=>q.role===weak.role||weak.role==='Flex'||q.role==='Flex';
-    const tg=A.players.map(id=>S.players[id]).filter(q=>q&&!boughtNow(q,A)&&ovr(q)>=ovr(weak)+(wild?0:2)&&ovr(q)<=ovr(weak)+(wild?11:9)&&(wild||fits(q)||Math.random()<.3));if(!tg.length)continue;
+    const tg=A.players.map(id=>S.players[id]).filter(q=>q&&!boughtNow(q,A)&&!isUntouch(A,q.id)&&ovr(q)>=ovr(weak)+(wild?0:2)&&ovr(q)<=ovr(weak)+(wild?11:9)&&(wild||fits(q)||Math.random()<.3));if(!tg.length)continue;
     const p=pick(tg);const give=[weak.id];
-    if(wild&&Math.random()<.35){const extra=B.players.filter(id=>id!==weak.id&&S.players[id]&&!boughtNow(S.players[id],B)&&!(B.starters.includes(id)&&Math.random()<.6)).sort(()=>Math.random()-.5)[0];if(extra)give.push(extra)}
+    if(wild&&Math.random()<.35){const extra=B.players.filter(id=>id!==weak.id&&S.players[id]&&!isUntouch(B,id)&&!boughtNow(S.players[id],B)&&!(B.starters.includes(id)&&Math.random()<.6)).sort(()=>Math.random()-.5)[0];if(extra)give.push(extra)}
     const need=(tval(p)*needMul(A,p,false)*1.03-give.reduce((x,id)=>x+tval(S.players[id])*needMul(A,S.players[id],true),0))/CASHW;
     let m=Math.max(0,Math.ceil(need*(wild?.8+Math.random()*.2:1)/5000)*5000);m=Math.min(m,Math.max(0,Math.floor(capRoom(B)*.9/5000)*5000));
     const ev=tradeEval(B.id,A.id,give,[p.id],m,0,!wild);if(!ev.ok)continue;
@@ -1691,12 +1741,12 @@ function aiSeasonTrades(){const y=SYEAR();if(!S.aiq||S.aiq.y!==y)S.aiq={y,left:1
 // Now and then (about 1 offer in 14) a team goes big: it chases one of your best players and overpays by 25-60%, sometimes with two players.
 function aiOffers(){if(MODE!=='solo'||!S||!S.user)return;const U=S.teams[S.user];S.offers=[];const want=Math.random()<.75?(Math.random()<.45?2:1):0;let g=0;
   const ai=Object.values(S.teams).filter(T=>!isHuman(T.id));
-  const OW={buy:3,rebuild:1.5,sell:.4,cont:.6,dev:.6};const tw=ai.reduce((x,T)=>x+(OW[identOf(T)]??1),0);
-  while(S.offers.length<want&&g++<40){let q=Math.random()*tw,P=ai[ai.length-1];for(const T of ai){q-=OW[identOf(T)]??1;if(q<=0){P=T;break}}if(S.offers.some(o=>o.from===P.id))continue;
+  const OW={buy:3,rebuild:1.5,retool:.8,sell:.4,cont:.6,dev:.6};const ow=T=>(OW[identOf(T)]??1)*(identMod(T)==='allin'?2:1);const tw=ai.reduce((x,T)=>x+ow(T),0);
+  while(S.offers.length<want&&g++<40){let q=Math.random()*tw,P=ai[ai.length-1];for(const T of ai){q-=ow(T);if(q<=0){P=T;break}}if(S.offers.some(o=>o.from===P.id))continue;
     const pst=P.starters.map(id=>ovr(S.players[id])).sort((a,b)=>a-b);
     const tg=U.players.concat((U.acad&&U.acad.ids)||[]).map(id=>S.players[id]).filter(p=>p&&ovr(p)>(pst[0]||0)-(p.acad?2:0)&&!S.offers.some(o=>o.get.includes(p.id)));if(!tg.length)continue;
     const build=(p,big)=>{const target=tval(p)*(big?1.25+Math.random()*.35:.95+Math.random()*.2);
-      const pool=P.players.map(id=>S.players[id]).filter(q=>tval(q)<target&&ovr(q)<ovr(p)).sort((x,y)=>(x.role===p.role?-1:0)-(y.role===p.role?-1:0)||tval(y)-tval(x));
+      const pool=P.players.map(id=>S.players[id]).filter(q=>!isUntouch(P,q.id)&&tval(q)<target&&ovr(q)<ovr(p)).sort((x,y)=>(x.role===p.role?-1:0)-(y.role===p.role?-1:0)||tval(y)-tval(x));
       const give=(U.players.length<=5&&!p.acad)||!pool.length||Math.random()<.6?(pool[0]?[pool[0].id]:[]):[];if(big&&pool[1]&&Math.random()<.5&&tval(pool[0])+tval(pool[1])<=target)give.push(pool[1].id);
       const gv=give.reduce((x,id)=>x+tval(S.players[id]),0);let m=Math.max(0,Math.round((target-gv)/5000)*5000);m=Math.min(m,Math.max(0,Math.floor(capRoom(P)*.8/5000)*5000));
       const ev=tradeEval(P.id,U.id,give,[p.id],m,0,false);if(!ev.ok)return null;
@@ -1709,8 +1759,9 @@ function aiOffers(){if(MODE!=='solo'||!S||!S.user)return;const U=S.teams[S.user]
 let TRV=null,TRMSG='';
 function trVal(ids){return ids.reduce((x,id)=>x+tval(S.players[id]),0)}
 function trSide(T,sel,key,other){const ids=T.players.slice().sort((a,b)=>eovr(S.players[b])-eovr(S.players[a])).concat(T.acad?T.acad.ids.filter(id=>S.players[id]).sort((a,b)=>eovr(S.players[b])-eovr(S.players[a])):[]);
+  const ut=untouch(T);
   return `<div class="mteam"><div class="scroll"><table class="mtab trt"><thead><tr><th class="stc"></th><th class="pc">${mini(T.id)}${esc(T.short)}</th><th>Role</th><th class="n">OVR</th><th class="n">Age</th><th class="n">POT</th><th class="n">Salary</th><th class="n">Yrs</th><th class="n" title="Trade value">Value</th></tr></thead><tbody>${ids.map(id=>{const p=S.players[id],on=sel.includes(id),c=p.con||{};
-    return `<tr class="${on?'':'bench'}"><td class="stc"><button class="sel ${on?'on':''}" data-trg="${key}:${esc(id)}" aria-label="${on?'Remove':'Add'} ${esc(p.name)}">${on?'✓':''}</button></td><td class="pc">${pLink(id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}${inAcad(T,id)?'<small class="sub acs">Academy</small>':T.starters.includes(id)?'':'<small class="sub">Sub</small>'}</td><td>${esc(p.role)}</td><td class="n"><span class="cb hp" style="${heat(dov(p),60,92)}">${dov(p)}</span></td><td class="n">${p.age??'–'}</td><td class="n">${p.pot==null?'–':dpot(p)}</td><td class="n">${inAcad(T,id)?`<span title="Rookie deal they would sign">${money(rookieSal(eovr(p)))}</span>`:c.sal?money(c.sal):'–'}</td><td class="n">${inAcad(T,id)?2:c.yrs??'–'}</td><td class="n"><b>${money(tval(p))}</b></td></tr>`}).join('')}</tbody></table></div></div>`}
+    return `<tr class="${on?'':'bench'}"><td class="stc">${ut.has(id)&&!on?`<span class="utl" title="${esc(untouchWhy(T,id))}" aria-label="Untouchable">🔒</span>`:`<button class="sel ${on?'on':''}" data-trg="${key}:${esc(id)}" aria-label="${on?'Remove':'Add'} ${esc(p.name)}">${on?'✓':''}</button>`}</td><td class="pc">${pLink(id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}${inAcad(T,id)?'<small class="sub acs">Academy</small>':T.starters.includes(id)?'':'<small class="sub">Sub</small>'}</td><td>${esc(p.role)}</td><td class="n"><span class="cb hp" style="${heat(dov(p),60,92)}">${dov(p)}</span></td><td class="n">${p.age??'–'}</td><td class="n">${p.pot==null?'–':dpot(p)}</td><td class="n">${inAcad(T,id)?`<span title="Rookie deal they would sign">${money(rookieSal(eovr(p)))}</span>`:c.sal?money(c.sal):'–'}</td><td class="n">${inAcad(T,id)?2:c.yrs??'–'}</td><td class="n"><b>${money(tval(p))}</b></td></tr>`}).join('')}</tbody></table></div></div>`}
 function offerCard(o,kind){const F=S.teams[o.from],U=S.teams[S.user];if(!F)return'';const ev=tradeEval(o.from,S.user,o.give,o.get,o.m||0,o.mu||0,false);
   const list=(ids,m)=>ids.map(id=>{const p=S.players[id];return p?`<div class="tri">${pfl(p)}${pLink(id,`<b>${esc(p.name)}</b>`)}<small>${dov(p)} OVR · ${p.age} yrs · ${p.con?money(p.con.sal):''}</small></div>`:''}).join('')+(m?`<div class="tri"><b>${money(m)}</b><small>budget</small></div>`:'')||'<span class="note">Nothing</span>';
   return `<div class="panel trc"><div class="trh">${mini(o.from)}<b>${esc(F.name)}</b><small>${kind==='h'?'Offer from another manager':'Offer'}</small></div>
@@ -1731,7 +1782,7 @@ function viewTrades(){const U=S.teams[S.user];if(!U)return viewHome();
   const pend=MODE==='league'?(S.tq||[]).filter(t=>!(S.tdone||[]).some(x=>x[0]===t.id)):[];
   const hist=(S.tx||[]).filter(x=>x.k==='trade'&&x.d&&(x.t===U.id)).slice(-8).reverse();
   const res=(S.tdone||[]).filter(x=>(S.tq||[]).some(t=>t.id===x[0])||x[2]===U.id).slice(-5).reverse();
-  const opts=RK.map(r=>`<optgroup label="${REG[r]}">${others.filter(t=>t.reg===r).map(t=>`<option value="${t.id}" ${t.id===P.id?'selected':''}>${esc(t.name)}${MODE==='league'&&isHuman(t.id)?' (manager)':identOf(t)?' · '+IDN[identOf(t)][0]:''}</option>`).join('')}</optgroup>`).join('');
+  const opts=RK.map(r=>`<optgroup label="${REG[r]}">${others.filter(t=>t.reg===r).map(t=>`<option value="${t.id}" ${t.id===P.id?'selected':''}>${esc(t.name)}${MODE==='league'&&isHuman(t.id)?' (manager)':identOf(t)?' · '+IDN[identOf(t)][0]+(identMod(t)?' ('+IDM[identMod(t)][0]+')':''):''}</option>`).join('')}</optgroup>`).join('');
   return `<div class="phero" style="--ca:${tglow(U.id)}"><span class="lgw">${chip(U,'xl')}</span><div class="pwho"><small>${esc(REG[U.reg])} · ${esc(U.short)}</small><h1>Trades</h1><p>Trade players and budget money with any team. ${MODE==='solo'?'AI teams accept deals that are fair on value.':'Trades with AI teams must be fair on value. Trades with other managers need their OK, and all trades go through when the league advances.'}</p></div></div>
   ${TRMSG?`<div class="banner">${TRMSG}</div>`:''}
   <h3 class="mlbl">Offers for you · ${offers.length}</h3>${offers.length?`<div class="trcs">${offers.map(o=>o.acc?`<div class="panel trc"><div class="trh">${mini(o.from)}<b>${esc(S.teams[o.from].name)}</b></div><p class="note">You accepted. It goes through when the league advances.</p></div>`:offerCard(o,MODE==='league'?'h':'a')).join('')}</div>`:`<p class="note">No offers right now. ${MODE==='solo'?'Teams send new offers between stages and in the offseason.':''}</p>`}
@@ -1743,7 +1794,7 @@ function viewTrades(){const U=S.teams[S.user];if(!U)return viewHome();
    <label>You add <span class="mny">$<input id="trma" type="number" min="0" step="5" value="${Math.round(TRV.ma/1000)}">k</span></label>
    <label>${esc(P.short)} adds <span class="mny">$<input id="trmb" type="number" min="0" step="5" value="${Math.round(TRV.mb/1000)}">k</span></label>
    <span class="note">Budget left: you ${money(capRoom(U))} · ${esc(P.short)} ${money(capRoom(P))}</span></div>
-   ${identOf(P)?`<p class="note" style="margin:8px 0 0">${identChip(P)} ${esc(P.short)} ${esc(IDN[identOf(P)][1].charAt(0).toLowerCase()+IDN[identOf(P)][1].slice(1))}</p>`:isHuman(P.id)?'':`<p class="note" style="margin:8px 0 0">${esc(P.short)} has no set identity this split: a normal, even deal works.</p>`}
+   ${identOf(P)?`<p class="note" style="margin:8px 0 0">${identChip(P)} ${esc(P.short)} ${esc(IDN[identOf(P)][1].charAt(0).toLowerCase()+IDN[identOf(P)][1].slice(1))}${identMod(P)?`<br>${modChip(P)} ${esc(IDM[identMod(P)][2])}`:''}</p>`:''}
    <div class="trmeter"><div><span>You give</span><b>${money(vg)}</b></div><div class="bar"><i style="width:${vg/tot*100}%"></i></div><div><span>You get</span><b>${money(vr)}</b></div></div>
    <p class="trv ${ev.ok?'ok':''}">${esc(verdict)}</p>
    <div class="actions">${fair?`<button data-act="trfair" ${ev.gap!=null?'':'disabled'}>Make it fair</button>`:''}<button class="pri" data-act="trgo" ${ev.ok?'':'disabled'}>${MODE==='solo'?'Propose trade':'Send proposal'}</button><button data-act="trclr">Clear</button></div>
