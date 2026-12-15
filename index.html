@@ -1574,17 +1574,15 @@ const IDM={allin:['All-in','buy','Going for it this split. Overpays for a player
   bargain:['Bargain hunting','buy','Tight budget. Wants upgrades but hates sending cash.'],
   firesale:['Fire sale','sell','Over or near its budget. Takes almost any deal that lowers its payroll.'],
   expiring:['Clearing expiring deals','sell','Moves players on their last contract year cheaply, but not the rest.'],
-  lockedin:['Locked in','cont','Top of the region. Will not move a starter at all.'],
-  missing:['One piece away','cont','Pays more for a clear upgrade on its weakest starter.'],
+  lockedin:['Locked in','cont','Believes in this five. Will not move a starter at all unless the split goes badly.'],
   roleswap:['Role swap','retool','Missing a role. Pays more for a player who fills it.'],
   shakeup:['Shake-up','retool','Underperforming. Open to moving a starter for the right return.'],
   youth:['Youth movement','rebuild','Moving everyone 27 or older, and won\'t take older players back.'],
   prospects:['Prospect hunting','rebuild','Pays more for players 20 and under and academy prospects.'],
-  patient:['Patient','dev','Won\'t trade any of its young core.'],
-  mentor:['Mentor search','dev','Wants one strong veteran to guide the young core.']};
+};
 const splitKey=()=>SYEAR()+':'+(S.off?'off':S.phase<=1?'kick':S.phase<=3?'cup1':'cup2');
 const splitName=()=>S.off?'Offseason':S.phase<=1?'Kickoff':S.phase<=3?'Stage 1 Cup':'Stage 2 Cup';
-function idState(){const k=splitKey();if(!S.idt||S.idt.k!==k||S.idt.v!==2)S.idt={k,v:2,m:{},x:{},u:{}};return S.idt}
+function idState(){const k=splitKey();if(!S.idt||S.idt.k!==k||S.idt.v!==3)S.idt={k,v:3,m:{},x:{},u:{}};return S.idt}
 function identOf(T){if(!T||isHuman(T.id))return null;const I=idState();if(!(T.id in I.m)){const [i,x]=pickIdent(T,I.k);I.m[T.id]=i;I.x[T.id]=x}return I.m[T.id]}
 function identMod(T){return identOf(T)?S.idt.x[T.id]||null:null}
 const stRoles=T=>T.starters.map(id=>(S.players[id]||{}).role).filter(Boolean);
@@ -1603,25 +1601,25 @@ function pickIdent(T,k){const reg=Object.values(S.teams).filter(t=>t.reg===T.reg
   const ch=rn(),weak=Math.min(...st.map(dov)),avg=st.reduce((x,p)=>x+dov(p),0)/st.length;let x=null;
   if(id==='buy')x=!early&&(pr<=.5||k.endsWith('cup2'))&&ch<.75?'allin':room<300000&&ch<.6?'bargain':null;
   if(id==='sell')x=room<100000&&ch<.8?'firesale':exp>=2&&ch<.6?'expiring':null;
-  if(id==='cont')x=r<=.1&&pr<=.2&&ch<.5?'lockedin':avg-weak>=4&&ch<.65?'missing':null;
+  // Locked in: a contender or a young, very talented five that believes in its roster. It drops once the split goes badly.
+  const elite=avg>=82||(age<=23&&avg>=80);
+  if((id==='cont'||id==='dev')&&(r<=.1||elite)&&!(!early&&pr>=.6)&&ch<(elite?.9:.5))x='lockedin';
   if(id==='retool')x=missRole(T)&&ch<.7?'roleswap':!early&&pr>=.55&&ch<.7?'shakeup':null;
   if(id==='rebuild')x=age>=25.5&&ch<.55?'youth':ch<.45?'prospects':null;
-  if(id==='dev')x=ch<.4&&ros.filter(isYoungCore).length>=2?'patient':ch<.8&&!st.some(p=>(p.age??24)>=26)?'mentor':null;
   return [id,x]}
 const isYoungCore=p=>(p.age??24)<=23&&dpot(p)-dov(p)>=4;
 // Untouchables: the players an AI team will never trade. Its franchise player (86+ or worth $1.2M+), any 88+ or $1.5M+ player (at most 2),
-// plus its young core if it is "Patient" and every starter if it is "Locked in". A rebuilding team keeps only players 25 and under.
+// plus every starter if it is "Locked in". A rebuilding team keeps only players 25 and under.
 function untouch(T){const M=new Map();if(!T||isHuman(T.id)||!S.teams[T.id])return M;const id=identOf(T),x=identMod(T),I=S.idt;const sig=T.players.join(',')+'|'+T.starters.join(',');
   if(I.u[T.id]&&I.u[T.id].s===sig)return new Map(I.u[T.id].m);
   const L=T.players.map(q=>S.players[q]).filter(Boolean).filter(p=>id!=='rebuild'||(p.age??24)<=25).sort((a,b)=>dov(b)-dov(a)||tval(b)-tval(a));
   if(L[0]&&(dov(L[0])>=86||tval(L[0])>=1.2e6))M.set(L[0].id,'star');
   for(const p of L.slice(1))if(M.size<2&&(dov(p)>=88||tval(p)>=1.5e6))M.set(p.id,'star');
-  if(x==='patient')for(const p of T.players.map(q=>S.players[q]).filter(Boolean))if(isYoungCore(p)&&!M.has(p.id))M.set(p.id,'patient');
   if(x==='lockedin')for(const q of T.starters)if(!M.has(q))M.set(q,'locked');
   I.u[T.id]={s:sig,m:[...M]};return M}
 const isUntouch=(T,id)=>untouch(T).has(id);
 function untouchWhy(T,id){const w=untouch(T).get(id);if(!w)return'';const n=esc((S.players[id]||{}).name||'');
-  return w==='locked'?`${T.short} is locked in and won't move a starter.`:w==='patient'?`${T.short} is being patient and won't trade ${n}.`:`${T.short} won't trade ${n}. He is untouchable.`}
+  return w==='locked'?`${T.short} is locked in and won't move a starter.`:`${T.short} won't trade ${n}. He is untouchable.`}
 // The markup a team wants before it says yes (1 = an even deal), from its identity, modifier and what the deal does.
 function identMarkup(B,give,get,mA,mB){const id=identOf(B),x=identMod(B);let f=1.03;if(!id)return f;const P=x=>S.players[x];
   const weakP=B.starters.map(P).filter(Boolean).sort((a,b)=>dov(a)-dov(b))[0],weak=weakP?dov(weakP):0;const upgrade=give.some(x=>dov(P(x))>weak),starterOut=get.some(x=>B.starters.includes(x));
@@ -1630,15 +1628,15 @@ function identMarkup(B,give,get,mA,mB){const id=identOf(B),x=identMod(B);let f=1
   if(id==='buy'){if(upgrade)f*=x==='allin'?.75:.88;if(mB>0)f*=x==='bargain'?1.25:.95;if(x==='allin'&&youngOut)f*=.9}
   if(id==='sell'){if(mA>0)f*=.88;if(mB>0)f*=1.2;if(x==='firesale'&&sal(get)>sal(give))f*=.8;
     if(x==='expiring')f*=get.length&&get.every(q=>(P(q).con||{}).yrs<=1)?.85:1.1}
-  if(id==='cont'){const fill=x==='missing'&&weakP&&give.some(q=>dov(P(q))>=weak+3&&(P(q).role===weakP.role||P(q).role==='Flex'));f*=starterOut?1.3:fill?.92:1.1}
+  if(id==='cont')f*=starterOut?1.3:1.1;
   if(id==='retool'){if(give.length&&get.length&&!mA&&!mB)f*=.92;if(mB>0)f*=1.15;const mr=missRole(B);
     if(x==='roleswap'&&mr&&give.some(q=>P(q).role===mr))f*=.85;if(x==='shakeup'&&starterOut)f*=.9}
   if(id==='rebuild'){const yIn=x==='prospects'&&give.some(q=>(P(q).age??24)<=20||P(q).acad);if(youngIn)f*=yIn?.8:.9;if(oldOut)f*=x==='youth'?.75:.88;if(oldIn)f*=x==='youth'?1.5:1.2}
-  if(id==='dev'){if(youngOut)f*=1.4;const vet=give.some(q=>(P(q).age??24)>=26&&dov(P(q))>=repLvl()+5);if(oldIn)f*=x==='mentor'&&vet?.92:1.15}
+  if(id==='dev'){if(youngOut)f*=1.4;if(oldIn)f*=1.15}
   // Nobody gives a star away at a discount.
   if(get.some(x=>tval(P(x))>=1e6))f=Math.max(f,1.03);
   return f}
-const modChip=T=>{const x=identMod(T);return x?`<span class="idmod" style="--ic:${IDCOL[IDM[x][1]]}" title="${esc(IDM[x][2])}">${IDM[x][0]}</span>`:''};
+const modChip=T=>{const x=identMod(T);return x?`<span class="idmod" style="--ic:${IDCOL[identOf(T)]}" title="${esc(IDM[x][2])}">${IDM[x][0]}</span>`:''};
 function identMarket(){const ai=Object.values(S.teams).filter(t=>!isHuman(t.id));const g={};for(const t of ai){const id=identOf(t);if(id)(g[id]=g[id]||[]).push(t)}
   const row=id=>g[id]?`<div class="idrow"><div class="idh"><span class="idchip" style="--ic:${IDCOL[id]}">${IDN[id][0]}</span><span class="note">${esc(IDN[id][1])}</span></div><div class="idt">${g[id].sort((a,b)=>a.reg.localeCompare(b.reg)||a.name.localeCompare(b.name)).map(t=>`<span class="tag" ${identMod(t)?`title="${esc(IDM[identMod(t)][2])}"`:''}>${mini(t.id)}${esc(t.short)}${identMod(t)?` <span class="idmt" style="--ic:${IDCOL[id]}">${IDM[identMod(t)][0]}</span>`:''}</span>`).join('')}</div></div>`:'';
   return `<h3 class="mlbl">Trade market · ${splitName()}</h3><div class="panel idmk">${IDK.map(row).join('')}<p class="note" style="margin:6px 0 0">Teams pick their identity at the start of each split: Kickoff, Stage 1 Cup, Stage 2 Cup and the offseason. Some also have a modifier (hover it to see what it does). 🔒 marks a player his team won't trade.</p></div>`}
@@ -1719,7 +1717,7 @@ function aiTrades(n){if(!S)return 0;const ai=Object.values(S.teams).filter(T=>!i
   const pick=a=>a[Math.floor(Math.random()*a.length)];
   const wpick=(a,w)=>{const t=a.reduce((x,T)=>x+w(T),0);let q=Math.random()*t;for(const T of a){q-=w(T);if(q<=0)return T}return a[a.length-1]};
   const BW={buy:3,retool:1.2,cont:.8,rebuild:.6,dev:.5,sell:.25},SW={sell:3,rebuild:2,retool:1.2,buy:.8,dev:.5,cont:.3},XW={allin:2,firesale:2,youth:1.4,lockedin:.4};
-  const bw=T=>(BW[identOf(T)]??1)*(identMod(T)==='allin'?XW.allin:1),sw=T=>(SW[identOf(T)]??1)*({firesale:2,youth:1.4,lockedin:.4,patient:.6}[identMod(T)]??1);
+  const bw=T=>(BW[identOf(T)]??1)*(identMod(T)==='allin'?XW.allin:1),sw=T=>(SW[identOf(T)]??1)*({firesale:2,youth:1.4,lockedin:.4}[identMod(T)]??1);
   while(made<n&&g++<Math.max(80,n*30)){const B=wpick(ai,bw);if(used.has(B.id))continue;const wild=Math.random()<.1;
     const bst=B.starters.map(id=>S.players[id]).filter(Boolean).sort((x,y)=>ovr(x)-ovr(y));const weak=bst[0];if(!weak||bst.length<5||boughtNow(weak,B)||isUntouch(B,weak.id))continue;
     const As=ai.filter(T=>T.id!==B.id&&!used.has(T.id));if(!As.length)break;const A=wpick(As,sw);
