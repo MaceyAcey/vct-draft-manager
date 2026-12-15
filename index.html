@@ -596,7 +596,7 @@ img.flag{width:20px;height:20px;object-fit:contain;vertical-align:-5px;margin-ri
 .row:has(>.pills)>select,.row:has(>.pills)>label>select{padding-right:30px}
 .row:has(>.pills)>input::placeholder{font-weight:600}
 .pills button{height:38px}
-.admL{display:grid;gap:6px;margin-top:10px}.agPk{display:grid;gap:10px;margin-top:6px}.agPkR{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.agPkB{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;min-width:64px;border-radius:10px;background:var(--card2);border:1px solid transparent;opacity:.45}.agPkB small{font-size:11px;color:var(--mute)}.agPkB.agOn{opacity:1;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--card2))}.agPkB.agOn small{color:#fff}.aedG{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.aedF{display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:var(--card2)}.aedF span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}.aedF input{width:100%;font-size:18px;font-weight:700;padding:4px 6px}.aedF b{font-size:18px;padding:6px 0}.aedO{font-size:13px;color:var(--mute);margin:8px 0 12px;font-weight:600;letter-spacing:.06em}.aedO b{font-size:34px;color:var(--acc);margin-left:8px;letter-spacing:0}.admR{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--card2)}.admR b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.admR button{min-height:32px;padding:4px 10px;font-size:12.5px}
+.admL{display:grid;gap:6px;margin-top:10px}.idchip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.03em;color:var(--ic);background:color-mix(in srgb,var(--ic) 16%,transparent);border:1px solid color-mix(in srgb,var(--ic) 45%,transparent)}.idmk{display:grid;gap:12px}.idh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.idt{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.agPk{display:grid;gap:10px;margin-top:6px}.agPkR{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.agPkB{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;min-width:64px;border-radius:10px;background:var(--card2);border:1px solid transparent;opacity:.45}.agPkB small{font-size:11px;color:var(--mute)}.agPkB.agOn{opacity:1;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--card2))}.agPkB.agOn small{color:#fff}.aedG{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.aedF{display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:var(--card2)}.aedF span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}.aedF input{width:100%;font-size:18px;font-weight:700;padding:4px 6px}.aedF b{font-size:18px;padding:6px 0}.aedO{font-size:13px;color:var(--mute);margin:8px 0 12px;font-weight:600;letter-spacing:.06em}.aedO b{font-size:34px;color:var(--acc);margin-left:8px;letter-spacing:0}.admR{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--card2)}.admR b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.admR button{min-height:32px;padding:4px 10px;font-size:12.5px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1557,6 +1557,44 @@ function needMul(T,p,incoming){const st=T.starters.map(id=>S.players[id]).filter
 const salOf=id=>{const p=S.players[id]||{};return p.acad&&!p.team?(demCon(p)?p.con.sal:rookieSal(eovr(p))):(p.con||{}).sal||0};
 const inAcad=(T,id)=>!!(T.acad&&T.acad.ids.includes(id));
 const owns=(T,id)=>T.players.includes(id)||inAcad(T,id);
+// ---------- team identities ----------
+// Every AI team picks a trade identity at the start of each split (Kickoff, Stage 1 Cup, Stage 2 Cup, offseason), or none.
+// The identity changes how much of a premium it wants on a deal (the "markup"), and which AI teams go shopping.
+const IDN={buy:['Buying','Looking to upgrade. Happy to give a lower player plus cash for a better one.'],
+  sell:['Selling','Wants cash. Moves players for money more easily and is slow to spend its own.'],
+  cont:['Contending','Thinks this roster can win now. Only takes a deal that is too good to pass up, above all for a starter.'],
+  rebuild:['Rebuilding','Getting younger. Moves older players and likes young players and academy prospects.'],
+  dev:['Developing','Giving its young core time to grow. Won\'t move young talent cheaply and doesn\'t want older players.']};
+const IDCOL={buy:'#7dd87d',sell:'#f2b35a',cont:'#e86a6a',rebuild:'#6ab0f2',dev:'#b48cf0'};
+const splitKey=()=>SYEAR()+':'+(S.off?'off':S.phase<=1?'kick':S.phase<=3?'cup1':'cup2');
+const splitName=()=>S.off?'Offseason':S.phase<=1?'Kickoff':S.phase<=3?'Stage 1 Cup':'Stage 2 Cup';
+function identOf(T){if(!T||isHuman(T.id))return null;const k=splitKey();if(!S.idt||S.idt.k!==k)S.idt={k,m:{}};
+  if(!(T.id in S.idt.m))S.idt.m[T.id]=pickIdent(T,k);return S.idt.m[T.id]}
+function pickIdent(T,k){const reg=Object.values(S.teams).filter(t=>t.reg===T.reg&&t.starters.length).sort((a,b)=>teamOvr(b)-teamOvr(a));const r=reg.length>1?reg.indexOf(T)/(reg.length-1):.5;
+  const st=T.starters.map(id=>S.players[id]).filter(Boolean),ros=T.players.map(id=>S.players[id]).filter(Boolean);if(!st.length)return null;
+  const age=st.reduce((x,p)=>x+(p.age??24),0)/st.length,gap=ros.reduce((x,p)=>x+Math.max(0,dpot(p)-dov(p)),0)/Math.max(1,ros.length);
+  const room=capRoom(T),R=repLvl(),exp=ros.filter(p=>p.con&&p.con.yrs<=1&&dov(p)>=R+2).length,pr=k.endsWith('kick')||k.endsWith('off')?.5:regRank(T),rn=seeded('id'+T.id+k);
+  const sc={cont:(r<=.15?2.6:r<=.3?.8:0)+(pr<=.2?.8:0),dev:(r>.25?(age<=22&&gap>=5?2.6:age<=23&&gap>=4?1.3:0):0),
+    rebuild:(r>=.65?2:0)+(r>=.65&&age>=25?1:0)+(pr>=.7?.5:0),buy:(room>=450000?1.5:room>=250000?.8:0)+(r>.2&&r<.7?1:0)+(!k.endsWith('kick')&&!k.endsWith('off')&&pr>.2&&pr<.6?.5:0),
+    sell:(room<150000?1.6:0)+(exp>=2?1.6:exp>=1?1:0)+(r>=.4&&r<=.85?.8:0)+(pr>=.55&&!k.endsWith('kick')?1:0)};
+  for(const x in sc)sc[x]+=rn()*1.2;const best=Object.entries(sc).sort((a,b)=>b[1]-a[1])[0];return best[1]>=2.4?best[0]:null}
+// The markup a team wants before it says yes (1 = an even deal), from its identity and what the deal does.
+function identMarkup(B,give,get,mA,mB){const id=identOf(B);let f=1.03;if(!id)return f;const P=x=>S.players[x];
+  const weak=Math.min(...B.starters.map(x=>dov(P(x))));const upgrade=give.some(x=>dov(P(x))>weak),starterOut=get.some(x=>B.starters.includes(x));
+  const youngIn=give.some(x=>(P(x).age??24)<=22||P(x).acad),oldIn=give.some(x=>(P(x).age??24)>=27),oldOut=get.some(x=>(P(x).age??24)>=27);
+  const youngOut=get.some(x=>{const p=P(x);return (p.age??24)<=23&&dpot(p)-dov(p)>=4});
+  if(id==='buy'){if(upgrade)f*=.88;if(mB>0)f*=.95}
+  if(id==='sell'){if(mA>0)f*=.88;if(mB>0)f*=1.2}
+  if(id==='cont')f*=starterOut?1.3:1.1;
+  if(id==='rebuild'){if(youngIn)f*=.9;if(oldOut)f*=.88;if(oldIn)f*=1.2}
+  if(id==='dev'){if(youngOut)f*=1.4;if(oldIn)f*=1.15}
+  // Nobody gives a star away at a discount.
+  if(get.some(x=>tval(P(x))>=1e6))f=Math.max(f,1.03);
+  return f}
+function identMarket(){const ai=Object.values(S.teams).filter(t=>!isHuman(t.id));const g={};for(const t of ai){const id=identOf(t)||'none';(g[id]=g[id]||[]).push(t)}
+  const row=id=>g[id]?`<div class="idrow"><div class="idh">${id==='none'?'<span class="idchip" style="--ic:#8a8a90">No set identity</span>':`<span class="idchip" style="--ic:${IDCOL[id]}">${IDN[id][0]}</span>`}<span class="note">${id==='none'?'Takes a normal, even deal.':esc(IDN[id][1])}</span></div><div class="idt">${g[id].sort((a,b)=>a.reg.localeCompare(b.reg)||a.name.localeCompare(b.name)).map(t=>`<span class="tag">${mini(t.id)}${esc(t.short)}</span>`).join('')}</div></div>`:'';
+  return `<h3 class="mlbl">Trade market · ${splitName()}</h3><div class="panel idmk">${['buy','sell','cont','rebuild','dev','none'].map(row).join('')}<p class="note" style="margin:6px 0 0">Teams pick their identity at the start of each split: Kickoff, Stage 1 Cup, Stage 2 Cup and the offseason.</p></div>`}
+const identChip=T=>{const id=identOf(T);return id?`<span class="idchip" style="--ic:${IDCOL[id]}" title="${esc(IDN[id][1])}">${IDN[id][0]}</span>`:''};
 // Checks a trade from team A (proposer) to team B. give = A's players, get = B's players, mA = money A sends, mB = money B sends.
 // fair=true also checks that B would accept it on value (solo mode and AI teams).
 function tradeEval(a,b,give,get,mA,mB,fair){const A=S.teams[a],B=S.teams[b];const r={ok:false,why:'',recv:0,send:0};
@@ -1579,8 +1617,8 @@ function tradeEval(a,b,give,get,mA,mB,fair){const A=S.teams[a],B=S.teams[b];cons
   // Several lesser players are worth less than their sum to the team getting them: the best counts in full, the next 60%, then 35%.
   r.recv=give.map(id=>tval(S.players[id])*needMul(B,S.players[id],true)).sort((x,y)=>y-x).reduce((x,v,i)=>x+v*([1,.6,.35][i]??.2),0)+mA*CASHW;
   r.send=get.reduce((x,id)=>x+tval(S.players[id])*needMul(B,S.players[id],false),0)+mB;
-  r.gap=Math.round(r.send*1.03-r.recv);
-  if(fair&&r.gap>0){const gv=Math.ceil(r.gap/5000)*5000,cash=Math.ceil(r.gap/CASHW/5000)*5000;r.need=cash;r.why=`${B.short} would want about ${money(gv)} more in value.`;return r}
+  r.mk=fair?identMarkup(B,give,get,mA,mB):1.03;r.gap=Math.round(r.send*r.mk-r.recv);
+  if(fair&&r.gap>0){const gv=Math.ceil(r.gap/5000)*5000,cash=Math.ceil(r.gap/CASHW/5000)*5000;r.need=cash;const idn=identOf(B);r.why=`${B.short}${idn?' ('+IDN[idn][0].toLowerCase()+')':''} would want about ${money(gv)} more in value.`;return r}
   r.ok=true;return r}
 function applyTrade(a,b,give,get,mA,mB){const A=S.teams[a],B=S.teams[b];mA=Math.max(0,+mA||0);mB=Math.max(0,+mB||0);
   const sIn=get.reduce((x,id)=>x+salOf(id),0),sOut=give.reduce((x,id)=>x+salOf(id),0);
@@ -1630,9 +1668,11 @@ function aiTrimAll(){if(!S)return;if(!S.k6||S.k6.y!==SYEAR()){const ai=Object.va
 // About one deal in ten is a bolder one: a 2-for-1, a reach for a better player, or a seller who takes up to 15% under value.
 function aiTrades(n){if(!S)return 0;const ai=Object.values(S.teams).filter(T=>!isHuman(T.id));if(ai.length<2)return 0;let made=0,g=0;const used=new Set();
   const pick=a=>a[Math.floor(Math.random()*a.length)];
-  while(made<n&&g++<Math.max(80,n*30)){const B=pick(ai);if(used.has(B.id))continue;const wild=Math.random()<.1;
+  const wpick=(a,w)=>{const t=a.reduce((x,T)=>x+w(T),0);let q=Math.random()*t;for(const T of a){q-=w(T);if(q<=0)return T}return a[a.length-1]};
+  const BW={buy:3,cont:.8,rebuild:.6,dev:.5,sell:.25},SW={sell:3,rebuild:2,buy:.8,dev:.5,cont:.3};
+  while(made<n&&g++<Math.max(80,n*30)){const B=wpick(ai,T=>BW[identOf(T)]??1);if(used.has(B.id))continue;const wild=Math.random()<.1;
     const bst=B.starters.map(id=>S.players[id]).filter(Boolean).sort((x,y)=>ovr(x)-ovr(y));const weak=bst[0];if(!weak||bst.length<5||boughtNow(weak,B))continue;
-    const A=pick(ai.filter(T=>T.id!==B.id&&!used.has(T.id)));if(!A)break;
+    const As=ai.filter(T=>T.id!==B.id&&!used.has(T.id));if(!As.length)break;const A=wpick(As,T=>SW[identOf(T)]??1);
     const fits=q=>q.role===weak.role||weak.role==='Flex'||q.role==='Flex';
     const tg=A.players.map(id=>S.players[id]).filter(q=>q&&!boughtNow(q,A)&&ovr(q)>=ovr(weak)+(wild?0:2)&&ovr(q)<=ovr(weak)+(wild?11:9)&&(wild||fits(q)||Math.random()<.3));if(!tg.length)continue;
     const p=pick(tg);const give=[weak.id];
@@ -1651,7 +1691,8 @@ function aiSeasonTrades(){const y=SYEAR();if(!S.aiq||S.aiq.y!==y)S.aiq={y,left:1
 // Now and then (about 1 offer in 14) a team goes big: it chases one of your best players and overpays by 25-60%, sometimes with two players.
 function aiOffers(){if(MODE!=='solo'||!S||!S.user)return;const U=S.teams[S.user];S.offers=[];const want=Math.random()<.75?(Math.random()<.45?2:1):0;let g=0;
   const ai=Object.values(S.teams).filter(T=>!isHuman(T.id));
-  while(S.offers.length<want&&g++<40){const P=ai[Math.floor(Math.random()*ai.length)];if(S.offers.some(o=>o.from===P.id))continue;
+  const OW={buy:3,rebuild:1.5,sell:.4,cont:.6,dev:.6};const tw=ai.reduce((x,T)=>x+(OW[identOf(T)]??1),0);
+  while(S.offers.length<want&&g++<40){let q=Math.random()*tw,P=ai[ai.length-1];for(const T of ai){q-=OW[identOf(T)]??1;if(q<=0){P=T;break}}if(S.offers.some(o=>o.from===P.id))continue;
     const pst=P.starters.map(id=>ovr(S.players[id])).sort((a,b)=>a-b);
     const tg=U.players.concat((U.acad&&U.acad.ids)||[]).map(id=>S.players[id]).filter(p=>p&&ovr(p)>(pst[0]||0)-(p.acad?2:0)&&!S.offers.some(o=>o.get.includes(p.id)));if(!tg.length)continue;
     const build=(p,big)=>{const target=tval(p)*(big?1.25+Math.random()*.35:.95+Math.random()*.2);
@@ -1690,17 +1731,19 @@ function viewTrades(){const U=S.teams[S.user];if(!U)return viewHome();
   const pend=MODE==='league'?(S.tq||[]).filter(t=>!(S.tdone||[]).some(x=>x[0]===t.id)):[];
   const hist=(S.tx||[]).filter(x=>x.k==='trade'&&x.d&&(x.t===U.id)).slice(-8).reverse();
   const res=(S.tdone||[]).filter(x=>(S.tq||[]).some(t=>t.id===x[0])||x[2]===U.id).slice(-5).reverse();
-  const opts=RK.map(r=>`<optgroup label="${REG[r]}">${others.filter(t=>t.reg===r).map(t=>`<option value="${t.id}" ${t.id===P.id?'selected':''}>${esc(t.name)}${MODE==='league'&&isHuman(t.id)?' (manager)':''}</option>`).join('')}</optgroup>`).join('');
+  const opts=RK.map(r=>`<optgroup label="${REG[r]}">${others.filter(t=>t.reg===r).map(t=>`<option value="${t.id}" ${t.id===P.id?'selected':''}>${esc(t.name)}${MODE==='league'&&isHuman(t.id)?' (manager)':identOf(t)?' · '+IDN[identOf(t)][0]:''}</option>`).join('')}</optgroup>`).join('');
   return `<div class="phero" style="--ca:${tglow(U.id)}"><span class="lgw">${chip(U,'xl')}</span><div class="pwho"><small>${esc(REG[U.reg])} · ${esc(U.short)}</small><h1>Trades</h1><p>Trade players and budget money with any team. ${MODE==='solo'?'AI teams accept deals that are fair on value.':'Trades with AI teams must be fair on value. Trades with other managers need their OK, and all trades go through when the league advances.'}</p></div></div>
   ${TRMSG?`<div class="banner">${TRMSG}</div>`:''}
   <h3 class="mlbl">Offers for you · ${offers.length}</h3>${offers.length?`<div class="trcs">${offers.map(o=>o.acc?`<div class="panel trc"><div class="trh">${mini(o.from)}<b>${esc(S.teams[o.from].name)}</b></div><p class="note">You accepted. It goes through when the league advances.</p></div>`:offerCard(o,MODE==='league'?'h':'a')).join('')}</div>`:`<p class="note">No offers right now. ${MODE==='solo'?'Teams send new offers between stages and in the offseason.':''}</p>`}
   ${pend.length?`<h3 class="mlbl">Your pending proposals</h3><div class="tags">${pend.map(t=>`<span class="tag">${mini(t.to)}${esc(S.teams[t.to].short)} · ${t.give.length} out, ${t.get.length} in${t.ma?` · you add ${money(t.ma)}`:''}${t.mb?` · they add ${money(t.mb)}`:''} <button class="linkb" data-tcan="${esc(t.id)}">Cancel</button></span>`).join('')}</div>`:''}
   ${res.length?`<h3 class="mlbl">Recent results</h3><div class="tags">${res.map(x=>`<span class="tag">${x[1]==='done'?'Completed':'Refused'} · ${esc(S.teams[x[3]]?S.teams[x[3]].short:'')}</span>`).join('')}</div>`:''}
+  ${MODE==='solo'||Object.values(S.teams).some(t=>!isHuman(t.id))?identMarket():''}
   <h3 class="mlbl">Build a trade</h3>
   <div class="panel"><div class="trbar"><label>Trade with <select id="trto">${opts}</select></label>
    <label>You add <span class="mny">$<input id="trma" type="number" min="0" step="5" value="${Math.round(TRV.ma/1000)}">k</span></label>
    <label>${esc(P.short)} adds <span class="mny">$<input id="trmb" type="number" min="0" step="5" value="${Math.round(TRV.mb/1000)}">k</span></label>
    <span class="note">Budget left: you ${money(capRoom(U))} · ${esc(P.short)} ${money(capRoom(P))}</span></div>
+   ${identOf(P)?`<p class="note" style="margin:8px 0 0">${identChip(P)} ${esc(P.short)} ${esc(IDN[identOf(P)][1].charAt(0).toLowerCase()+IDN[identOf(P)][1].slice(1))}</p>`:isHuman(P.id)?'':`<p class="note" style="margin:8px 0 0">${esc(P.short)} has no set identity this split: a normal, even deal works.</p>`}
    <div class="trmeter"><div><span>You give</span><b>${money(vg)}</b></div><div class="bar"><i style="width:${vg/tot*100}%"></i></div><div><span>You get</span><b>${money(vr)}</b></div></div>
    <p class="trv ${ev.ok?'ok':''}">${esc(verdict)}</p>
    <div class="actions">${fair?`<button data-act="trfair" ${ev.gap!=null?'':'disabled'}>Make it fair</button>`:''}<button class="pri" data-act="trgo" ${ev.ok?'':'disabled'}>${MODE==='solo'?'Propose trade':'Send proposal'}</button><button data-act="trclr">Clear</button></div>
