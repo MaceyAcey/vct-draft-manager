@@ -1754,7 +1754,7 @@ function buyOffer(P,U,ux){const st=U.starters.map(id=>S.players[id]).filter(Bool
   const q=qs[Math.floor(Math.random()*qs.length)];const ev=tradeEval(U.id,P.id,[w.id],[q.id],0,0,true);if(ev.ok)return{give:[q.id],get:[w.id],m:0,mu:0};
   const mu=Math.ceil((ev.need||0)/5000)*5000;if(!mu||mu>Math.max(0,capRoom(U))||(ux==='bargain'&&mu>75000))return null;if(!tradeEval(U.id,P.id,[w.id],[q.id],mu,0,true).ok)return null;return{give:[q.id],get:[w.id],m:0,mu}}
 // AI teams make offers for players they would start, paying with a player and money.
-// Now and then (about 1 offer in 14) a team goes big: it chases one of your best players and overpays by 25-60%, sometimes with two players.
+// Now and then (about 1 offer in 14) a team goes big: it chases one of your best players and overpays by 10-30%, sometimes with two players.
 function aiOffers(){if(MODE!=='solo'||!S||!S.user)return;const U=S.teams[S.user];S.offers=[];const ui=identOf(U),ux=identMod(U),guard=ui==='cont'||ui==='dev';let bigTry=Math.random()<.1;
   const want=Math.random()<(ui==='sell'?.9:ui==='cont'?.6:.75)?(Math.random()<(ui==='sell'?.65:.45)?2:1):0;let g=0;
   const ai=Object.values(S.teams).filter(T=>!isHuman(T.id));
@@ -1770,11 +1770,11 @@ function aiOffers(){if(MODE!=='solo'||!S||!S.user)return;const U=S.teams[S.user]
     if(ux==='firesale'){const s=tg.map(p=>salOf(p.id)).sort((a,b)=>b-a);if(s.length>2)tg=tg.filter(p=>salOf(p.id)>=s[Math.floor(s.length/2)])}
     if(ux==='shakeup'&&tg.some(p=>U.starters.includes(p.id)))tg=tg.filter(p=>U.starters.includes(p.id));
     const tgN=tg.filter(p=>!keepOut(p));if(!tg.length)continue;
-    const build=(p,big)=>{const target=tval(p)*(big?1.25+Math.random()*.35:.95+Math.random()*.2);
+    const build=(p,big)=>{const target=tval(p)*(big?1.1+Math.random()*.2:.95+Math.random()*.2);
       const pool=P.players.map(id=>S.players[id]).filter(q=>!isUntouch(P,q.id)&&tval(q)<target&&ovr(q)<ovr(p)).sort((x,y)=>(ui==='rebuild'?(x.age??24)-(y.age??24):0)||(ux==='roleswap'&&missRole(U)?(x.role===missRole(U)?-1:0)-(y.role===missRole(U)?-1:0):0)||(x.role===p.role?-1:0)-(y.role===p.role?-1:0)||tval(y)-tval(x));
-      const give=ui==='sell'&&U.players.length>5&&Math.random()<(ux==='firesale'?.9:.7)?[]:(U.players.length<=5&&!p.acad)||ui==='retool'||!pool.length||Math.random()<.6?(pool[0]?[pool[0].id]:[]):[];if(big&&pool[1]&&P.players.length-2+1>=5&&Math.random()<.5&&tval(pool[0])+tval(pool[1])<=target)give.push(pool[1].id);
-      if(P.players.length-give.length+1<5)return null;
-      const gv=give.reduce((x,id)=>x+tval(S.players[id]),0);let m=Math.max(0,Math.round((target-gv)/5000)*5000);m=Math.min(m,Math.max(0,Math.floor(capRoom(P)*.8/5000)*5000));if(ui==='retool'&&(!give.length||m>gv*.5))return null;
+      const give=ui==='sell'&&U.players.length>5&&Math.random()<(ux==='firesale'?.9:.7)?[]:(U.players.length<=5&&!p.acad)||ui==='retool'||!pool.length||Math.random()<.6?(pool[0]?[pool[0].id]:[]):[];// A second player only goes in if he is clearly worse than the one they want (5+ overall lower), and it cuts the cash.
+      if(big&&pool[1]&&dov(pool[0])<=dov(p)-5&&dov(pool[1])<=dov(p)-5&&Math.random()<.5&&tval(pool[0])+tval(pool[1])<=target)give.push(pool[1].id);
+      const gv=give.reduce((x,id)=>x+Math.max(tval(S.players[id]),dov(S.players[id])>=repLvl()?60000:0),0);let m=Math.max(0,Math.round((target-gv)/5000)*5000);m=Math.min(m,Math.max(0,Math.floor(capRoom(P)*.8/5000)*5000));if(ui==='retool'&&(!give.length||m>gv*.5))return null;
       const ev=tradeEval(P.id,U.id,give,[p.id],m,0,false);if(!ev.ok)return null;
       // mine checks the deal from the AI side: a normal offer may overpay by at most $40k, a blockbuster overpays on purpose.
       const mine=tradeEval(U.id,P.id,[p.id],give,0,m,true);if(!big&&!mine.ok&&mine.gap>40000)return null;return{give,p,m}};
