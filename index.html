@@ -1581,7 +1581,7 @@ function tradeEval(a,b,give,get,mA,mB,fair){const A=S.teams[a],B=S.teams[b];cons
   r.recv=give.map(id=>tval(S.players[id])*needMul(B,S.players[id],true)).sort((x,y)=>y-x).reduce((x,v,i)=>x+v*([1,.6,.35][i]??.2),0)+mA*CASHW;
   r.send=get.reduce((x,id)=>x+tval(S.players[id])*needMul(B,S.players[id],false),0)+mB;
   r.gap=Math.round(r.send*1.03-r.recv);
-  if(fair&&r.gap>0){r.why=`${B.short} would want about ${money(Math.ceil(r.gap/5000)*5000)} more in value.`;return r}
+  if(fair&&r.gap>0){const gv=Math.ceil(r.gap/5000)*5000,cash=Math.ceil(r.gap/CASHW/5000)*5000;r.need=cash;r.why=`${B.short} would want about ${money(gv)} more in value: a better player, or ${money(cash)} more cash (cash counts for half its amount in trades).`;return r}
   r.ok=true;return r}
 function applyTrade(a,b,give,get,mA,mB){const A=S.teams[a],B=S.teams[b];mA=Math.max(0,+mA||0);mB=Math.max(0,+mB||0);
   const sIn=get.reduce((x,id)=>x+salOf(id),0),sOut=give.reduce((x,id)=>x+salOf(id),0);
@@ -1685,7 +1685,7 @@ function viewTrades(){const U=S.teams[S.user];if(!U)return viewHome();
   const P=S.teams[TRV.to];TRV.give=TRV.give.filter(id=>owns(U,id));TRV.get=TRV.get.filter(id=>owns(P,id));
   const hum=MODE==='league'&&isHuman(P.id);const fair=!hum;
   const ev=tradeEval(U.id,P.id,TRV.give,TRV.get,TRV.ma,TRV.mb,fair);
-  const vg=trVal(TRV.give)+TRV.ma,vr=trVal(TRV.get)+TRV.mb,tot=Math.max(1,vg+vr);
+  const vg=trVal(TRV.give)+TRV.ma*CASHW,vr=trVal(TRV.get)+TRV.mb,tot=Math.max(1,vg+vr);
   const verdict=!TRV.give.length&&!TRV.get.length&&!TRV.ma&&!TRV.mb?'Pick players or money on either side.':ev.ok?(hum?'Valid trade. The other manager decides.':`${P.short} would accept this.`)+(ev.short?` You'd be left with ${5-ev.short} players: sign ${ev.short} before your next match${S.off?' or before the season starts':S.fw&&fwOpen()?' or before preseason ends':''}.`:''):ev.why;
   const offers=MODE==='solo'?(S.offers||[]).filter(o=>S.teams[o.from]):leagueIncoming();
   const pend=MODE==='league'?(S.tq||[]).filter(t=>!(S.tdone||[]).some(x=>x[0]===t.id)):[];
@@ -3299,8 +3299,8 @@ app.addEventListener('click',e=>{
   if(a==='dsync'){SHOWPROF=false;PROF=cleanProf({});sbProfileSync().then(render);return}
   if(a==='trclr'&&TRV){TRV.give=[];TRV.get=[];TRV.ma=0;TRV.mb=0;TRMSG='';render();return}
   if(a==='trfair'&&TRV&&S.user){for(let i=0;i<4;i++){const ev=tradeEval(S.user,TRV.to,TRV.give,TRV.get,TRV.ma,TRV.mb,true);if(ev.gap==null||ev.ok&&ev.gap>-10000)break;const U=S.teams[S.user],P=S.teams[TRV.to];
-      if(ev.gap>0){if(TRV.mb>0)TRV.mb=Math.max(0,TRV.mb-Math.ceil(ev.gap/1.03/5000)*5000);else TRV.ma=Math.min(Math.max(0,Math.floor(capRoom(U)/5000)*5000),TRV.ma+Math.ceil(ev.gap/5000)*5000)}
-      else{const x=-ev.gap;if(TRV.ma>0)TRV.ma=Math.max(0,TRV.ma-Math.floor(x/5000)*5000);else TRV.mb=Math.min(Math.max(0,Math.floor(capRoom(P)/5000)*5000),TRV.mb+Math.floor(x/1.03/5000)*5000)}}
+      if(ev.gap>0){if(TRV.mb>0)TRV.mb=Math.max(0,TRV.mb-Math.ceil(ev.gap/1.03/5000)*5000);else TRV.ma=Math.min(Math.max(0,Math.floor(capRoom(U)/5000)*5000),TRV.ma+Math.ceil(ev.gap/CASHW/5000)*5000)}
+      else{const x=-ev.gap;if(TRV.ma>0)TRV.ma=Math.max(0,TRV.ma-Math.floor(x/CASHW/5000)*5000);else TRV.mb=Math.min(Math.max(0,Math.floor(capRoom(P)/5000)*5000),TRV.mb+Math.floor(x/1.03/5000)*5000)}}
     const ev=tradeEval(S.user,TRV.to,TRV.give,TRV.get,TRV.ma,TRV.mb,true);TRMSG=ev.ok?'Money adjusted so the deal is fair.':esc(ev.why);render();return}
   if(a==='trgo'&&TRV&&S.user){const P=S.teams[TRV.to];const hum=MODE==='league'&&isHuman(P.id);const ev=tradeEval(S.user,TRV.to,TRV.give,TRV.get,TRV.ma,TRV.mb,!hum);
     if(!ev.ok){TRMSG=esc(ev.why);render();return}
