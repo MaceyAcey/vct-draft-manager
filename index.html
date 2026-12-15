@@ -2940,7 +2940,7 @@ async function areReset(){ADMMSG='';try{const ed=BASEROS&&BASEROS.edits&&Object.
 // ---------- admin player editor ----------
 // Edits are stored on the base scale (the game's starting rating curve, CV0): the admin types the overalls players see,
 // and they are turned back into raw attributes here. Saving writes only the edits, so unsaved roster changes stay pending.
-let ADMTAB='people',AED=null,AFQ='',AFREG='',AFPG=0;
+let AEDK=null,ADMTAB='people',AED=null,AFQ='',AFREG='',AFPG=0;
 const edDisp=(p,C)=>{const e=eovr(p),o=cvI(C,e)-e;const a={};for(const [k] of ATTRS)a[k]=clamp(Math.round((p[k]??0)+o),1,99);return a};
 const edOvr=(p,C)=>clamp(Math.round(cvI(C,eovr(p))),1,99);
 const edTag=k=>BASEROS&&BASEROS.edits&&BASEROS.edits[k]?'<span class="note" style="color:var(--acc)">edited</span>':'';
@@ -2950,12 +2950,12 @@ function edProto(key){const C=baseCurve(),s0=S;S={players:{},season:2027,cv:C};t
     if(!p)return null;initMeta(p);p.src='Pro'}
   else{const f=FAMAP.get(key.slice(2));if(!f||f.rk)return null;p={...f};delete p._b0;delete p._orig;if(f._orig){for(const [k] of ATTRS)if(f._orig[k]!=null)p[k]=f._orig[k];if(f._orig.bb)p.bb=f._orig.bb;else delete p.bb;if(f._orig.dp!=null)p.dp=f._orig.dp;else delete p.dp}else if(f._b0)Object.assign(p,f._b0);
     p.ovr=ovr(p);p.age=faMeta(p).age;p.src='Free agent · '+(REG[f.reg]||f.reg)}
-  p.C=C;p.D0=edDisp(p,C);p.bb0=devPct(p);p.dp0=dpot(p);return p}finally{S=s0}}
+  p.C=C;p.D0=edDisp(p,C);p.o0=edOvr(p,C);p.bb0=devPct(p);p.dp0=dpot(p);return p}finally{S=s0}}
 function edRead(){const D={};for(const [k] of ATTRS){const v=+(($('aed_'+k)||{}).value);if(!Number.isFinite(v)||v<1||v>99)return{err:'Each overall has to be a number from 1 to 99.'};D[k]=Math.round(v)}
   const b=+(($('aed_b')||{}).value),u=+(($('aed_u')||{}).value),dp=+(($('aed_dp')||{}).value);
   if(!Number.isFinite(b)||!Number.isFinite(u)||b<0||u<0||b+u>100)return{err:'Boom and bust have to be 0 or more and add up to 100 or less.'};
-  const C=baseCurve(),a=edRaw(D,C),o=edOvr(a,C);if(!Number.isFinite(dp)||dp<1||dp>99)return{err:'Potential has to be a number from 1 to 99.'};
-  return{d:D,bb:[Math.round(b),100-Math.round(b)-Math.round(u),Math.round(u)],dp:Math.max(o,Math.round(dp)),o}}
+  const C=baseCurve(),same=AEDK&&ATTRS.every(([k])=>D[k]===AEDK.D[k]),a=edRaw(D,C),o=same?AEDK.o:edOvr(a,C);if(!Number.isFinite(dp)||dp<1||dp>99)return{err:'Potential has to be a number from 1 to 99.'};
+  return{d:same&&!AEDK.hasD?null:D,bb:[Math.round(b),100-Math.round(b)-Math.round(u),Math.round(u)],dp:Math.max(o,Math.round(dp)),o}}
 function edLive(){const r=edRead(),o=$('aed_o'),av=$('aed_avg'),m=$('aed_msg');if(!o)return;if(r.err){if(m)m.textContent=r.err;return}if(m)m.textContent='';o.textContent=r.o;if(av)av.textContent=r.bb[1]+'%'}
 async function edSave(key,e){ADMMSG='';try{const B=JSON.parse(JSON.stringify(BASEROS||{}));B.edits=B.edits||{};if(e)B.edits[key]=e;else delete B.edits[key];
     const empty=!B.teams&&!Object.keys(B.edits).length;const {error}=empty?await SB.from('base_roster').delete().eq('id','base'):await SB.from('base_roster').upsert({id:'base',data:B,updated_at:new Date().toISOString()});if(error)throw error;
@@ -2965,7 +2965,7 @@ async function edSave(key,e){ADMMSG='';try{const B=JSON.parse(JSON.stringify(BAS
     const p=edProto(key);ADMMSG=(e?'Saved ':'Reset ')+(p?p.name:'player')+'. New games use '+(e?'these ratings.':'the original ratings.')}
   catch(x){ADMMSG='Saving did not work: '+((x&&x.message)||'unknown error')}render();window.scrollTo(0,0)}
 function edView(){const p=edProto(AED);if(!p)return `<div class="panel"><p class="note">That player could not be found.</p><button data-act="aedback">Back</button></div>`;
-  const ed=BASEROS&&BASEROS.edits&&BASEROS.edits[AED],D=ed&&ed.d?ed.d:p.D0,bb=ed&&ed.bb||p.bb0,dp=ed&&Number.isFinite(ed.dp)?ed.dp:p.dp0,o=edOvr(edRaw(D,p.C),p.C);
+  const ed=BASEROS&&BASEROS.edits&&BASEROS.edits[AED],D=ed&&ed.d?ed.d:p.D0,bb=ed&&ed.bb||p.bb0,dp=ed&&Number.isFinite(ed.dp)?ed.dp:p.dp0,o=ed&&ed.d?edOvr(edRaw(D,p.C),p.C):p.o0;AEDK={D:{...D},o,hasD:!!(ed&&ed.d)};
   const inp=(id,v,lbl)=>`<label class="aedF"><span>${lbl}</span><input id="${id}" type="number" min="0" max="99" value="${v}" inputmode="numeric"></label>`;
   return `<div class="panel"><div class="row" style="gap:10px;align-items:center">${flag(p.flag)}<h2 style="margin:0">${esc(p.name)}</h2><span class="note">${esc(p.role||'')} · ${esc(p.src)} · age ${p.age??'?'}${ed?' · edited':''}</span></div>
     <p class="note">Overalls are the numbers players see when a new game starts. Changes apply to new games, solo and shared; games already running keep their players.</p>
@@ -3157,7 +3157,7 @@ app.addEventListener('click',e=>{
   if(a==='admclose'){SHOWADMIN=false;AED=null;render();return}
   if(a.startsWith('adm_')){ADMTAB=a.slice(4);AED=null;ADMMSG='';render();window.scrollTo(0,0);return}
   if(a==='aedback'){AED=null;render();return}
-  if(a==='aedsave'&&AED){const r=edRead();if(r.err){const m=$('aed_msg');if(m)m.textContent=r.err;return}edSave(AED,{d:r.d,bb:r.bb,dp:r.dp});return}
+  if(a==='aedsave'&&AED){const r=edRead();if(r.err){const m=$('aed_msg');if(m)m.textContent=r.err;return}edSave(AED,Object.assign(r.d?{d:r.d}:{},{bb:r.bb,dp:r.dp}));return}
   if(a==='aedreset'&&AED){edSave(AED,null);return}
   if(a==='afprev'){AFPG--;render();return}if(a==='afnext'){AFPG++;render();window.scrollTo(0,0);return}
   if(a==='admreload'){ADMMSG='';admLoad();return}
