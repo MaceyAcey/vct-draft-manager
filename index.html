@@ -773,6 +773,12 @@ function migrate(s){if(s.players)for(const p of Object.values(s.players))if(p.na
   if((s.agev||0)<11&&s.players){s.agev=11;for(const p of Object.values(s.players)){if(!p.fa||!FAAGE3[p.vid])continue;const a=FAAGE3[p.vid]+(s.season||2027)-2027+(s.off?1:0);if(a===p.age)continue;p.age=a;const o=ovr(p);p.pot=Math.max(o,potFor(o,a,seeded('meta'+(p.vid||p.id||p.name)),vrt(p)))}}
   // agev 12: hand-supplied birth dates for past tier 1 players, with potential recalculated.
   if((s.agev||0)<12&&s.players){s.agev=12;for(const p of Object.values(s.players)){if(!p.fa||!(FABD2[p.vid]||FAAGE4[p.vid]))continue;const a=(FAAGE4[p.vid]?FAAGE4[p.vid]+(s.season||2027)-2027:bdAge(FABD2[p.vid],s.season||2027))+(s.off?1:0);if(a===p.age)continue;p.age=a;const o=ovr(p);p.pot=Math.max(o,potFor(o,a,seeded('meta'+(p.vid||p.id||p.name)),vrt(p)))}}
+  // Saves from before the attribute fix: small league-wide shifts used to drain clutch and headshot and pump aim and game sense.
+  // Move each attribute back by the league-wide drift, keeping every player's overall the same.
+  if(!s.atfix&&s.players&&s.teams){s.atfix=1;const ps=Object.values(s.teams).flatMap(T=>T.players.map(id=>s.players[id])).filter(Boolean);
+    if(ps.length){const L={};for(const [k] of ATTRS)L[k]=ps.reduce((x,p)=>x+(p[k]||0),0)/ps.length;const G=ATTRS.reduce((x,[k])=>x+L[k],0)/ATTRS.length;
+      const sh={};for(const [k] of ATTRS)sh[k]=G-L[k];const adj=ATTRS.reduce((x,[k])=>x+OVW[k]*sh[k],0);
+      if(ATTRS.some(([k])=>Math.abs(sh[k])>2))for(const p of Object.values(s.players)){if(p.ret)continue;for(const [k] of ATTRS)if(p[k]!=null){const v=p[k]+sh[k]-adj;p[k]=clamp(Math.floor(v)+(Math.random()<v-Math.floor(v)?1:0),20,99)}}}}
   if(FAREADY)injectRookies(s);if(!s.cv)s.cv=buildCurve(s)||CV0;if(!s.pcv)s.pcv=buildCurve(s,p=>p.pot??ovr(p))||PCV0;s.v=2;return s}
 const isHuman=id=>!!id&&(id===S.user||!!(S.teams[id]&&S.teams[id].set));
 const setOf=id=>id===S.user?{tactic:S.tactic,focus:S.focus,practice:S.practice,ban:S.ban,pick:S.pick}:((S.teams[id]&&S.teams[id].set)||null);
@@ -1037,7 +1043,7 @@ function newGame(uid){
   for(const id in teams){if(id===uid&&FA.length)continue;if(fwSoon)continue;if(FA.length)autoFill(id);while(teams[id].players.length<5)addTrial(id)}
   if(FA.length&&uid)openFW('pre');
   if(FA.length)for(const id in teams)if(id!==uid)aiAcademy(teams[id]);
-  S.cv=buildCurve(S)||CV0;S.cvRef=S.cv;S.eBase=null;{const ps=Object.values(S.teams).flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);S.dRef=ps.length?ps.reduce((x,p)=>x+cvI(S.cv,eovr(p)),0)/ps.length:74.1;S.dSd=ps.length?Math.sqrt(ps.reduce((x,p)=>x+(cvI(S.cv,eovr(p))-S.dRef)**2,0)/ps.length):6.2}S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;rollSeason();startPhase(0);if(uid)aiOffers();
+  S.atfix=1;S.cv=buildCurve(S)||CV0;S.cvRef=S.cv;S.eBase=null;{const ps=Object.values(S.teams).flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);S.dRef=ps.length?ps.reduce((x,p)=>x+cvI(S.cv,eovr(p)),0)/ps.length:74.1;S.dSd=ps.length?Math.sqrt(ps.reduce((x,p)=>x+(cvI(S.cv,eovr(p))-S.dRef)**2,0)/ps.length):6.2}S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;rollSeason();startPhase(0);if(uid)aiOffers();
 }
 
 // ---------- event formats ----------
@@ -1299,11 +1305,11 @@ const ageAdj=a=>a<=19?3:a<=21?2:a<=23?1:a<=26?0:a<=28?-1:a<=30?-2:-3;
 const DAGE=a=>a<=19?2:a<=21?1.5:a<=23?1:a<=25?.5:a<=27?-.5:a<=29?-1.5:a<=31?-2.5:-3.5;
 function setDisp(p,y){const ref=S.cvRef||S.cv||CV0;const c=S.cv;S.cv=ref;const tgt=invO(y);S.cv=c;const e=eovr(p),dl=tgt-e;
   const base=Math.floor(dl);let rem=dl-base;for(const [k] of ATTRS)if(p[k]!=null)p[k]=clamp(p[k]+base,20,99);
-  for(const [k] of ATTRS.slice().sort((a,b)=>OVW[b[0]]-OVW[a[0]])){if(rem<=.035)break;if(p[k]==null||OVW[k]>rem+.035)continue;p[k]=clamp(p[k]+1,20,99);rem-=OVW[k]}}
+  for(const [k] of ATTRS)if(p[k]!=null&&Math.random()<rem)p[k]=clamp(p[k]+1,20,99)}
 // Move a player's raw overall by dl (fractions too: whole points on every attribute, then single points on the heaviest
 // attributes that fit the remainder).
 function addEng(p,dl){const base=Math.floor(dl);let rem=dl-base;for(const [k] of ATTRS)if(p[k]!=null)p[k]=clamp(p[k]+base,20,99);
-  for(const [k] of ATTRS.slice().sort((a,b)=>OVW[b[0]]-OVW[a[0]])){if(rem<=.035)break;if(p[k]==null||OVW[k]>rem+.035)continue;p[k]=clamp(p[k]+1,20,99);rem-=OVW[k]}}
+  for(const [k] of ATTRS)if(p[k]!=null&&Math.random()<rem)p[k]=clamp(p[k]+1,20,99)}
 // In-season training lifts everyone a little. After every stage the whole league is moved back by the average lift, so
 // overalls only change against each other during the season; real growth happens in the offseason.
 function stageCenter(){const pr=Object.values(S.teams).flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);if(!pr.length)return;
