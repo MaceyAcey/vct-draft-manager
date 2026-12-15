@@ -83,3 +83,10 @@ grant select on public.admins to authenticated;
 grant insert, update, delete on public.league, public.managers, public.profiles to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
 grant execute on function public.claim_admin() to authenticated;
+
+-- Admin panel: admins can add and remove other admins (but not themselves, so the site always keeps one).
+drop policy if exists "admins add" on public.admins;
+drop policy if exists "admins remove" on public.admins;
+create policy "admins add"    on public.admins for insert to authenticated with check (public.is_admin());
+create policy "admins remove" on public.admins for delete to authenticated using (public.is_admin() and user_id <> auth.uid());
+grant insert, delete on public.admins to authenticated;

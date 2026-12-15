@@ -596,6 +596,7 @@ img.flag{width:20px;height:20px;object-fit:contain;vertical-align:-5px;margin-ri
 .row:has(>.pills)>select,.row:has(>.pills)>label>select{padding-right:30px}
 .row:has(>.pills)>input::placeholder{font-weight:600}
 .pills button{height:38px}
+.admL{display:grid;gap:6px;margin-top:10px}.admR{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--card2)}.admR b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.admR button{min-height:32px;padding:4px 10px;font-size:12.5px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -723,7 +724,7 @@ let SHOWPROF=false,PENDAV=null;
 const ini=n=>(n||'').split(/[\s_.-]+/).filter(Boolean).map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?';
 const avatar=(p,cls='',fb)=>{p=cleanProf(p);return p.avatar?`<span class="avatar ${cls}"><img src="${esc(p.avatar)}" alt="${esc(p.name)}"></span>`:`<span class="avatar ${cls}">${esc(p.name?ini(p.name):(fb||'?'))}</span>`};
 const rosLine=ns=>ns.map(esc).join(' <i>·</i> ');
-function profBtn(){const sb=typeof SBCFG!=='undefined'&&SBCFG,on=sb&&SBUSER;return `<button class="prof" data-act="prof">${avatar(PROF,'sm','+')}<span><b>${esc(on?(PROF.name||sbName(SBUSER)):sb?'Log in with Discord':(PROF.name||'Set up your profile'))}</b>${on?'':`<small>${sb?'Set up your profile':'Discord name and picture'}</small>`}</span></button>`}
+function profBtn(){const sb=typeof SBCFG!=='undefined'&&SBCFG,on=sb&&SBUSER;return `${on&&SBADMIN?NB('','Admin','teams',SHOWADMIN,'admin'):''}<button class="prof" data-act="prof">${avatar(PROF,'sm','+')}<span><b>${esc(on?(PROF.name||sbName(SBUSER)):sb?'Log in with Discord':(PROF.name||'Set up your profile'))}</b>${on?'':`<small>${sb?'Set up your profile':'Discord name and picture'}</small>`}</span></button>`}
 function profModal(){if(!SHOWPROF)return'';const pv={name:PROF.name,avatar:PENDAV||PROF.avatar};
   const dc=typeof SBCFG!=='undefined'&&SBCFG?(SBUSER?`<div class="dsec"><p class="note" style="margin:0">Logged in with Discord as <b>${esc(sbName(SBUSER))}</b>.</p><div class="row"><button type="button" data-act="dsync">Use my Discord name and picture</button><button type="button" data-act="dlogout">Log out</button></div></div>`
     :`<div class="dsec"><button type="button" class="pri dbtn" data-act="dlogin">${ICON.league}<span>Log in with Discord</span></button><p class="note" style="margin:0">Logging in fills in your Discord name and picture and lets you join the shared league.</p></div>`):'';
@@ -1986,7 +1987,7 @@ function afterHumanMatch(id,m){
 // ---------- views ----------
 const app=$('app');
 function render(){try{render0()}catch(e){console.error(e);if(S&&S.tab!=='home'){S.tab='home';try{render0();return}catch(e2){console.error(e2)}}app.innerHTML='<p style="padding:24px">Something went wrong showing this page. Reload to try again.</p>'}}
-function render0(){if(MODE==='league'){if(!S)renderLeagueShell();else{renderGame();scheduleSave()}return}if(SHOWSAVES){renderSaves();return}if(!S){renderPick();return}renderGame();save()}
+function render0(){if(SHOWADMIN&&typeof SBADMIN!=='undefined'&&SBADMIN){renderAdmin();return}if(MODE==='league'){if(!S)renderLeagueShell();else{renderGame();scheduleSave()}return}if(SHOWSAVES){renderSaves();return}if(!S){renderPick();return}renderGame();save()}
 
 
 let pickReg='all';
@@ -2831,7 +2832,7 @@ async function resolveNames(){
 // and the shared league lives in two tables: league (the season, one row) and managers (one row per player). The small
 // adapters below give the league code the same doc/collection calls it uses inside Claude.
 const SBCFG=window.VDM_SUPABASE&&window.VDM_SUPABASE.url&&window.VDM_SUPABASE.anonKey?window.VDM_SUPABASE:null;
-let SB=null,SBUSER=null,SBP=null;
+let SB=null,SBUSER=null,SBP=null,SBADMIN=false,SHOWADMIN=false,ADMD=null,ADMMSG='';
 function sbInit(){if(!SBCFG)return Promise.resolve(null);if(SBP)return SBP;
   SBP=(async()=>{const m=await import('https://esm.sh/@supabase/supabase-js@2');
     SB=m.createClient(SBCFG.url,SBCFG.anonKey,{auth:{persistSession:true,detectSessionInUrl:true,flowType:'pkce'}});
@@ -2841,11 +2842,11 @@ function sbInit(){if(!SBCFG)return Promise.resolve(null);if(SBP)return SBP;
     if(SBUSER)await sbProfileSync();return SB})().catch(e=>{console.error(e);SBP=null;return null});return SBP}
 const sbName=u=>{const m=(u&&u.user_metadata)||{};return String((m.custom_claims&&m.custom_claims.global_name)||m.full_name||m.name||m.user_name||'Player').slice(0,32)};
 async function sbProfileSync(){const u=SBUSER;if(!u)return;const name=sbName(u),av=(u.user_metadata||{}).avatar_url||'';
-  try{await SB.from('profiles').upsert({id:u.id,name,avatar:av})}catch(e){}try{await SB.rpc('claim_admin')}catch(e){}
+  try{await SB.from('profiles').upsert({id:u.id,name,avatar:av})}catch(e){}try{const r=await SB.rpc('claim_admin');const was=SBADMIN;SBADMIN=!!(r&&r.data);if(was!==SBADMIN)render()}catch(e){}
   // Logged in with Discord: the profile card uses your Discord name and picture.
   const np=cleanProf({name,avatar:av||PROF.avatar});if(JSON.stringify(np)!==JSON.stringify(PROF)){PROF=np;try{localStorage.setItem('circuit-manager-profile',JSON.stringify(PROF))}catch(x){}render()}}
 function sbLogin(){try{if(MODE==='league')sessionStorage.setItem('vdm-league','1')}catch(e){}sbInit().then(sb=>{if(sb)sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+location.pathname,scopes:'identify'}})})}
-async function sbLogout(){if(SB)await SB.auth.signOut();PROF=cleanProf({});try{localStorage.setItem('circuit-manager-profile','{}')}catch(e){}SBUSER=null;ME=null;ADMIN=false;MY=null;if(MODE==='league')openLeague()}
+async function sbLogout(){if(SB)await SB.auth.signOut();SBADMIN=false;SHOWADMIN=false;PROF=cleanProf({});try{localStorage.setItem('circuit-manager-profile','{}')}catch(e){}SBUSER=null;ME=null;ADMIN=false;MY=null;if(MODE==='league')openLeague()}
 const sbSnap=(id,row)=>({exists:!!row,id,data:()=>row&&row.data,metadata:{fromCache:false}});
 function sbWatch(table,filter,pull){const ch=SB.channel(table+':'+Math.random().toString(36).slice(2)).on('postgres_changes',Object.assign({event:'*',schema:'public',table},filter?{filter}:{}),()=>pull()).subscribe();return()=>{try{SB.removeChannel(ch)}catch(e){}}}
 function sbDoc(path){const [col,id]=path.split('/');const tb=col==='league'?'league':'managers',key=col==='league'?'id':'user_id';
@@ -2860,6 +2861,32 @@ function sbCol(){const get=async()=>{const {data,error}=await SB.from('managers'
 const SBDB={doc:sbDoc,collection:()=>sbCol()};
 const SBUSR={id:async()=>SBUSER?SBUSER.id:null,canEdit:async()=>{if(!SBUSER)return false;const {data}=await SB.rpc('is_admin');return !!data},
   profiles:async ids=>{const {data}=await SB.from('profiles').select('id,name').in('id',ids);const o={};for(const r of data||[])o[r.id]={name:r.name};return o}};
+// ---------- admin panel (hosted site, admins only) ----------
+// Who is an admin lives in the admins table; the database rules only let admins add or remove admins, so hiding the
+// panel from everyone else is for tidiness, not the security.
+async function admLoad(){if(!SB||!SBADMIN)return;ADMD=null;render();
+  try{const [a,p,m]=await Promise.all([SB.from('admins').select('user_id'),SB.from('profiles').select('id,name,avatar'),SB.from('managers').select('user_id,data')]);
+    if(a.error||p.error)throw a.error||p.error;ADMD={admins:(a.data||[]).map(r=>r.user_id),profiles:p.data||[],managers:Object.fromEntries((m.data||[]).map(r=>[r.user_id,r.data]))}}
+  catch(e){ADMD={err:(e&&e.message)||'Could not load.'}}render()}
+async function admSet(uid,on){ADMMSG='';try{const r=on?await SB.from('admins').insert({user_id:uid}):await SB.from('admins').delete().eq('user_id',uid);if(r.error)throw r.error;ADMMSG=on?'Admin added.':'Admin removed.'}
+  catch(e){ADMMSG='That did not work: '+((e&&e.message)||'unknown error')}await admLoad()}
+async function admKick(uid){ADMMSG='';try{const r=await SB.from('managers').delete().eq('user_id',uid);if(r.error)throw r.error;ADMMSG='Removed from their team.'}catch(e){ADMMSG='That did not work: '+((e&&e.message)||'unknown error')}await admLoad()}
+function renderAdmin(){
+  const side=`${BRAND('Admin')}<nav class="navs"><h4>Admin</h4>${NB('','Back','exit',false,'admclose')}</nav><div class="sidefoot">${profBtn()}</div>`;
+  const D=ADMD;let body;
+  if(!D)body='<p class="note">Loading…</p>';else if(D.err)body=`<div class="banner">${esc(D.err)}</div>`;else{
+    const P=new Map(D.profiles.map(p=>[p.id,p])),nm=id=>(P.get(id)||{}).name||'Unknown player',av=id=>avatar({name:nm(id),avatar:(P.get(id)||{}).avatar},'sm');
+    const isA=new Set(D.admins),others=D.profiles.filter(p=>!isA.has(p.id)).sort((a,b)=>a.name.localeCompare(b.name));
+    const teamOf=id=>{const t=D.managers[id]&&D.managers[id].team;const T=t&&TEAMS.find(x=>x[0]===t);return T?T[1]:''};
+    body=`${ADMMSG?`<div class="banner">${esc(ADMMSG)}</div>`:''}
+    <div class="cols"><div class="panel"><h2>Admins</h2><p class="note">Admins can open this panel, add or remove admins, run the shared league and remove managers.</p>
+      <div class="admL">${D.admins.map(id=>`<div class="admR">${av(id)}<b>${esc(nm(id))}</b>${id===(SBUSER&&SBUSER.id)?'<span class="note">you</span>':`<button data-admdel="${esc(id)}">Remove</button>`}</div>`).join('')}</div>
+      <div class="lbl" style="margin-top:14px">Make someone an admin</div>
+      ${others.length?`<div class="row" style="gap:8px;flex-wrap:wrap"><select id="admsel">${others.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select><button class="pri" data-act="admadd">Add admin</button></div>`:'<p class="note">Everyone who has logged in is already an admin. Players show up here after they log in with Discord once.</p>'}
+    </div>
+    <div class="panel"><h2>Players</h2><p class="note">Everyone who has logged in with Discord.</p>
+      <div class="admL">${D.profiles.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<div class="admR">${av(p.id)}<b>${esc(p.name)}</b><span class="note">${esc(teamOf(p.id)||'No team')}${isA.has(p.id)?' · admin':''}</span>${D.managers[p.id]?`<button data-admkick="${esc(p.id)}">Remove from team</button>`:''}</div>`).join('')||'<p class="note">Nobody yet.</p>'}</div></div></div>`}
+  shell(side,`<div class="head"><div><h1>Admin</h1><p>Only admins can see this page.</p></div><div><button data-act="admreload">Refresh</button></div></div>${body}`)}
 async function openLeague(){
   MODE='league';S=null;LERR='';LG=null;LGready=false;render();
   unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];ME=null;ADMIN=false;MY=null;MGRS={};
@@ -2946,6 +2973,8 @@ app.addEventListener('click',e=>{
   const pr=e.target.closest('[data-prof]');if(pr&&S){e.preventDefault();const [k,...r]=pr.dataset.prof.split(':');const id=r.join(':');if((k==='t'&&S.teams[id])||(k==='p'&&S.players[id])||(k==='f'&&FAMAP.has(id))){PSTACK.push({prof:VIEWP,msel:MSEL,tab:S.tab,y:window.scrollY||0});VIEWP={k,id};render();window.scrollTo(0,0)}return}
   const mc=e.target.closest('[data-match]');if(mc&&S){if(!MSEL)MRETY=VIEWP?0:window.scrollY||0;MRET=S.tab==='home'&&!VIEWP?'home':MSEL?MRET:null;VIEWP=null;const [ev,m]=mc.dataset.match.split('|');const E=S.events[ev],M=E&&E.m[m];if(M&&(M.res||(src(E,M.a)&&src(E,M.b)))){MSEL={ev,m};MTAB=0;S.tab='event';render();window.scrollTo(0,0)}return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.admdel){admSet(d.admdel,false);return}
+  if(d.admkick){admKick(d.admkick);return}
   if(d.svload){svLoad(d.svload);return}
   if(d.svdel){SVDEL=d.svdel;render();return}
   if(d.svdelok){svDelete(d.svdelok);return}
@@ -3007,6 +3036,10 @@ app.addEventListener('click',e=>{
   if(a==='pback'){const x=PSTACK.pop();VIEWP=x?x.prof:null;if(x){MSEL=x.msel;S.tab=x.tab}render();scrollBack(x?x.y||0:0);return}
   if(a==='league'){openLeague();return}
   if(a==='dlogin'){sbLogin();return}
+  if(a==='admin'){SHOWADMIN=true;ADMMSG='';admLoad();window.scrollTo(0,0);return}
+  if(a==='admclose'){SHOWADMIN=false;render();return}
+  if(a==='admreload'){ADMMSG='';admLoad();return}
+  if(a==='admadd'){const v=$('admsel')&&$('admsel').value;if(v)admSet(v,true);return}
   if(a==='dlogout'){SHOWPROF=false;sbLogout().then(render);return}
   if(a==='dsync'){SHOWPROF=false;PROF=cleanProf({});sbProfileSync().then(render);return}
   if(a==='trclr'&&TRV){TRV.give=[];TRV.get=[];TRV.ma=0;TRV.mb=0;TRMSG='';render();return}
