@@ -1021,9 +1021,14 @@ let BASEROS=(()=>{try{const v=JSON.parse(localStorage.getItem('vdm-base')||'null
 const baseDefault=()=>({teams:Object.fromEntries(TEAMS.map(t=>[t[0],t[6].map(n=>({n:typeof n==='object'?n.trial:n}))]))});
 // Admin edits to individual players (BASEROS.edits, keyed n:<pro name> or f:<free agent id>): raw attributes, boom/avg/bust odds
 // and potential. Pros get them when a new game is built; free agents get them in the pool itself.
+// Stats shown in the free agent list and on player pages: maps, rating, ACS, K:D.
+const ST4=[['maps','Maps',0,9999,1],['rt','Rating',0,3,.01],['acs','ACS',0,500,.1],['kd','K:D',0,5,.01]];
+function edStClean(o){if(!o||typeof o!=='object')return null;const r={};for(const [k,,lo,hi] of ST4){const v=+o[k];if(o[k]!==''&&o[k]!=null&&Number.isFinite(v))r[k]=clamp(k==='maps'?Math.round(v):Math.round(v*100)/100,lo,hi)}return Object.keys(r).length?r:null}
+function edStApply(p,st){st=edStClean(st);if(!st)return;if(p.vid!=null){for(const k in st)p[k]=st[k]}else{p.vct=Object.assign({maps:0,rt:null,acs:null,kd:0},p.vct||{},st)}}
+const edStOf=p=>p.vid!=null?{maps:p.maps,rt:p.rt,acs:p.acs,kd:p.kd}:{...(p.vct||{})};
 function applyProEdits(S0){const E=(BASEROS&&BASEROS.edits)||{};if(!BASEROS)return;const C=S0.cvRef||S0.cv||CV0;for(const p of Object.values(S0.players)){if(p.trial)continue;const k=p.fa?'f:'+p.vid:'n:'+p.name,cu=p.fa&&cuGet(p.vid),e=cu||E[k]?Object.assign({},cu?{d:cu.d,bb:cu.bb,dp:cu.dp}:{},E[k]||{}):null;if(e)edApply(p,e,C)}}
 // Typed overalls are on the displayed scale, so they are turned into raw attributes on the game's rating curve C.
-function edApply(p,e,C){if(typeof e.name==='string'&&e.name.trim())p.name=e.name.trim().slice(0,24);if(FLAGS.has(e.flag))p.flag=e.flag;if(typeof e.tag==='string'&&p.vid!=null)p.tag=e.tag.slice(0,8);if(Array.isArray(e.ag)){const a=e.ag.filter(x=>ALLAG.includes(x)).slice(0,5);if(a.length)p.ag=a}if(ROLES.includes(e.role))p.role=e.role;if(e.d){const r=edRaw(e.d,C||CV0);for(const [k] of ATTRS)if(Number.isFinite(r[k]))p[k]=r[k]}if(Array.isArray(e.bb)&&e.bb.length===3)p.bb=e.bb.slice();
+function edApply(p,e,C){if(e.st&&typeof e.st==='object')edStApply(p,e.st);if(typeof e.name==='string'&&e.name.trim())p.name=e.name.trim().slice(0,24);if(FLAGS.has(e.flag))p.flag=e.flag;if(typeof e.tag==='string'&&p.vid!=null)p.tag=e.tag.slice(0,8);if(Array.isArray(e.ag)){const a=e.ag.filter(x=>ALLAG.includes(x)).slice(0,5);if(a.length)p.ag=a}if(ROLES.includes(e.role))p.role=e.role;if(e.d){const r=edRaw(e.d,C||CV0);for(const [k] of ATTRS)if(Number.isFinite(r[k]))p[k]=r[k]}if(Array.isArray(e.bb)&&e.bb.length===3)p.bb=e.bb.slice();
   if(Number.isFinite(e.dp)){p.dp=clamp(Math.round(e.dp),1,99);if(p.id){const c=S;if(!c)S={cv:C||CV0};try{p.pot=Math.max(ovr(p),Math.round(invO(p.dp)))}finally{S=c}}}}
 // Raw attributes for displayed ones: all attributes share the overall's curve offset, so solve the overall once.
 function edRaw(D,C){const W=ATTRS.reduce((x,[k])=>x+OVW[k]*(+D[k]||0),0);let lo=0,hi=130;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(cvI(C,m)<W)lo=m;else hi=m}
@@ -1034,11 +1039,11 @@ const CUSTOM=()=>BASEROS&&Array.isArray(BASEROS.custom)?BASEROS.custom:[];
 const cuGet=v=>CUSTOM().find(c=>String(c.vid)===String(v))||null;
 function cuAg(c){if(Array.isArray(c.ag)){const a=c.ag.filter(x=>ALLAG.includes(x)).slice(0,5);if(a.length)return a}const r=seeded('cu'+c.vid);const a=c.role==='Flex'?[pickN(AG.Initiator,1,r)[0],pickN(AG.Controller,1,r)[0],pickN(AG.Sentinel,1,r)[0]]:pickN(AG[c.role]||AG.Duelist,3,r);a.push(...pickN(ALLAG.filter(x=>!a.includes(x)&&(c.role==='Flex'||roleOf(x)===c.role)),2,r));return a}
 function faCustom(s){const L=CUSTOM();if(!L.length)return;const C=(s&&(s.cvRef||s.cv))||baseCurve();FAEV.custom=FAEV.custom||'Added by admin';
-  for(const c of L){if(!c||!REG[c.reg]||!ROLES.includes(c.role)||!c.d)continue;const f={vid:String(c.vid),name:String(c.name).slice(0,24),flag:FLAGS.has(c.flag)?c.flag:'un',tag:String(c.tag||'').slice(0,8),reg:c.reg,ev:'custom',role:c.role,ag:cuAg(c),maps:0,rt:null,acs:null,kd:0,...edRaw(c.d,C),cu:1};
+  for(const c of L){if(!c||!REG[c.reg]||!ROLES.includes(c.role)||!c.d)continue;const f={vid:String(c.vid),name:String(c.name).slice(0,24),flag:FLAGS.has(c.flag)?c.flag:'un',tag:String(c.tag||'').slice(0,8),reg:c.reg,ev:'custom',role:c.role,ag:cuAg(c),maps:0,rt:null,acs:null,kd:0,...edRaw(c.d,C),cu:1};if(c.st)edStApply(f,c.st);
     if(Array.isArray(c.bb))f.bb=c.bb.slice();if(Number.isFinite(c.dp))f.dp=c.dp;f.ovr=ovr(f);f._m={a:clamp(+c.age||20,14,45),pot:f.ovr};FA.push(f)}}
 function faApplyEdits(s){const E=(BASEROS&&BASEROS.edits)||{},C=(s&&(s.cvRef||s.cv))||baseCurve();for(const f of FA){if(f.rk)continue;const e=E['f:'+f.vid];
-  if(!e&&!f._orig)continue;if(!f._orig){f._orig={bb:f.bb,dp:f.dp,ag:f.ag.slice(),role:f.role,name:f.name,flag:f.flag,tag:f.tag};for(const [k] of ATTRS)f._orig[k]=f._b0&&f._b0[k]!=null?f._b0[k]:f[k]}
-  const o=f._orig;for(const [k] of ATTRS)if(o[k]!=null)f[k]=o[k];if(o.ag)f.ag=o.ag.slice();if(o.role)f.role=o.role;if(o.name)f.name=o.name;if(o.flag)f.flag=o.flag;if(o.tag!=null)f.tag=o.tag;if(o.bb)f.bb=o.bb;else delete f.bb;if(o.dp!=null)f.dp=o.dp;else delete f.dp;
+  if(!e&&!f._orig)continue;if(!f._orig){f._orig={bb:f.bb,dp:f.dp,ag:f.ag.slice(),role:f.role,name:f.name,flag:f.flag,tag:f.tag,maps:f.maps,rt:f.rt,acs:f.acs,kd:f.kd};for(const [k] of ATTRS)f._orig[k]=f._b0&&f._b0[k]!=null?f._b0[k]:f[k]}
+  const o=f._orig;for(const [k] of ATTRS)if(o[k]!=null)f[k]=o[k];if(o.ag)f.ag=o.ag.slice();if(o.role)f.role=o.role;if(o.name)f.name=o.name;if(o.flag)f.flag=o.flag;if(o.tag!=null)f.tag=o.tag;for(const k of ['maps','rt','acs','kd'])if(k in o)f[k]=o[k];if(o.bb)f.bb=o.bb;else delete f.bb;if(o.dp!=null)f.dp=o.dp;else delete f.dp;
   if(e)edApply(f,e,C);if(f._b0)for(const k in f._b0)f._b0[k]=f[k];f.ovr=ovr(f);if(!e)delete f._orig}}
 // The rating curve a brand-new game starts on (base rosters, before free agency): what the admin editor shows.
 let BCV=null,BCVK='';
@@ -2956,7 +2961,7 @@ const edTag=k=>BASEROS&&BASEROS.edits&&BASEROS.edits[k]?'<span class="note" styl
 function edProto(key){const C=baseCurve(),s0=S;S={players:{},season:2027,cv:C};try{let p=null;
   if(key.startsWith('n:')){const nm=key.slice(2);for(const t of TEAMS){const i=t[6].findIndex(n=>(typeof n==='object'?n.trial:n)===nm);if(i>=0){p=mkPro(t[0],t[4],i,t[6][i]);break}}
     if(!p)return null;initMeta(p);p.src='Pro'}
-  else{const f=FAMAP.get(key.slice(2));if(!f||f.rk)return null;p={...f};delete p._b0;delete p._orig;if(f._orig){for(const [k] of ATTRS)if(f._orig[k]!=null)p[k]=f._orig[k];if(f._orig.bb)p.bb=f._orig.bb;else delete p.bb;if(f._orig.dp!=null)p.dp=f._orig.dp;else delete p.dp;if(f._orig.ag)p.ag=f._orig.ag.slice();if(f._orig.role)p.role=f._orig.role;if(f._orig.name)p.name=f._orig.name;if(f._orig.flag)p.flag=f._orig.flag;if(f._orig.tag!=null)p.tag=f._orig.tag}else if(f._b0)Object.assign(p,f._b0);
+  else{const f=FAMAP.get(key.slice(2));if(!f||f.rk)return null;p={...f};delete p._b0;delete p._orig;if(f._orig){for(const [k] of ATTRS)if(f._orig[k]!=null)p[k]=f._orig[k];if(f._orig.bb)p.bb=f._orig.bb;else delete p.bb;if(f._orig.dp!=null)p.dp=f._orig.dp;else delete p.dp;if(f._orig.ag)p.ag=f._orig.ag.slice();if(f._orig.role)p.role=f._orig.role;if(f._orig.name)p.name=f._orig.name;if(f._orig.flag)p.flag=f._orig.flag;if(f._orig.tag!=null)p.tag=f._orig.tag;for(const k of ['maps','rt','acs','kd'])if(k in f._orig)p[k]=f._orig[k]}else if(f._b0)Object.assign(p,f._b0);
     p.ovr=ovr(p);p.age=faMeta(p).age;p.src=(f.cu?'Added player · ':'Free agent · ')+(REG[f.reg]||f.reg);p.cu=f.cu}
   p.C=C;p.D0=p.cu&&cuGet(p.vid)?{...cuGet(p.vid).d}:edDisp(p,C);p.o0=p.cu?edOvr(edRaw(p.D0,C),C):edOvr(p,C);p.bb0=devPct(p);p.dp0=dpot(p);return p}finally{S=s0}}
 function edRead(){const D={};for(const [k] of ATTRS){const v=+(($('aed_'+k)||{}).value);if(!Number.isFinite(v)||v<1||v>99)return{err:'Each overall has to be a number from 1 to 99.'};D[k]=Math.round(v)}
@@ -2982,6 +2987,8 @@ const edCtrs=()=>[...FLAGS].filter(c=>c!=='un'&&CTRY(c)&&CTRY(c)!==c.toUpperCase
 function edTeamOf(key){const T=(BASEROS&&BASEROS.teams)||baseDefault().teams;for(const [tid,L] of Object.entries(T))if(L.some(x=>(x.n?'n:'+x.n:'f:'+x.f)===key))return tid;return ''}
 function edMove(B,key,tid){if(!B.teams)B.teams=JSON.parse(JSON.stringify(baseDefault().teams));for(const t in B.teams)B.teams[t]=B.teams[t].filter(x=>(x.n?'n:'+x.n:'f:'+x.f)!==key);
   if(tid&&B.teams[tid]&&B.teams[tid].length<ROSTERMAX)B.teams[tid].push(key.startsWith('n:')?{n:key.slice(2)}:{f:key.slice(2)})}
+function stBox(v){v=v||{};return `<div class="lbl" style="margin-top:14px">Stats shown in the free agent list</div><div class="aedG">${ST4.map(([k,l,lo,hi,stp])=>`<label class="aedF"><span>${l}</span><input id="aed_st_${k}" type="number" min="${lo}" max="${hi}" step="${stp}" inputmode="decimal" value="${v[k]!=null&&Number.isFinite(+v[k])?v[k]:''}"></label>`).join('')}</div><p class="note" style="margin:4px 0 0">Empty fields keep their current value (on a new player, an empty rating or ACS shows a dash).</p>`}
+function stRead(){const o={};for(const [k] of ST4){const el=$('aed_st_'+k);if(el)o[k]=el.value}return edStClean(o)}
 function edView(){const p=edProto(AED);if(!p)return `<div class="panel"><p class="note">That player could not be found.</p><button data-act="aedback">Back</button></div>`;
   const ed=BASEROS&&BASEROS.edits&&BASEROS.edits[AED],D=ed&&ed.d?ed.d:p.D0,bb=ed&&ed.bb||p.bb0,dp=ed&&Number.isFinite(ed.dp)?ed.dp:p.dp0,o=ed&&ed.d?edOvr(edRaw(D,p.C),p.C):p.o0;AEDK={D:{...D},o,hasD:!!(ed&&ed.d)};AEDAG=(ed&&Array.isArray(ed.ag)?ed.ag:p.ag||[]).filter(x=>ALLAG.includes(x)).slice(0,5);const role=ed&&ROLES.includes(ed.role)?ed.role:p.role;const nm=ed&&ed.name||p.name,fl=ed&&FLAGS.has(ed.flag)?ed.flag:p.flag,tg=ed&&typeof ed.tag==='string'?ed.tag:(p.tag||''),tm=edTeamOf(AED);
   const inp=(id,v,lbl)=>`<label class="aedF"><span>${lbl}</span><input id="${id}" type="number" min="0" max="99" value="${v}" inputmode="numeric"></label>`;
@@ -2994,6 +3001,7 @@ function edView(){const p=edProto(AED);if(!p)return `<div class="panel"><p class
     <div class="lbl" style="margin-top:14px">Potential and development</div><div class="aedG">${inp('aed_dp',dp,'Potential')}${inp('aed_b',bb[0],'Boom %')}<label class="aedF"><span>Average %</span><b id="aed_avg">${bb[1]}%</b></label>${inp('aed_u',bb[2],'Bust %')}</div>
     <div class="lbl" style="margin-top:14px">Role and agents</div><div class="aedG" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))"><label class="aedF"><span>Role</span><select id="aed_role">${ROLES.map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')}</select></label></div>
     ${agPick()}
+    ${stBox(ed&&ed.st?Object.assign(edStOf(p),ed.st):edStOf(p))}
     <p class="note" id="aed_msg" style="color:#ff8a8a;min-height:18px"></p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="pri" data-act="aedsave">Save player</button>${ed?'<button data-act="aedreset">Reset to original</button>':''}${p.cu?'<button data-act="cudel">Delete player</button>':'<button data-act="pldel">Delete player</button>'}<button data-act="aedback">Back</button></div></div>`}
 let AFV={reg:'all',role:'all',ctry:'all',sort:'ovr',q:'',page:0};
@@ -3033,7 +3041,7 @@ function vlrAttrs(rows,tier){const ok=rows.filter(r=>r.rnd>0);const W=ok.reduce(
   const agw={},rw={};for(const r of ok){const a=r.ag==='kayo'?'KAY/O':r.ag.charAt(0).toUpperCase()+r.ag.slice(1);if(!ALLAG.includes(a))continue;agw[a]=(agw[a]||0)+r.rnd;const ro=roleOf(a);rw[ro]=(rw[ro]||0)+r.rnd}
   const ags=Object.keys(agw).sort((a,b)=>agw[b]-agw[a]).slice(0,5),rs=Object.entries(rw).sort((a,b)=>b[1]-a[1]);
   const role=!rs.length?null:rs[1]&&rs[1][1]>=.55*rs[0][1]?'Flex':rs[0][0];
-  return{D,ags,role,maps:ok.reduce((x,r)=>x+(r.maps||0),0),rnd:W}}
+  const mp=ok.reduce((x,r)=>x+(r.maps||0),0);return{D,ags,role,maps:mp,rnd:W,st:{maps:mp,rt:A.rt!=null?Math.round(A.rt*100)/100:null,acs:A.acs!=null?Math.round(A.acs*10)/10:null,kd:A.kd!=null?Math.round(A.kd*100)/100:null}}}
 async function vlrFill(){const m=$('cu_vmsg'),link=(($('cu_vlr')||{}).value||'').trim(),tier=+(($('cu_tier')||{}).value)||2,span=VSPAN[($('cu_span')||{}).value]?$('cu_span').value:'60d',edit=AED&&AED!=='new';
   const id=(link.match(/vlr\.gg\/player\/(\d{1,8})/)||link.match(/^(\d{1,8})$/)||[])[1];if(!id){if(m)m.textContent='Paste a vlr.gg player link, like vlr.gg/player/9/tenz.';return}
   if(m)m.textContent='Reading vlr.gg…';let j=null;
@@ -3042,7 +3050,7 @@ async function vlrFill(){const m=$('cu_vmsg'),link=(($('cu_vlr')||{}).value||'')
   const v=vlrAttrs(j.rows||[],tier);const set=(id,val)=>{const el=$(id);if(el&&val!=null&&val!=='')el.value=val};
   if(!edit){if(j.name)set('cu_name',j.name);if(FLAGS.has(j.flag))set('cu_flag',j.flag);set('cu_tag',j.team&&j.team.length<=8?j.team:'')}
   if(!v){if(m)m.textContent=`Found ${j.name||'the player'}, but vlr.gg has no stats for them, so the overalls are unchanged.`;return}
-  if(v.role){set('cu_role',v.role);set('aed_role',v.role)}CUAG=v.ags.length?v.ags:null;if(edit&&CUAG){AEDAG=CUAG.slice();document.querySelectorAll('[data-aedag]').forEach(b=>b.classList.toggle('agOn',AEDAG.includes(b.dataset.aedag)));const n=$('aed_agn'),l=$('aed_agl');if(n)n.textContent=AEDAG.length;if(l)l.textContent=AEDAG.join(', ')}for(const [k] of ATTRS)set('aed_'+k,v.D[k]);edLive();
+  if(v.role){set('cu_role',v.role);set('aed_role',v.role)}CUAG=v.ags.length?v.ags:null;if(edit&&CUAG){AEDAG=CUAG.slice();document.querySelectorAll('[data-aedag]').forEach(b=>b.classList.toggle('agOn',AEDAG.includes(b.dataset.aedag)));const n=$('aed_agn'),l=$('aed_agl');if(n)n.textContent=AEDAG.length;if(l)l.textContent=AEDAG.join(', ')}for(const [k] of ATTRS)set('aed_'+k,v.D[k]);for(const [k] of ST4)if(v.st[k]!=null)set('aed_st_'+k,v.st[k]);edLive();
   if(m)m.textContent=`Filled from ${j.span===span?VSPAN[span]:'all-time stats (nothing in '+VSPAN[span]+')'}${edit&&j.name?' for '+j.name:''}: ${v.maps} maps, ${v.rnd} rounds. Headshot and clutch are estimates. Check the numbers before ${edit?'saving':'adding'}.`}
 const VSPAN={'60d':'the last 60 days','90d':'the last 90 days','all':'all-time stats'};
 function vlrBox(){return `<div class="lbl">Fill from vlr.gg</div><div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0 4px;align-items:center"><input id="cu_vlr" placeholder="vlr.gg/player/9/tenz" autocomplete="off" style="width:min(340px,100%)">
@@ -3062,7 +3070,8 @@ function cuView(){const ctrs=[...FLAGS].filter(c=>c!=='un'&&CTRY(c)&&CTRY(c)!==c
   <div class="lbl">Overalls</div><div class="aedG">${ATTRS.map(([k,l])=>inp('aed_'+k,70,l)).join('')}</div>
   <div class="lbl" style="margin-top:14px">Potential and development</div><div class="aedG">${inp('aed_dp',80,'Potential')}${inp('aed_b',15,'Boom %')}<label class="aedF"><span>Average %</span><b id="aed_avg">75%</b></label>${inp('aed_u',10,'Bust %')}</div>
   <p class="note" id="aed_msg" style="color:#ff8a8a;min-height:18px"></p>
-  <div class="row" style="gap:8px;flex-wrap:wrap"><button class="pri" data-act="cusave">Add player</button><button data-act="aedback">Cancel</button></div></div>`}
+  ${stBox({maps:0,kd:0})}
+  <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><button class="pri" data-act="cusave">Add player</button><button data-act="aedback">Cancel</button></div></div>`}
 function renderAdmin(){
   const side=`${BRAND('Admin')}<nav class="navs"><h4>Admin</h4>${NB('','Admins & players','teams',ADMTAB==='people'&&!AED,'adm_people')}${NB('','Starting rosters','roster',ADMTAB==='rosters'&&!AED,'adm_rosters')}${NB('','Free agents','fa',ADMTAB==='fa'&&!AED,'adm_fa')}${NB('','Back','exit',false,'admclose')}</nav><div class="sidefoot">${profBtn()}</div>`;
   const D=ADMD;let body;
@@ -3245,7 +3254,7 @@ app.addEventListener('click',e=>{
   if(a==='aedsave'&&AED){const r=edRead();if(r.err){const m=$('aed_msg');if(m)m.textContent=r.err;return}if(!AEDAG.length){const m=$('aed_msg');if(m)m.textContent='Pick at least one agent.';return}const ro=(($('aed_role')||{}).value),p0=edProto(AED),nm=(($('aed_name')||{}).value||'').trim().slice(0,24),fl=($('aed_flag')||{}).value,tg=$('aed_tag')?($('aed_tag').value||'').trim().slice(0,8):null,tm=($('aed_team')||{}).value||'',m=$('aed_msg');
     if(!nm){if(m)m.textContent='Give the player a name.';return}
     const tm0=edTeamOf(AED);if(tm&&tm!==tm0){const L=((BASEROS&&BASEROS.teams)||baseDefault().teams)[tm]||[];if(L.length>=ROSTERMAX){if(m)m.textContent=`That roster already has ${ROSTERMAX} players. Remove someone on Starting rosters first.`;return}}
-    const e=Object.assign(r.d?{d:r.d}:{},{bb:r.bb,dp:r.dp,ag:AEDAG.slice(),...(ROLES.includes(ro)?{role:ro}:{})},p0&&nm!==p0.name?{name:nm}:{},p0&&FLAGS.has(fl)&&fl!==p0.flag?{flag:fl}:{},p0&&tg!=null&&tg!==(p0.tag||'')?{tag:tg}:{});
+    const e=Object.assign(r.d?{d:r.d}:{},{bb:r.bb,dp:r.dp,ag:AEDAG.slice(),...(ROLES.includes(ro)?{role:ro}:{})},p0&&nm!==p0.name?{name:nm}:{},p0&&FLAGS.has(fl)&&fl!==p0.flag?{flag:fl}:{},p0&&tg!=null&&tg!==(p0.tag||'')?{tag:tg}:{});{const st=stRead(),o0=p0?edStOf(p0):{};if(st&&Object.keys(st).some(k=>st[k]!==o0[k]))e.st=st}
     const key=AED;let fn=null;if(tm!==tm0){fn=B=>edMove(B,key,tm);fn.are=A=>edMove(A,key,tm);fn.msg='Saved '+nm+(tm?' on '+(TEAMS.find(t=>t[0]===tm)||[])[1]:' as a free agent')+'. New games use these changes.'}
     edSave(AED,e,fn);return}
   if(a==='aedreset'&&AED){edSave(AED,null);return}
@@ -3255,7 +3264,7 @@ app.addEventListener('click',e=>{
     const err=r.err||(!nm?'Give the player a name.':!Number.isFinite(age)||age<14||age>45?'Age has to be from 14 to 45.':FA.some(f=>!f.rk&&f.name.toLowerCase()===nm.toLowerCase())||TEAMS.some(t=>t[6].some(n=>(typeof n==='object'?n.trial:n).toLowerCase()===nm.toLowerCase()))?'There is already a player called '+nm+'.':'');
     if(err){if(m)m.textContent=err;return}
     const fl=($('cu_flag')||{}).value,rg=($('cu_reg')||{}).value,ro=($('cu_role')||{}).value,tg=(($('cu_tag')||{}).value||'').trim().slice(0,8);
-    const fn=B=>{B.custom=B.custom||[];const vid=String(Math.max(90000000,...B.custom.map(c=>+c.vid||0))+1);B.custom.push({vid,name:nm,flag:FLAGS.has(fl)?fl:'un',reg:REG[rg]?rg:'AM',role:ROLES.includes(ro)?ro:'Duelist',tag:tg,age:Math.round(age),d:r.d,bb:r.bb,dp:r.dp,...(CUAG?{ag:CUAG.slice(0,5)}:{})})};fn.msg='Added '+nm+' to the free agent pool.';
+    const fn=B=>{B.custom=B.custom||[];const vid=String(Math.max(90000000,...B.custom.map(c=>+c.vid||0))+1);B.custom.push({vid,name:nm,flag:FLAGS.has(fl)?fl:'un',reg:REG[rg]?rg:'AM',role:ROLES.includes(ro)?ro:'Duelist',tag:tg,age:Math.round(age),d:r.d,bb:r.bb,dp:r.dp,...(CUAG?{ag:CUAG.slice(0,5)}:{}),...(stRead()?{st:stRead()}:{})})};fn.msg='Added '+nm+' to the free agent pool.';
     AED=null;ADMTAB='fa';edSave('',null,fn);return}
   if(a==='pldel'&&AED){const key=AED,p0=edProto(key);const nm=(BASEROS&&BASEROS.edits&&BASEROS.edits[key]&&BASEROS.edits[key].name)||(p0&&p0.name)||'player';
     const fn=B=>{B.removed=[...new Set([...(B.removed||[]),key])];if(B.teams||edTeamOf(key))edMove(B,key,'')};fn.are=A=>edMove(A,key,'');fn.msg=`Deleted ${nm}. New games leave him out. You can bring him back under Deleted players on the Free agents tab.`;AED=null;edSave('',null,fn);return}
