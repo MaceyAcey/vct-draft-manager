@@ -1017,7 +1017,7 @@ function load(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):nul
 // ---------- base rosters (set by admins on the hosted site) ----------
 // BASEROS = {teams:{teamId:[{n:proName} | {f:freeAgentVid}, ...]}} for all 32 teams. A new game builds the usual rosters,
 // then moves players to match it: pros left out of every list start as free agents, and free agents listed are signed.
-let BASEROS=(()=>{try{const v=JSON.parse(localStorage.getItem('vdm-base')||'null');return v&&v.teams?v:null}catch(e){return null}})();
+let BASEROS=(()=>{try{const v=JSON.parse(localStorage.getItem('vdm-base')||'null');return v&&(v.teams||v.edits||v.custom||v.removed)?v:null}catch(e){return null}})();
 const baseDefault=()=>({teams:Object.fromEntries(TEAMS.map(t=>[t[0],t[6].map(n=>({n:typeof n==='object'?n.trial:n}))]))});
 // Admin edits to individual players (BASEROS.edits, keyed n:<pro name> or f:<free agent id>): raw attributes, boom/avg/bust odds
 // and potential. Pros get them when a new game is built; free agents get them in the pool itself.
