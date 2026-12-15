@@ -590,11 +590,13 @@ img.flag{width:20px;height:20px;object-fit:contain;vertical-align:-5px;margin-ri
 .plg .bt{grid-template-columns:22px minmax(0,1fr) auto 72px!important}
 .prz{color:#d9b45a;font-weight:600;font-size:12px;white-space:nowrap}
 .svl{display:flex;flex-direction:column;gap:10px;margin-top:8px}.svc{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:16px;padding:14px 18px;background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 22%,var(--card)),var(--card) 60%);border:1px solid var(--line);border-radius:14px}.svc.on{border-color:var(--acc)}.svt{display:flex;align-items:center;gap:12px;min-width:0}.svt b{display:block;font:700 16px Archivo,sans-serif}.svt small,.svm small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.svm span{font-weight:600}.svb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}@media (max-width:760px){.svc{grid-template-columns:1fr}.svb{justify-content:flex-start}}
+.dlog{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}.dbtn{display:inline-flex;align-items:center;gap:10px;background:#5865f2!important;border-color:#5865f2!important;color:#fff!important;font-weight:700}.dbtn svg{width:18px;height:18px}.dwho{margin:0 0 14px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <div id="app"><p style="padding:24px">Loading the circuit…</p></div>
+<script src="config.js"></script>
 <footer class="band"><div class="wrap">An original fan-made management game. Team names, logos and player names belong to their owners and are used for identification only; it is not affiliated with or endorsed by any game publisher or league. Circuit Manager was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games; Riot Games does not endorse or sponsor this project. 2027 rosters reflect public reports as of December 12, 2026, and some are still unconfirmed. Ratings are game estimates. Player roles and agent pools come from each player's vlr.gg agent stats. You can edit any player from the Roster tab as signings are announced. Map pool: Abyss, Bind, Corrode, Haven, Lotus, Summit and Sunset, as of patch 13.11.</div></footer>
 <script>
 {
@@ -709,7 +711,7 @@ const I=d=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICON={tx:I('<path d="M4 7h11M4 12h16M4 17h9"/><path d="M18 4.5l2.5 2.5L18 9.5"/>'),history:I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),trades:I('<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>'),teams:I('<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>'),home:I('<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>'),plist:I('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>'),roster:I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.6a3.5 3.5 0 010 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2"/>'),maps:I('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>'),event:I('<path d="M3 5h5v5H3zM3 14h5v5H3zM8 7.5h3v9H8M11 12h4M15 9.5h6v5h-6z"/>'),season:I('<path d="M7 4h10v5a5 5 0 01-10 0zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 14v4M8 20h8"/>'),stats:I('<path d="M5 20V11M11 20V5M17 20v-6M2 20h20"/>'),league:I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),exit:I('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),fa:I('<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.5 0 2.9.4 4 1.3M18.5 13.5v7M15 17h7"/>'),solo:I('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/>')};
 const BRAND=sub=>`<div class="brand" title="${esc(sub)}"><b>VDM</b><span>VCT Draft Manager</span></div>`;
 const NB=(k,label,icon,on,act)=>`<button class="nav ${on?'on':''}" ${act?`data-act="${act}"`:`data-tab="${k}"`}>${ICON[icon]}<span>${label}</span></button>`;
-const validAv=a=>typeof a==='string'&&a.length<80000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(a);
+const validAv=a=>typeof a==='string'&&a.length<80000&&(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(a)||/^https:\/\/cdn\.discordapp\.com\/[A-Za-z0-9_\/.\-?=&]+$/.test(a));
 const cleanProf=p=>{p=p&&typeof p==='object'?p:{};return{name:typeof p.name==='string'?p.name.trim().slice(0,32):'',avatar:validAv(p.avatar)?p.avatar:''}};
 let PROF=(()=>{try{return cleanProf(JSON.parse(localStorage.getItem('circuit-manager-profile')||'{}'))}catch(e){return cleanProf({})}})();
 let SHOWPROF=false,PENDAV=null;
@@ -2805,10 +2807,45 @@ async function resolveNames(){
   if(!USR||!USR.profiles)return;const ids=Object.keys(MGRS);if(!ids.length)return;
   try{const ps=await USR.profiles(ids);let ch=false;for(const id of ids){const n=(ps&&ps[id]&&ps[id].name)||'';if(NAMES[id]!==n){NAMES[id]=n;ch=true}}if(ch&&S&&S.tab==='league')render()}catch(e){}
 }
+// ---------- Supabase backend (the self-hosted site) ----------
+// On the Vercel site, config.js sets window.VDM_SUPABASE = {url, anonKey}. Players log in with Discord through Supabase,
+// and the shared league lives in two tables: league (the season, one row) and managers (one row per player). The small
+// adapters below give the league code the same doc/collection calls it uses inside Claude.
+const SBCFG=window.VDM_SUPABASE&&window.VDM_SUPABASE.url&&window.VDM_SUPABASE.anonKey?window.VDM_SUPABASE:null;
+let SB=null,SBUSER=null,SBP=null;
+function sbInit(){if(!SBCFG)return Promise.resolve(null);if(SBP)return SBP;
+  SBP=(async()=>{const m=await import('https://esm.sh/@supabase/supabase-js@2');
+    SB=m.createClient(SBCFG.url,SBCFG.anonKey,{auth:{persistSession:true,detectSessionInUrl:true,flowType:'pkce'}});
+    const {data}=await SB.auth.getSession();SBUSER=data&&data.session?data.session.user:null;
+    if(/[?&]code=/.test(location.search))history.replaceState(null,'',location.pathname+location.hash);
+    SB.auth.onAuthStateChange((ev,ses)=>{const was=SBUSER&&SBUSER.id;SBUSER=ses?ses.user:null;if((SBUSER&&SBUSER.id)!==was&&MODE==='league')openLeague()});
+    if(SBUSER)await sbProfileSync();return SB})().catch(e=>{console.error(e);SBP=null;return null});return SBP}
+const sbName=u=>{const m=(u&&u.user_metadata)||{};return String((m.custom_claims&&m.custom_claims.global_name)||m.full_name||m.name||m.user_name||'Player').slice(0,32)};
+async function sbProfileSync(){const u=SBUSER;if(!u)return;const name=sbName(u),av=(u.user_metadata||{}).avatar_url||'';
+  try{await SB.from('profiles').upsert({id:u.id,name,avatar:av})}catch(e){}try{await SB.rpc('claim_admin')}catch(e){}
+  const np=cleanProf({name:PROF.name||name,avatar:PROF.avatar||av});if(JSON.stringify(np)!==JSON.stringify(PROF)){PROF=np;try{localStorage.setItem('circuit-manager-profile',JSON.stringify(PROF))}catch(x){}}}
+function sbLogin(){try{sessionStorage.setItem('vdm-league','1')}catch(e){}sbInit().then(sb=>{if(sb)sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+location.pathname,scopes:'identify'}})})}
+async function sbLogout(){if(SB)await SB.auth.signOut();SBUSER=null;ME=null;ADMIN=false;MY=null;if(MODE==='league')openLeague()}
+const sbSnap=(id,row)=>({exists:!!row,id,data:()=>row&&row.data,metadata:{fromCache:false}});
+function sbWatch(table,filter,pull){const ch=SB.channel(table+':'+Math.random().toString(36).slice(2)).on('postgres_changes',Object.assign({event:'*',schema:'public',table},filter?{filter}:{}),()=>pull()).subscribe();return()=>{try{SB.removeChannel(ch)}catch(e){}}}
+function sbDoc(path){const [col,id]=path.split('/');const tb=col==='league'?'league':'managers',key=col==='league'?'id':'user_id';
+  const get=async()=>{const {data,error}=await SB.from(tb).select('data').eq(key,id).maybeSingle();if(error)throw error;return sbSnap(id,data)};
+  return{get,
+    async set(v){const {error}=await SB.from(tb).upsert({[key]:id,data:v,updated_at:new Date().toISOString()});if(error)throw error},
+    async delete(){const {error}=await SB.from(tb).delete().eq(key,id);if(error)throw error},
+    onSnapshot(cb,err){let live=true;const pull=()=>get().then(x=>{if(live)cb(x)},e=>{if(live&&err)err(e)});pull();const un=sbWatch(tb,key+'=eq.'+id,pull);return()=>{live=false;un()}}}}
+function sbCol(){const get=async()=>{const {data,error}=await SB.from('managers').select('user_id,data');if(error)throw error;
+    return{docs:(data||[]).map(r=>({id:r.user_id,data:()=>r.data})),metadata:{fromCache:false}}};
+  return{get,onSnapshot(cb,err){let live=true;const pull=()=>get().then(x=>{if(live)cb(x)},e=>{if(live&&err)err(e)});pull();const un=sbWatch('managers',null,pull);return()=>{live=false;un()}}}}
+const SBDB={doc:sbDoc,collection:()=>sbCol()};
+const SBUSR={id:async()=>SBUSER?SBUSER.id:null,canEdit:async()=>{if(!SBUSER)return false;const {data}=await SB.rpc('is_admin');return !!data},
+  profiles:async ids=>{const {data}=await SB.from('profiles').select('id,name').in('id',ids);const o={};for(const r of data||[])o[r.id]={name:r.name};return o}};
 async function openLeague(){
   MODE='league';S=null;LERR='';LG=null;LGready=false;render();
-  const use=window.claude&&window.claude.use;
-  try{DB=use?await window.claude.use('db'):null;USR=use?await window.claude.use('user'):null}catch(e){DB=null}
+  unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];ME=null;ADMIN=false;MY=null;MGRS={};
+  if(SBCFG){await sbInit();if(MODE!=='league')return;if(!SB){LERR='Could not reach the league server. Check your connection and try again.';render();return}DB=SBDB;USR=SBUSR}
+  else{const use=window.claude&&window.claude.use;
+  try{DB=use?await window.claude.use('db'):null;USR=use?await window.claude.use('user'):null}catch(e){DB=null}}
   if(MODE!=='league')return;
   if(!DB){LERR='The shared league needs this page opened in Claude while signed in.';render();return}
   try{ME=USR?await USR.id():null;ADMIN=USR?!!(await USR.canEdit()):false}catch(e){}
@@ -2852,7 +2889,7 @@ async function commish(a){
 }
 async function claim(tid){
   if(!DB||!ME)return;MY={team:tid,at:Date.now(),settings:null,profile:cleanProf(PROF)};lastSaved='';
-  try{await DB.doc('managers/'+ME).set(MY)}catch(e){LERR='Joining did not work: this page only lets you view. To join, ask the league owner to invite you by email as an Editor in the page\'s Share menu, then open it again while signed in.';MY=null;render()}
+  try{await DB.doc('managers/'+ME).set(MY)}catch(e){LERR=SBCFG?'Joining did not work. Try logging out and back in.':'Joining did not work: this page only lets you view. To join, ask the league owner to invite you by email as an Editor in the page\'s Share menu, then open it again while signed in.';MY=null;render()}
 }
 async function unclaim(uid){if(!DB)return;try{await DB.doc('managers/'+uid).delete();if(uid===ME)MY=null}catch(e){LERR='That did not work.';render()}}
 function viewLeague(){
@@ -2864,14 +2901,16 @@ function viewLeague(){
     <div class="tags">${uid?(uid===ME?`<button data-unclaim="${esc(uid)}">Leave team</button>`:(ADMIN?`<button data-unclaim="${esc(uid)}">Remove manager</button>`:'')):(!mine&&ME?`<button class="pri" data-claim="${t[0]}">Claim team</button>`:'')}</div></div>`}).join('')}</div>`).join('');
   const n=Object.keys(c).length;
   const status=!LG?(ADMIN?'No shared season yet. Start one when your friends have claimed their teams.':'No shared season yet. The commissioner will start it.'):(S&&S.over?'This season is complete.':`Now playing: ${esc(PH[S.phase].n)}.`);
-  return `${LERR?`<div class="banner">${esc(LERR)}</div>`:''}
+  const login=SBCFG&&!SBUSER?`<div class="panel dlog"><div><h2>Log in to join</h2><p class="note" style="margin:4px 0 0">Log in with Discord to claim a team and play in the shared league. Your Discord name and picture show up next to your team.</p></div><button class="pri dbtn" data-act="dlogin">${ICON.league}<span>Log in with Discord</span></button></div>`:
+    SBCFG&&SBUSER?`<p class="note dwho">Logged in as <b>${esc(sbName(SBUSER))}</b> with Discord${ADMIN?' · commissioner':''} · <button class="linkb" data-act="dlogout">Log out</button></p>`:'';
+  return `${LERR?`<div class="banner">${esc(LERR)}</div>`:''}${login}
   <div class="cols"><div class="panel"><h2>League</h2><p>${status} ${n} of 32 teams have a manager; the rest are run by the game.</p>
   ${ADMIN?`<div class="lbl">Commissioner controls</div><div class="actions" style="margin-top:0">
     ${LG&&S&&!S.over?(phaseDone()?`<button class="pri" data-act="next" ${BUSY?'disabled':''}>Go to the next event</button>`:`<button class="pri" data-act="day" ${BUSY?'disabled':''}>Play next match day</button><button data-act="sim" ${BUSY?'disabled':''}>Sim to the end of the event</button>`):''}
     <button data-act="newlg" ${BUSY?'disabled':''}>${confirmNew?'Click again to replace the current season':(LG?'Start a new season':'Start the shared season')}</button></div>
-    <p class="note">${BUSY?'Saving…':'Each match day uses every manager\'s latest lineup, agents, tactics and veto plan.'}</p>`:`<p class="note">The commissioner, who owns or can edit this page, plays the match days.</p>`}
-  <div class="lbl">How friends join</div><p class="note" style="margin-top:0">Share this page with them as Contributors from the share menu. They open it, choose Shared league and claim a free team. Viewers can watch but not manage a team.</p></div>
-  <div class="panel"><h2>${mine?esc((TEAMS.find(t=>t[0]===mine)||[0,mine])[1]):'Your team'}</h2><p>${mine?'Set your lineup in Roster, your agents in Maps and agents, and your tactics and veto plan on Match day. '+saveNote():(ME?'Claim a free team below to join.':'Sign in to Claude to claim a team.')}</p></div></div>
+    <p class="note">${BUSY?'Saving…':'Each match day uses every manager\'s latest lineup, agents, tactics and veto plan.'}</p>`:`<p class="note">${SBCFG?'The commissioner plays the match days.':'The commissioner, who owns or can edit this page, plays the match days.'}</p>`}
+  <div class="lbl">How friends join</div><p class="note" style="margin-top:0">${SBCFG?'Send them this site\'s link. They choose Shared league, log in with Discord and claim a free team. Anyone can watch without logging in.':'Share this page with them as Contributors from the share menu. They open it, choose Shared league and claim a free team. Viewers can watch but not manage a team.'}</p></div>
+  <div class="panel"><h2>${mine?esc((TEAMS.find(t=>t[0]===mine)||[0,mine])[1]):'Your team'}</h2><p>${mine?'Set your lineup in Roster, your agents in Maps and agents, and your tactics and veto plan on Match day. '+saveNote():(ME?'Claim a free team below to join.':(SBCFG?'Log in with Discord to claim a team.':'Sign in to Claude to claim a team.'))}</p></div></div>
   ${teams}`;
 }
 function renderLeagueShell(){
@@ -2947,6 +2986,8 @@ app.addEventListener('click',e=>{
   if(a==='mback'){MSEL=null;if(MRET){S.tab=MRET;MRET=null}render();scrollBack(MRETY);return}
   if(a==='pback'){const x=PSTACK.pop();VIEWP=x?x.prof:null;if(x){MSEL=x.msel;S.tab=x.tab}render();scrollBack(x?x.y||0:0);return}
   if(a==='league'){openLeague();return}
+  if(a==='dlogin'){sbLogin();return}
+  if(a==='dlogout'){sbLogout();return}
   if(a==='trclr'&&TRV){TRV.give=[];TRV.get=[];TRV.ma=0;TRV.mb=0;TRMSG='';render();return}
   if(a==='trfair'&&TRV&&S.user){for(let i=0;i<4;i++){const ev=tradeEval(S.user,TRV.to,TRV.give,TRV.get,TRV.ma,TRV.mb,true);if(ev.gap==null||ev.ok&&ev.gap>-10000)break;const U=S.teams[S.user],P=S.teams[TRV.to];
       if(ev.gap>0){if(TRV.mb>0)TRV.mb=Math.max(0,TRV.mb-Math.ceil(ev.gap/1.03/5000)*5000);else TRV.ma=Math.min(Math.max(0,Math.floor(capRoom(U)/5000)*5000),TRV.ma+Math.ceil(ev.gap/5000)*5000)}
@@ -3017,6 +3058,7 @@ function start(data){
   if(S&&S.off&&S.off.step>=3&&S.teams[S.user]&&expiring(S.teams[S.user]).length)endExpired();
   if(S&&MODE==='solo')slotSync(true);
   render();
+  if(SBCFG){let back=false;try{back=sessionStorage.getItem('vdm-league')==='1';sessionStorage.removeItem('vdm-league')}catch(e){}if(back||/[?&]code=/.test(location.search))openLeague();else sbInit().then(()=>{if(MODE==='solo')render()})}
   loadFA().then(()=>{if(S)extAg(S);if(!S||S.tab==='fa'||S.tab==='roster')render()});
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
