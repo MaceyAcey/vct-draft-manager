@@ -718,7 +718,7 @@ let SHOWPROF=false,PENDAV=null;
 const ini=n=>(n||'').split(/[\s_.-]+/).filter(Boolean).map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?';
 const avatar=(p,cls='',fb)=>{p=cleanProf(p);return p.avatar?`<span class="avatar ${cls}"><img src="${esc(p.avatar)}" alt="${esc(p.name)}"></span>`:`<span class="avatar ${cls}">${esc(p.name?ini(p.name):(fb||'?'))}</span>`};
 const rosLine=ns=>ns.map(esc).join(' <i>·</i> ');
-function profBtn(){return `<button class="prof" data-act="prof">${avatar(PROF,'sm','+')}<span><b>${esc(PROF.name||'Set up your profile')}</b><small>Discord name and picture</small></span></button>`}
+function profBtn(){return `<button class="prof" data-act="prof">${avatar(PROF,'sm','+')}<span><b>${esc(PROF.name||'Set up your profile')}</b><small>${typeof SBUSER!=='undefined'&&SBUSER?'Logged in with Discord':'Discord name and picture'}</small></span></button>`}
 function profModal(){if(!SHOWPROF)return'';const pv={name:PROF.name,avatar:PENDAV||PROF.avatar};
   return `<div class="modal" data-act="cprof"><form class="box" id="proff"><h2 style="margin:0">Your profile</h2>
   <div class="row" style="gap:16px">${avatar(pv,'lg','+')}<label class="filebtn">Upload picture<input type="file" id="profimg" accept="image/png,image/jpeg,image/webp,image/gif"></label></div>
@@ -2818,12 +2818,13 @@ function sbInit(){if(!SBCFG)return Promise.resolve(null);if(SBP)return SBP;
     SB=m.createClient(SBCFG.url,SBCFG.anonKey,{auth:{persistSession:true,detectSessionInUrl:true,flowType:'pkce'}});
     const {data}=await SB.auth.getSession();SBUSER=data&&data.session?data.session.user:null;
     if(/[?&]code=/.test(location.search))history.replaceState(null,'',location.pathname+location.hash);
-    SB.auth.onAuthStateChange((ev,ses)=>{const was=SBUSER&&SBUSER.id;SBUSER=ses?ses.user:null;if((SBUSER&&SBUSER.id)!==was&&MODE==='league')openLeague()});
+    SB.auth.onAuthStateChange((ev,ses)=>{const was=SBUSER&&SBUSER.id;SBUSER=ses?ses.user:null;if((SBUSER&&SBUSER.id)!==was){if(SBUSER)setTimeout(sbProfileSync,0);if(MODE==='league')openLeague()}});
     if(SBUSER)await sbProfileSync();return SB})().catch(e=>{console.error(e);SBP=null;return null});return SBP}
 const sbName=u=>{const m=(u&&u.user_metadata)||{};return String((m.custom_claims&&m.custom_claims.global_name)||m.full_name||m.name||m.user_name||'Player').slice(0,32)};
 async function sbProfileSync(){const u=SBUSER;if(!u)return;const name=sbName(u),av=(u.user_metadata||{}).avatar_url||'';
   try{await SB.from('profiles').upsert({id:u.id,name,avatar:av})}catch(e){}try{await SB.rpc('claim_admin')}catch(e){}
-  const np=cleanProf({name:PROF.name||name,avatar:PROF.avatar||av});if(JSON.stringify(np)!==JSON.stringify(PROF)){PROF=np;try{localStorage.setItem('circuit-manager-profile',JSON.stringify(PROF))}catch(x){}}}
+  // Logged in with Discord: the profile card uses your Discord name and picture.
+  const np=cleanProf({name,avatar:av||PROF.avatar});if(JSON.stringify(np)!==JSON.stringify(PROF)){PROF=np;try{localStorage.setItem('circuit-manager-profile',JSON.stringify(PROF))}catch(x){}render()}}
 function sbLogin(){try{sessionStorage.setItem('vdm-league','1')}catch(e){}sbInit().then(sb=>{if(sb)sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+location.pathname,scopes:'identify'}})})}
 async function sbLogout(){if(SB)await SB.auth.signOut();SBUSER=null;ME=null;ADMIN=false;MY=null;if(MODE==='league')openLeague()}
 const sbSnap=(id,row)=>({exists:!!row,id,data:()=>row&&row.data,metadata:{fromCache:false}});
