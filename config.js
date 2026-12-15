@@ -3,6 +3,6 @@
 // The anon key is meant to be public: the database rules in supabase/setup.sql decide what each player may do.
 // Never put the service_role key or the Discord client secret here.
 window.VDM_SUPABASE = {
-  url: '',
-  anonKey: ''
+  url: 'https://togrkkkrzzjmwwlgleqh.supabase.co',
+  anonKey: 'sb_publishable_S5Rp8NXIE-gexSsyy0BlEQ_VoyPmlzW'
 };
