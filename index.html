@@ -1023,12 +1023,13 @@ const baseDefault=()=>({teams:Object.fromEntries(TEAMS.map(t=>[t[0],t[6].map(n=>
 // and potential. Pros get them when a new game is built; free agents get them in the pool itself.
 function applyProEdits(S0){const E=(BASEROS&&BASEROS.edits)||{};if(!BASEROS)return;const C=S0.cvRef||S0.cv||CV0;for(const p of Object.values(S0.players)){if(p.trial)continue;const k=p.fa?'f:'+p.vid:'n:'+p.name,cu=p.fa&&cuGet(p.vid),e=cu||E[k]?Object.assign({},cu?{d:cu.d,bb:cu.bb,dp:cu.dp}:{},E[k]||{}):null;if(e)edApply(p,e,C)}}
 // Typed overalls are on the displayed scale, so they are turned into raw attributes on the game's rating curve C.
-function edApply(p,e,C){if(Array.isArray(e.ag)){const a=e.ag.filter(x=>ALLAG.includes(x)).slice(0,5);if(a.length)p.ag=a}if(ROLES.includes(e.role))p.role=e.role;if(e.d){const r=edRaw(e.d,C||CV0);for(const [k] of ATTRS)if(Number.isFinite(r[k]))p[k]=r[k]}if(Array.isArray(e.bb)&&e.bb.length===3)p.bb=e.bb.slice();
+function edApply(p,e,C){if(typeof e.name==='string'&&e.name.trim())p.name=e.name.trim().slice(0,24);if(FLAGS.has(e.flag))p.flag=e.flag;if(typeof e.tag==='string'&&p.vid!=null)p.tag=e.tag.slice(0,8);if(Array.isArray(e.ag)){const a=e.ag.filter(x=>ALLAG.includes(x)).slice(0,5);if(a.length)p.ag=a}if(ROLES.includes(e.role))p.role=e.role;if(e.d){const r=edRaw(e.d,C||CV0);for(const [k] of ATTRS)if(Number.isFinite(r[k]))p[k]=r[k]}if(Array.isArray(e.bb)&&e.bb.length===3)p.bb=e.bb.slice();
   if(Number.isFinite(e.dp)){p.dp=clamp(Math.round(e.dp),1,99);if(p.id){const c=S;if(!c)S={cv:C||CV0};try{p.pot=Math.max(ovr(p),Math.round(invO(p.dp)))}finally{S=c}}}}
 // Raw attributes for displayed ones: all attributes share the overall's curve offset, so solve the overall once.
 function edRaw(D,C){const W=ATTRS.reduce((x,[k])=>x+OVW[k]*(+D[k]||0),0);let lo=0,hi=130;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(cvI(C,m)<W)lo=m;else hi=m}
   const e=(lo+hi)/2,off=cvI(C,e)-e,r={};for(const [k] of ATTRS)r[k]=clamp(Math.round((D[k]-off)*100)/100,20,99);return r}
 // Players an admin added to the free agent pool (BASEROS.custom). Their ids start at 90000001 so they can never clash with vlr.gg ids.
+let FAHID=[];const DELS=()=>new Set(BASEROS&&Array.isArray(BASEROS.removed)?BASEROS.removed:[]);
 const CUSTOM=()=>BASEROS&&Array.isArray(BASEROS.custom)?BASEROS.custom:[];
 const cuGet=v=>CUSTOM().find(c=>String(c.vid)===String(v))||null;
 function cuAg(c){if(Array.isArray(c.ag)){const a=c.ag.filter(x=>ALLAG.includes(x)).slice(0,5);if(a.length)return a}const r=seeded('cu'+c.vid);const a=c.role==='Flex'?[pickN(AG.Initiator,1,r)[0],pickN(AG.Controller,1,r)[0],pickN(AG.Sentinel,1,r)[0]]:pickN(AG[c.role]||AG.Duelist,3,r);a.push(...pickN(ALLAG.filter(x=>!a.includes(x)&&(c.role==='Flex'||roleOf(x)===c.role)),2,r));return a}
@@ -1036,8 +1037,8 @@ function faCustom(s){const L=CUSTOM();if(!L.length)return;const C=(s&&(s.cvRef||
   for(const c of L){if(!c||!REG[c.reg]||!ROLES.includes(c.role)||!c.d)continue;const f={vid:String(c.vid),name:String(c.name).slice(0,24),flag:FLAGS.has(c.flag)?c.flag:'un',tag:String(c.tag||'').slice(0,8),reg:c.reg,ev:'custom',role:c.role,ag:cuAg(c),maps:0,rt:null,acs:null,kd:0,...edRaw(c.d,C),cu:1};
     if(Array.isArray(c.bb))f.bb=c.bb.slice();if(Number.isFinite(c.dp))f.dp=c.dp;f.ovr=ovr(f);f._m={a:clamp(+c.age||20,14,45),pot:f.ovr};FA.push(f)}}
 function faApplyEdits(s){const E=(BASEROS&&BASEROS.edits)||{},C=(s&&(s.cvRef||s.cv))||baseCurve();for(const f of FA){if(f.rk)continue;const e=E['f:'+f.vid];
-  if(!e&&!f._orig)continue;if(!f._orig){f._orig={bb:f.bb,dp:f.dp,ag:f.ag.slice(),role:f.role};for(const [k] of ATTRS)f._orig[k]=f._b0&&f._b0[k]!=null?f._b0[k]:f[k]}
-  const o=f._orig;for(const [k] of ATTRS)if(o[k]!=null)f[k]=o[k];if(o.ag)f.ag=o.ag.slice();if(o.role)f.role=o.role;if(o.bb)f.bb=o.bb;else delete f.bb;if(o.dp!=null)f.dp=o.dp;else delete f.dp;
+  if(!e&&!f._orig)continue;if(!f._orig){f._orig={bb:f.bb,dp:f.dp,ag:f.ag.slice(),role:f.role,name:f.name,flag:f.flag,tag:f.tag};for(const [k] of ATTRS)f._orig[k]=f._b0&&f._b0[k]!=null?f._b0[k]:f[k]}
+  const o=f._orig;for(const [k] of ATTRS)if(o[k]!=null)f[k]=o[k];if(o.ag)f.ag=o.ag.slice();if(o.role)f.role=o.role;if(o.name)f.name=o.name;if(o.flag)f.flag=o.flag;if(o.tag!=null)f.tag=o.tag;if(o.bb)f.bb=o.bb;else delete f.bb;if(o.dp!=null)f.dp=o.dp;else delete f.dp;
   if(e)edApply(f,e,C);if(f._b0)for(const k in f._b0)f._b0[k]=f[k];f.ovr=ovr(f);if(!e)delete f._orig}}
 // The rating curve a brand-new game starts on (base rosters, before free agency): what the admin editor shows.
 let BCV=null,BCVK='';
@@ -1076,7 +1077,7 @@ function newGame(uid){
   for(const id in teams)S.pts[id]=0;
   // Drop any rookie classes left in the free agent pool by a previous save.
   injectRookies(S);
-  applyBase(S);
+  applyBase(S);{const R=DELS();if(R.size)for(const p of Object.values(S.players)){if(p.fa||p.trial||!R.has('n:'+p.name))continue;for(const T of Object.values(S.teams)){T.players=T.players.filter(x=>x!==p.id);T.starters=T.starters.filter(x=>x!==p.id)}delete S.players[p.id]}}
   // Unfinished rosters: the game signs open-qualifier players for every team except yours, which keeps its open slots for you to fill.
   S.cv=buildCurve(S)||CV0;S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;
   for(const p of Object.values(players))initMeta(p);
@@ -1458,7 +1459,7 @@ function rookieClass(){S.seed=S.seed||String(Math.floor(Math.random()*1e9));S.ro
       S.rookies.push(row)}}
   injectRookies(S)}
 // Puts this save's rookies into the free agent pool. Rookies still unsigned three seasons after their class leave it.
-function injectRookies(s){if(!FAREADY)return;FA=FA.filter(f=>!f.rk&&!f.cu);faCustom(s);if(s&&s.rookies){const yr=s.season||2027;
+function injectRookies(s){if(!FAREADY)return;FA=FA.concat(FAHID).filter(f=>!f.rk&&!f.cu);FAHID=[];faCustom(s);{const R=DELS();if(R.size){FAHID=FA.filter(f=>R.has('f:'+f.vid));FA=FA.filter(f=>!R.has('f:'+f.vid))}}if(s&&s.rookies){const yr=s.season||2027;
   for(const x of s.rookies){if(!s.players[faId(x.vid)]&&yr-x.rk>=3)continue;const f={...x,ag:x.ag.slice()};f.ovr=ovr(f);f._m={a:x.rkA-(x.rk-2027),pot:x.rkP};FA.push(f);if(!FAEV[x.ev])FAEV[x.ev]=`${x.rk} rookie class`}}
   faApplyEdits(s);faApplyDev(s);FAMAP=new Map(FA.map(f=>[f.vid,f]));FAREG={};for(const f of FA)(FAREG[f.reg]=FAREG[f.reg]||[]).push(f)}
 // Qualifier free agents develop too: each offseason the young ones grow toward their potential (a few boom, a few stall)
@@ -2885,7 +2886,7 @@ function sbInit(){if(!SBCFG)return Promise.resolve(null);if(SBP)return SBP;
     SB.auth.onAuthStateChange((ev,ses)=>{const was=SBUSER&&SBUSER.id;SBUSER=ses?ses.user:null;if((SBUSER&&SBUSER.id)!==was){if(SBUSER)setTimeout(sbProfileSync,0);if(MODE==='league')openLeague()}});
     baseFetch();if(SBUSER)await sbProfileSync();return SB})().catch(e=>{console.error(e);SBP=null;return null});return SBP}
 async function baseFetch(){if(!SB)return;try{const {data,error}=await SB.from('base_roster').select('data').eq('id','base').maybeSingle();if(error)return;
-  BASEROS=data&&data.data&&(data.data.teams||data.data.edits||data.data.custom)?data.data:null;if(FAREADY)injectRookies(S);try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(e){}}catch(e){}}
+  BASEROS=data&&data.data&&(data.data.teams||data.data.edits||data.data.custom||data.data.removed)?data.data:null;if(FAREADY)injectRookies(S);try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(e){}}catch(e){}}
 const sbName=u=>{const m=(u&&u.user_metadata)||{};return String((m.custom_claims&&m.custom_claims.global_name)||m.full_name||m.name||m.user_name||'Player').slice(0,32)};
 async function sbProfileSync(){const u=SBUSER;if(!u)return;const name=sbName(u),av=(u.user_metadata||{}).avatar_url||'';
   try{await SB.from('profiles').upsert({id:u.id,name,avatar:av})}catch(e){}try{const r=await SB.rpc('claim_admin');const was=SBADMIN;SBADMIN=!!(r&&r.data);if(was!==SBADMIN)render()}catch(e){}
@@ -2918,13 +2919,13 @@ async function admSet(uid,on){ADMMSG='';try{const r=on?await SB.from('admins').i
   catch(e){ADMMSG='That did not work: '+((e&&e.message)||'unknown error')}await admLoad()}
 async function admKick(uid){ADMMSG='';try{const r=await SB.from('managers').delete().eq('user_id',uid);if(r.error)throw r.error;ADMMSG='Removed from their team.'}catch(e){ADMMSG='That did not work: '+((e&&e.message)||'unknown error')}await admLoad()}
 let ARE=null,ARTEAM='sen',ARQ='';
-function areInit(){ARE=JSON.parse(JSON.stringify(BASEROS&&BASEROS.teams?BASEROS:Object.assign(baseDefault(),BASEROS&&BASEROS.edits?{edits:BASEROS.edits}:{},BASEROS&&BASEROS.custom?{custom:BASEROS.custom}:{})));for(const t of TEAMS)if(!Array.isArray(ARE.teams[t[0]]))ARE.teams[t[0]]=[]}
+function areInit(){ARE=JSON.parse(JSON.stringify(BASEROS&&BASEROS.teams?BASEROS:Object.assign(baseDefault(),BASEROS&&BASEROS.edits?{edits:BASEROS.edits}:{},BASEROS&&BASEROS.custom?{custom:BASEROS.custom}:{},BASEROS&&BASEROS.removed?{removed:BASEROS.removed}:{})));for(const t of TEAMS)if(!Array.isArray(ARE.teams[t[0]]))ARE.teams[t[0]]=[]}
 const areKey=e=>e.n?'n:'+e.n:'f:'+e.f;
 function areWhere(e){const k=areKey(e);for(const [tid,L] of Object.entries(ARE.teams))if(L.some(x=>areKey(x)===k))return tid;return null}
-function areInfo(e){if(e.n){const ps=PSTAT[e.n],pr=PROLE[e.n];return{name:e.n,flag:PFLAG[e.n]||'un',role:pr&&pr[0]||'',src:'Pro'+(ps&&ps[4]!=null?' · '+(+ps[4]).toFixed(2)+' R':'')}}
+function areInfo(e){if(e.n){const en=!e._r&&BASEROS&&BASEROS.edits&&BASEROS.edits['n:'+e.n];if(en&&en.name){const x=areInfo({n:e.n,_r:1});if(!e._r)return Object.assign(x,{name:en.name,flag:FLAGS.has(en.flag)?en.flag:x.flag})}const ps=PSTAT[e.n],pr=PROLE[e.n];return{name:e.n,flag:PFLAG[e.n]||'un',role:pr&&pr[0]||'',src:'Pro'+(ps&&ps[4]!=null?' · '+(+ps[4]).toFixed(2)+' R':'')}}
   const f=FAMAP.get(e.f);return f?{name:f.name,flag:f.flag,role:f.role,src:'Free agent · '+(REG[f.reg]||f.reg)+' · '+dovN(f.ovr)+' OVR'}:{name:'Unknown',flag:'un',role:'',src:''}}
 function areSearch(){const q=ARQ.trim().toLowerCase();if(q.length<2)return[];const out=[];const seen=new Set();
-  for(const t of TEAMS)for(const n of t[6]){const nm=typeof n==='object'?n.trial:n;if(nm.toLowerCase().includes(q)&&!seen.has('n:'+nm)){seen.add('n:'+nm);out.push({n:nm})}}
+  const R=DELS();for(const t of TEAMS)for(const n of t[6]){const nm=typeof n==='object'?n.trial:n;if(R.has('n:'+nm))continue;const en=BASEROS&&BASEROS.edits&&BASEROS.edits['n:'+nm];if((nm.toLowerCase().includes(q)||en&&en.name&&en.name.toLowerCase().includes(q))&&!seen.has('n:'+nm)){seen.add('n:'+nm);out.push({n:nm})}}
   for(const L of Object.values(ARE.teams))for(const e of L)if(e.n&&e.n.toLowerCase().includes(q)&&!seen.has('n:'+e.n)){seen.add('n:'+e.n);out.push({n:e.n})}
   for(const f of FA){if(out.length>=40)break;if(!f.rk&&f.name.toLowerCase().includes(q)&&!seen.has('f:'+f.vid)){seen.add('f:'+f.vid);out.push({f:f.vid})}}
   return out.slice(0,12)}
@@ -2940,7 +2941,7 @@ function areView(){if(!ARE)areInit();const L=ARE.teams[ARTEAM]||[];const T=TEAMS
   ${BASEROS&&BASEROS.teams?'<p class="note" style="margin-top:10px">Custom base rosters are in use.</p>':'<p class="note" style="margin-top:10px">Using the default rosters.</p>'}</div>`}
 async function areSave(){ADMMSG='';try{const {error}=await SB.from('base_roster').upsert({id:'base',data:ARE,updated_at:new Date().toISOString()});if(error)throw error;BASEROS=JSON.parse(JSON.stringify(ARE));try{localStorage.setItem('vdm-base',JSON.stringify(BASEROS))}catch(e){}ADMMSG='Base rosters saved. New games start with them.'}
   catch(e){ADMMSG='Saving did not work: '+((e&&e.message)||'unknown error')}render();window.scrollTo(0,0)}
-async function areReset(){ADMMSG='';try{const hasE=BASEROS&&BASEROS.edits&&Object.keys(BASEROS.edits).length,hasC=CUSTOM().length,ed=hasE||hasC?Object.assign({},hasE?{edits:BASEROS.edits}:{},hasC?{custom:BASEROS.custom}:{}):null;
+async function areReset(){ADMMSG='';try{const hasE=BASEROS&&BASEROS.edits&&Object.keys(BASEROS.edits).length,hasC=CUSTOM().length,hasR=DELS().size,ed=hasE||hasC||hasR?Object.assign({},hasE?{edits:BASEROS.edits}:{},hasC?{custom:BASEROS.custom}:{},hasR?{removed:BASEROS.removed}:{}):null;
   const {error}=ed?await SB.from('base_roster').upsert({id:'base',data:ed,updated_at:new Date().toISOString()}):await SB.from('base_roster').delete().eq('id','base');if(error)throw error;
   BASEROS=ed;try{if(ed)localStorage.setItem('vdm-base',JSON.stringify(ed));else localStorage.removeItem('vdm-base')}catch(e){}areInit();ADMMSG='Back to the default rosters.'+(ed?' Your player edits and added players are kept.':'')}
   catch(e){ADMMSG='That did not work: '+((e&&e.message)||'unknown error')}render();window.scrollTo(0,0)}
@@ -2955,7 +2956,7 @@ const edTag=k=>BASEROS&&BASEROS.edits&&BASEROS.edits[k]?'<span class="note" styl
 function edProto(key){const C=baseCurve(),s0=S;S={players:{},season:2027,cv:C};try{let p=null;
   if(key.startsWith('n:')){const nm=key.slice(2);for(const t of TEAMS){const i=t[6].findIndex(n=>(typeof n==='object'?n.trial:n)===nm);if(i>=0){p=mkPro(t[0],t[4],i,t[6][i]);break}}
     if(!p)return null;initMeta(p);p.src='Pro'}
-  else{const f=FAMAP.get(key.slice(2));if(!f||f.rk)return null;p={...f};delete p._b0;delete p._orig;if(f._orig){for(const [k] of ATTRS)if(f._orig[k]!=null)p[k]=f._orig[k];if(f._orig.bb)p.bb=f._orig.bb;else delete p.bb;if(f._orig.dp!=null)p.dp=f._orig.dp;else delete p.dp;if(f._orig.ag)p.ag=f._orig.ag.slice();if(f._orig.role)p.role=f._orig.role}else if(f._b0)Object.assign(p,f._b0);
+  else{const f=FAMAP.get(key.slice(2));if(!f||f.rk)return null;p={...f};delete p._b0;delete p._orig;if(f._orig){for(const [k] of ATTRS)if(f._orig[k]!=null)p[k]=f._orig[k];if(f._orig.bb)p.bb=f._orig.bb;else delete p.bb;if(f._orig.dp!=null)p.dp=f._orig.dp;else delete p.dp;if(f._orig.ag)p.ag=f._orig.ag.slice();if(f._orig.role)p.role=f._orig.role;if(f._orig.name)p.name=f._orig.name;if(f._orig.flag)p.flag=f._orig.flag;if(f._orig.tag!=null)p.tag=f._orig.tag}else if(f._b0)Object.assign(p,f._b0);
     p.ovr=ovr(p);p.age=faMeta(p).age;p.src=(f.cu?'Added player · ':'Free agent · ')+(REG[f.reg]||f.reg);p.cu=f.cu}
   p.C=C;p.D0=p.cu&&cuGet(p.vid)?{...cuGet(p.vid).d}:edDisp(p,C);p.o0=p.cu?edOvr(edRaw(p.D0,C),C):edOvr(p,C);p.bb0=devPct(p);p.dp0=dpot(p);return p}finally{S=s0}}
 function edRead(){const D={};for(const [k] of ATTRS){const v=+(($('aed_'+k)||{}).value);if(!Number.isFinite(v)||v<1||v>99)return{err:'Each overall has to be a number from 1 to 99.'};D[k]=Math.round(v)}
@@ -2964,10 +2965,10 @@ function edRead(){const D={};for(const [k] of ATTRS){const v=+(($('aed_'+k)||{})
   const C=baseCurve(),same=AEDK&&ATTRS.every(([k])=>D[k]===AEDK.D[k]),a=edRaw(D,C),o=same?AEDK.o:edOvr(a,C);if(!Number.isFinite(dp)||dp<1||dp>99)return{err:'Potential has to be a number from 1 to 99.'};
   return{d:same&&!AEDK.hasD?null:D,bb:[Math.round(b),100-Math.round(b)-Math.round(u),Math.round(u)],dp:Math.max(o,Math.round(dp)),o}}
 function edLive(){const r=edRead(),o=$('aed_o'),av=$('aed_avg'),m=$('aed_msg');if(!o)return;if(r.err){if(m)m.textContent=r.err;return}if(m)m.textContent='';o.textContent=r.o;if(av)av.textContent=r.bb[1]+'%'}
-async function edSave(key,e,fn){ADMMSG='';try{const B=JSON.parse(JSON.stringify(BASEROS||{}));B.edits=B.edits||{};if(e)B.edits[key]=e;else delete B.edits[key];if(fn)fn(B);if(!Object.keys(B.edits).length)delete B.edits;if(B.custom&&!B.custom.length)delete B.custom;
-    const empty=!B.teams&&!B.edits&&!B.custom;const {error}=empty?await SB.from('base_roster').delete().eq('id','base'):await SB.from('base_roster').upsert({id:'base',data:B,updated_at:new Date().toISOString()});if(error)throw error;
+async function edSave(key,e,fn){ADMMSG='';try{const B=JSON.parse(JSON.stringify(BASEROS||{}));B.edits=B.edits||{};if(e)B.edits[key]=e;else delete B.edits[key];if(fn)fn(B);if(!Object.keys(B.edits).length)delete B.edits;if(B.custom&&!B.custom.length)delete B.custom;if(B.removed&&!B.removed.length)delete B.removed;
+    const empty=!B.teams&&!B.edits&&!B.custom&&!B.removed;const {error}=empty?await SB.from('base_roster').delete().eq('id','base'):await SB.from('base_roster').upsert({id:'base',data:B,updated_at:new Date().toISOString()});if(error)throw error;
     BASEROS=empty?null:B;try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(x){}
-    if(ARE){for(const x of ['edits','custom'])if(B[x])ARE[x]=JSON.parse(JSON.stringify(B[x]));else delete ARE[x];if(fn&&fn.del)for(const t in ARE.teams)ARE.teams[t]=ARE.teams[t].filter(z=>z.f!==fn.del)}
+    if(ARE){for(const x of ['edits','custom'])if(B[x])ARE[x]=JSON.parse(JSON.stringify(B[x]));else delete ARE[x];if(fn&&fn.del)for(const t in ARE.teams)ARE.teams[t]=ARE.teams[t].filter(z=>z.f!==fn.del);if(B.removed)ARE.removed=B.removed.slice();else delete ARE.removed;if(fn&&fn.are)fn.are(ARE)}
     if(FAREADY)injectRookies(S);
     if(fn){ADMMSG=typeof fn.msg==='string'?fn.msg:'Saved.'}else{const p=edProto(key);ADMMSG=(e?'Saved ':'Reset ')+(p?p.name:'player')+'. New games use '+(e?'these ratings.':'the original ratings.')}}
   catch(x){ADMMSG='Saving did not work: '+((x&&x.message)||'unknown error')}render();window.scrollTo(0,0)}
@@ -2976,18 +2977,25 @@ function agPick(){return `<p class="note" style="margin:6px 0">Pick up to 5 agen
   <div class="agPk">${Object.entries(AG).map(([r,L])=>`<div><div class="lbl">${r}</div><div class="agPkR">${L.map(a=>`<button class="agPkB ${AEDAG.includes(a)?'agOn':''}" data-aedag="${esc(a)}" title="${esc(a)}">${agIcon(a)}<small>${esc(a)}</small></button>`).join('')}</div></div>`).join('')}</div>`}
 function agPickTog(a,btn){const i=AEDAG.indexOf(a);if(i>=0)AEDAG.splice(i,1);else if(AEDAG.length<5)AEDAG.push(a);else{const m=$('aed_msg');if(m)m.textContent='A player can have at most 5 agents. Remove one first.';return}
   const m=$('aed_msg');if(m)m.textContent='';btn.classList.toggle('agOn',AEDAG.includes(a));const n=$('aed_agn'),l=$('aed_agl');if(n)n.textContent=AEDAG.length;if(l)l.textContent=AEDAG.join(', ')}
+const edCtrs=()=>[...FLAGS].filter(c=>c!=='un'&&CTRY(c)&&CTRY(c)!==c.toUpperCase()).sort((a,b)=>CTRY(a).localeCompare(CTRY(b)));
+// Which starting roster a player is on (saved base rosters, or the default ones).
+function edTeamOf(key){const T=(BASEROS&&BASEROS.teams)||baseDefault().teams;for(const [tid,L] of Object.entries(T))if(L.some(x=>(x.n?'n:'+x.n:'f:'+x.f)===key))return tid;return ''}
+function edMove(B,key,tid){if(!B.teams)B.teams=JSON.parse(JSON.stringify(baseDefault().teams));for(const t in B.teams)B.teams[t]=B.teams[t].filter(x=>(x.n?'n:'+x.n:'f:'+x.f)!==key);
+  if(tid&&B.teams[tid]&&B.teams[tid].length<ROSTERMAX)B.teams[tid].push(key.startsWith('n:')?{n:key.slice(2)}:{f:key.slice(2)})}
 function edView(){const p=edProto(AED);if(!p)return `<div class="panel"><p class="note">That player could not be found.</p><button data-act="aedback">Back</button></div>`;
-  const ed=BASEROS&&BASEROS.edits&&BASEROS.edits[AED],D=ed&&ed.d?ed.d:p.D0,bb=ed&&ed.bb||p.bb0,dp=ed&&Number.isFinite(ed.dp)?ed.dp:p.dp0,o=ed&&ed.d?edOvr(edRaw(D,p.C),p.C):p.o0;AEDK={D:{...D},o,hasD:!!(ed&&ed.d)};AEDAG=(ed&&Array.isArray(ed.ag)?ed.ag:p.ag||[]).filter(x=>ALLAG.includes(x)).slice(0,5);const role=ed&&ROLES.includes(ed.role)?ed.role:p.role;
+  const ed=BASEROS&&BASEROS.edits&&BASEROS.edits[AED],D=ed&&ed.d?ed.d:p.D0,bb=ed&&ed.bb||p.bb0,dp=ed&&Number.isFinite(ed.dp)?ed.dp:p.dp0,o=ed&&ed.d?edOvr(edRaw(D,p.C),p.C):p.o0;AEDK={D:{...D},o,hasD:!!(ed&&ed.d)};AEDAG=(ed&&Array.isArray(ed.ag)?ed.ag:p.ag||[]).filter(x=>ALLAG.includes(x)).slice(0,5);const role=ed&&ROLES.includes(ed.role)?ed.role:p.role;const nm=ed&&ed.name||p.name,fl=ed&&FLAGS.has(ed.flag)?ed.flag:p.flag,tg=ed&&typeof ed.tag==='string'?ed.tag:(p.tag||''),tm=edTeamOf(AED);
   const inp=(id,v,lbl)=>`<label class="aedF"><span>${lbl}</span><input id="${id}" type="number" min="0" max="99" value="${v}" inputmode="numeric"></label>`;
-  return `<div class="panel"><div class="row" style="gap:10px;align-items:center">${flag(p.flag)}<h2 style="margin:0">${esc(p.name)}</h2><span class="note">${esc(p.role||'')} · ${esc(p.src)} · age ${p.age??'?'}${ed?' · edited':''}</span></div>
+  return `<div class="panel"><div class="row" style="gap:10px;align-items:center">${flag(fl)}<h2 style="margin:0">${esc(nm)}</h2><span class="note">${esc(p.role||'')} · ${esc(p.src)} · age ${p.age??'?'}${ed?' · edited':''}</span></div>
     <p class="note">Overalls are the numbers players see when a new game starts. Changes apply to new games, solo and shared; games already running keep their players.</p>
+    <div class="lbl">Player</div><div class="aedG" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))"><label class="aedF"><span>Name</span><input id="aed_name" maxlength="24" autocomplete="off" value="${esc(nm)}"></label><label class="aedF"><span>Country</span><select id="aed_flag">${edCtrs().map(c=>`<option value="${c}" ${c===fl?'selected':''}>${esc(CTRY(c))}</option>`).join('')}</select></label>
+      <label class="aedF"><span>Team (starting rosters)</span><select id="aed_team"><option value="">No team (free agent)</option>${TEAMS.map(t=>`<option value="${t[0]}" ${t[0]===tm?'selected':''}>${esc(t[1])}</option>`).join('')}</select></label>${AED.startsWith('f:')?`<label class="aedF"><span>Team tag (as a free agent)</span><input id="aed_tag" maxlength="8" autocomplete="off" value="${esc(tg)}"></label>`:''}</div>
     ${vlrBox()}<div class="aedO">OVR <b id="aed_o">${o}</b></div>
     <div class="lbl">Overalls</div><div class="aedG">${ATTRS.map(([k,l])=>inp('aed_'+k,D[k],l)).join('')}</div>
     <div class="lbl" style="margin-top:14px">Potential and development</div><div class="aedG">${inp('aed_dp',dp,'Potential')}${inp('aed_b',bb[0],'Boom %')}<label class="aedF"><span>Average %</span><b id="aed_avg">${bb[1]}%</b></label>${inp('aed_u',bb[2],'Bust %')}</div>
     <div class="lbl" style="margin-top:14px">Role and agents</div><div class="aedG" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))"><label class="aedF"><span>Role</span><select id="aed_role">${ROLES.map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')}</select></label></div>
     ${agPick()}
     <p class="note" id="aed_msg" style="color:#ff8a8a;min-height:18px"></p>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="pri" data-act="aedsave">Save player</button>${ed?'<button data-act="aedreset">Reset to original</button>':''}${p.cu?'<button data-act="cudel">Delete player</button>':''}<button data-act="aedback">Back</button></div></div>`}
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="pri" data-act="aedsave">Save player</button>${ed?'<button data-act="aedreset">Reset to original</button>':''}${p.cu?'<button data-act="cudel">Delete player</button>':'<button data-act="pldel">Delete player</button>'}<button data-act="aedback">Back</button></div></div>`}
 let AFV={reg:'all',role:'all',ctry:'all',sort:'ovr',q:'',page:0};
 function afView(){const C=baseCurve(),q=AFV.q.trim().toLowerCase();const s0=S;S={players:{},season:2027,cv:C};try{
   let L=FA.filter(f=>!f.rk&&(AFV.reg==='all'||f.reg===AFV.reg)&&(AFV.role==='all'||f.role===AFV.role)&&(!q||f.name.toLowerCase().includes(q)||(f.tag||'').toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q)));
@@ -3009,7 +3017,7 @@ function afView(){const C=baseCurve(),q=AFV.q.trim().toLowerCase();const s0=S;S=
   ${sel('afrole',AFV.role,[['all','All roles'],...ROLES.map(r=>[r,r])])}${sel('afctry',AFV.ctry,[['all','All countries'],...ctryOpts])}${sel('afsort',AFV.sort,[['ovr','Sort by OVR'],['pot','Sort by potential'],['age','Youngest first'],['rt','Sort by rating'],['maps','Sort by maps'],['name','Sort by name'],...ATTRS.map(([k,n])=>[k,'Sort by '+n])])}
   <input id="afq" type="search" placeholder="Search player or team" value="${esc(AFV.q)}" autocomplete="off" style="max-width:220px"></div>
   <p class="note">${L.length.toLocaleString('en-US')} players${pages>1?` · page ${cur+1} of ${pages}`:''}</p>
-  ${pager}<div class="admL">${rows||'<p class="note">No players match.</p>'}</div>${pager}</div>`}finally{S=s0}}
+  ${pager}<div class="admL">${rows||'<p class="note">No players match.</p>'}</div>${pager}</div>${delView()}`}finally{S=s0}}
 // vlr.gg link → attributes. Stats are compared with this year's partner-team pros (their vlr.gg numbers, last 60 days or
 // all time) and mapped onto the same scale as their in-game attributes, so a stat line like an average pro's gives about
 // an average pro's ratings. Few rounds pull the numbers down. Lower tiers take a few points off, since their stats
@@ -3041,6 +3049,8 @@ function vlrBox(){return `<div class="lbl">Fill from vlr.gg</div><div class="row
   <select id="cu_span"><option value="60d" selected>Last 60 days</option><option value="90d">Last 90 days</option><option value="all">All time</option></select>
   <select id="cu_tier">${[[1,'Tier 1 (VCT)'],[2,'Tier 2 (Challengers)'],[3,'Tier 3']].map(([v,n])=>`<option value="${v}" ${v===(AED&&AED.startsWith('n:')?1:2)?'selected':''}>${n}</option>`).join('')}</select><button data-act="cuvlr">Fill from link</button></div>
   <p class="note" id="cu_vmsg" style="min-height:18px;margin:0 0 10px">Pick how far back to look at stats (if there are none in that window, all time is used) and the tier they were played at.${AED&&AED!=='new'?' This replaces the overalls, role and agents below; nothing is saved until you press Save player.':''}</p>`}
+function delView(){const R=[...DELS()];if(!R.length)return '';const nm=k=>k.startsWith('n:')?(BASEROS.edits&&BASEROS.edits[k]&&BASEROS.edits[k].name||k.slice(2))+' · pro':((FAHID.find(f=>'f:'+f.vid===k)||{}).name||'Free agent')+' · free agent';
+  return `<div class="panel" style="margin-top:16px"><h2>Deleted players</h2><p class="note">Left out of every new game. Restore to bring them back.</p><div class="admL">${R.map(k=>`<div class="admR"><b>${esc(nm(k))}</b><button data-plrestore="${esc(k)}">Restore</button></div>`).join('')}</div></div>`}
 // Form for adding a brand-new free agent.
 function cuView(){const ctrs=[...FLAGS].filter(c=>c!=='un'&&CTRY(c)&&CTRY(c)!==c.toUpperCase()).sort((a,b)=>CTRY(a).localeCompare(CTRY(b)));
   const inp=(id,v,lbl,t='number')=>`<label class="aedF"><span>${lbl}</span><input id="${id}" type="${t}" ${t==='number'?'min="0" max="99" inputmode="numeric"':'maxlength="24" autocomplete="off"'} value="${esc(String(v))}"></label>`;
@@ -3158,6 +3168,7 @@ app.addEventListener('click',e=>{
   const mc=e.target.closest('[data-match]');if(mc&&S){if(!MSEL)MRETY=VIEWP?0:window.scrollY||0;MRET=S.tab==='home'&&!VIEWP?'home':MSEL?MRET:null;VIEWP=null;const [ev,m]=mc.dataset.match.split('|');const E=S.events[ev],M=E&&E.m[m];if(M&&(M.res||(src(E,M.a)&&src(E,M.b)))){MSEL={ev,m};MTAB=0;S.tab='event';render();window.scrollTo(0,0)}return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.aedag){agPickTog(d.aedag,b);return}
+  if(d.plrestore){const key=d.plrestore;const fn=B=>{B.removed=(B.removed||[]).filter(x=>x!==key)};fn.msg=key.startsWith('n:')?'Restored. He starts new games as a free agent; add him to a team on Starting rosters if you want.':'Restored to the free agent pool.';edSave('',null,fn);return}
   if(d.aed){AED=d.aed;ADMMSG='';render();window.scrollTo(0,0);return}
   if(d.afreg){AFV.reg=d.afreg;AFV.page=0;render();return}
   if(d.afpage!=null&&d.afpage!==''){AFV.page=+d.afpage;render();window.scrollTo(0,0);return}
@@ -3231,7 +3242,12 @@ app.addEventListener('click',e=>{
   if(a==='admclose'){SHOWADMIN=false;AED=null;render();return}
   if(a.startsWith('adm_')){ADMTAB=a.slice(4);AED=null;ADMMSG='';render();window.scrollTo(0,0);return}
   if(a==='aedback'){AED=null;render();return}
-  if(a==='aedsave'&&AED){const r=edRead();if(r.err){const m=$('aed_msg');if(m)m.textContent=r.err;return}if(!AEDAG.length){const m=$('aed_msg');if(m)m.textContent='Pick at least one agent.';return}const ro=(($('aed_role')||{}).value);edSave(AED,Object.assign(r.d?{d:r.d}:{},{bb:r.bb,dp:r.dp,ag:AEDAG.slice(),...(ROLES.includes(ro)?{role:ro}:{})}));return}
+  if(a==='aedsave'&&AED){const r=edRead();if(r.err){const m=$('aed_msg');if(m)m.textContent=r.err;return}if(!AEDAG.length){const m=$('aed_msg');if(m)m.textContent='Pick at least one agent.';return}const ro=(($('aed_role')||{}).value),p0=edProto(AED),nm=(($('aed_name')||{}).value||'').trim().slice(0,24),fl=($('aed_flag')||{}).value,tg=$('aed_tag')?($('aed_tag').value||'').trim().slice(0,8):null,tm=($('aed_team')||{}).value||'',m=$('aed_msg');
+    if(!nm){if(m)m.textContent='Give the player a name.';return}
+    const tm0=edTeamOf(AED);if(tm&&tm!==tm0){const L=((BASEROS&&BASEROS.teams)||baseDefault().teams)[tm]||[];if(L.length>=ROSTERMAX){if(m)m.textContent=`That roster already has ${ROSTERMAX} players. Remove someone on Starting rosters first.`;return}}
+    const e=Object.assign(r.d?{d:r.d}:{},{bb:r.bb,dp:r.dp,ag:AEDAG.slice(),...(ROLES.includes(ro)?{role:ro}:{})},p0&&nm!==p0.name?{name:nm}:{},p0&&FLAGS.has(fl)&&fl!==p0.flag?{flag:fl}:{},p0&&tg!=null&&tg!==(p0.tag||'')?{tag:tg}:{});
+    const key=AED;let fn=null;if(tm!==tm0){fn=B=>edMove(B,key,tm);fn.are=A=>edMove(A,key,tm);fn.msg='Saved '+nm+(tm?' on '+(TEAMS.find(t=>t[0]===tm)||[])[1]:' as a free agent')+'. New games use these changes.'}
+    edSave(AED,e,fn);return}
   if(a==='aedreset'&&AED){edSave(AED,null);return}
   if(a==='cuvlr'){vlrFill();return}
   if(a==='cunew'){AED='new';AEDK=null;CUAG=null;ADMMSG='';render();window.scrollTo(0,0);return}
@@ -3241,6 +3257,8 @@ app.addEventListener('click',e=>{
     const fl=($('cu_flag')||{}).value,rg=($('cu_reg')||{}).value,ro=($('cu_role')||{}).value,tg=(($('cu_tag')||{}).value||'').trim().slice(0,8);
     const fn=B=>{B.custom=B.custom||[];const vid=String(Math.max(90000000,...B.custom.map(c=>+c.vid||0))+1);B.custom.push({vid,name:nm,flag:FLAGS.has(fl)?fl:'un',reg:REG[rg]?rg:'AM',role:ROLES.includes(ro)?ro:'Duelist',tag:tg,age:Math.round(age),d:r.d,bb:r.bb,dp:r.dp,...(CUAG?{ag:CUAG.slice(0,5)}:{})})};fn.msg='Added '+nm+' to the free agent pool.';
     AED=null;ADMTAB='fa';edSave('',null,fn);return}
+  if(a==='pldel'&&AED){const key=AED,p0=edProto(key);const nm=(BASEROS&&BASEROS.edits&&BASEROS.edits[key]&&BASEROS.edits[key].name)||(p0&&p0.name)||'player';
+    const fn=B=>{B.removed=[...new Set([...(B.removed||[]),key])];if(B.teams||edTeamOf(key))edMove(B,key,'')};fn.are=A=>edMove(A,key,'');fn.msg=`Deleted ${nm}. New games leave him out. You can bring him back under Deleted players on the Free agents tab.`;AED=null;edSave('',null,fn);return}
   if(a==='cudel'&&AED&&AED.startsWith('f:')){const v=AED.slice(2),c=cuGet(v);if(!c)return;const fn=B=>{B.custom=(B.custom||[]).filter(x=>String(x.vid)!==v);if(B.edits)delete B.edits['f:'+v];if(B.teams)for(const t in B.teams)B.teams[t]=B.teams[t].filter(x=>x.f!==v)};fn.msg='Deleted '+c.name+'.';fn.del=v;AED=null;edSave('f:'+v,null,fn);return}
   if(a==='admreload'){ADMMSG='';admLoad();return}
   if(a==='aresave'){areSave();return}
