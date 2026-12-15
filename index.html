@@ -2981,7 +2981,7 @@ function edView(){const p=edProto(AED);if(!p)return `<div class="panel"><p class
   const inp=(id,v,lbl)=>`<label class="aedF"><span>${lbl}</span><input id="${id}" type="number" min="0" max="99" value="${v}" inputmode="numeric"></label>`;
   return `<div class="panel"><div class="row" style="gap:10px;align-items:center">${flag(p.flag)}<h2 style="margin:0">${esc(p.name)}</h2><span class="note">${esc(p.role||'')} · ${esc(p.src)} · age ${p.age??'?'}${ed?' · edited':''}</span></div>
     <p class="note">Overalls are the numbers players see when a new game starts. Changes apply to new games, solo and shared; games already running keep their players.</p>
-    <div class="aedO">OVR <b id="aed_o">${o}</b></div>
+    ${vlrBox()}<div class="aedO">OVR <b id="aed_o">${o}</b></div>
     <div class="lbl">Overalls</div><div class="aedG">${ATTRS.map(([k,l])=>inp('aed_'+k,D[k],l)).join('')}</div>
     <div class="lbl" style="margin-top:14px">Potential and development</div><div class="aedG">${inp('aed_dp',dp,'Potential')}${inp('aed_b',bb[0],'Boom %')}<label class="aedF"><span>Average %</span><b id="aed_avg">${bb[1]}%</b></label>${inp('aed_u',bb[2],'Bust %')}</div>
     <div class="lbl" style="margin-top:14px">Role and agents</div><div class="aedG" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))"><label class="aedF"><span>Role</span><select id="aed_role">${ROLES.map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')}</select></label></div>
@@ -3026,23 +3026,27 @@ function vlrAttrs(rows,tier){const ok=rows.filter(r=>r.rnd>0);const W=ok.reduce(
   const ags=Object.keys(agw).sort((a,b)=>agw[b]-agw[a]).slice(0,5),rs=Object.entries(rw).sort((a,b)=>b[1]-a[1]);
   const role=!rs.length?null:rs[1]&&rs[1][1]>=.55*rs[0][1]?'Flex':rs[0][0];
   return{D,ags,role,maps:ok.reduce((x,r)=>x+(r.maps||0),0),rnd:W}}
-async function vlrFill(){const m=$('cu_vmsg'),link=(($('cu_vlr')||{}).value||'').trim(),tier=+(($('cu_tier')||{}).value)||2;
+async function vlrFill(){const m=$('cu_vmsg'),link=(($('cu_vlr')||{}).value||'').trim(),tier=+(($('cu_tier')||{}).value)||2,span=VSPAN[($('cu_span')||{}).value]?$('cu_span').value:'60d',edit=AED&&AED!=='new';
   const id=(link.match(/vlr\.gg\/player\/(\d{1,8})/)||link.match(/^(\d{1,8})$/)||[])[1];if(!id){if(m)m.textContent='Paste a vlr.gg player link, like vlr.gg/player/9/tenz.';return}
   if(m)m.textContent='Reading vlr.gg…';let j=null;
-  try{const r=await fetch('/api/vlr?id='+id);j=await r.json().catch(()=>null);if(!r.ok)throw new Error(j&&j.error||'vlr.gg could not be read here.')}
+  try{const r=await fetch('/api/vlr?id='+id+'&span='+span);j=await r.json().catch(()=>null);if(!r.ok)throw new Error(j&&j.error||'vlr.gg could not be read here.')}
   catch(e){if(m)m.textContent=location.hostname.endsWith('vercel.app')||location.hostname==='localhost'?(e.message||'That did not work.'):'Filling from vlr.gg only works on the website (vct-draft-manager.vercel.app).';return}
   const v=vlrAttrs(j.rows||[],tier);const set=(id,val)=>{const el=$(id);if(el&&val!=null&&val!=='')el.value=val};
-  if(j.name)set('cu_name',j.name);if(FLAGS.has(j.flag))set('cu_flag',j.flag);set('cu_tag',j.team&&j.team.length<=8?j.team:'');
+  if(!edit){if(j.name)set('cu_name',j.name);if(FLAGS.has(j.flag))set('cu_flag',j.flag);set('cu_tag',j.team&&j.team.length<=8?j.team:'')}
   if(!v){if(m)m.textContent=`Found ${j.name||'the player'}, but vlr.gg has no stats for them, so the overalls are unchanged.`;return}
-  if(v.role)set('cu_role',v.role);CUAG=v.ags.length?v.ags:null;for(const [k] of ATTRS)set('aed_'+k,v.D[k]);edLive();
-  if(m)m.textContent=`Filled from ${j.span==='60d'?'the last 60 days':'all-time stats (nothing in the last 60 days)'}: ${v.maps} maps, ${v.rnd} rounds. Headshot and clutch are estimates. Check the numbers before adding.`}
+  if(v.role){set('cu_role',v.role);set('aed_role',v.role)}CUAG=v.ags.length?v.ags:null;if(edit&&CUAG){AEDAG=CUAG.slice();document.querySelectorAll('[data-aedag]').forEach(b=>b.classList.toggle('agOn',AEDAG.includes(b.dataset.aedag)));const n=$('aed_agn'),l=$('aed_agl');if(n)n.textContent=AEDAG.length;if(l)l.textContent=AEDAG.join(', ')}for(const [k] of ATTRS)set('aed_'+k,v.D[k]);edLive();
+  if(m)m.textContent=`Filled from ${j.span===span?VSPAN[span]:'all-time stats (nothing in '+VSPAN[span]+')'}${edit&&j.name?' for '+j.name:''}: ${v.maps} maps, ${v.rnd} rounds. Headshot and clutch are estimates. Check the numbers before ${edit?'saving':'adding'}.`}
+const VSPAN={'60d':'the last 60 days','90d':'the last 90 days','all':'all-time stats'};
+function vlrBox(){return `<div class="lbl">Fill from vlr.gg</div><div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0 4px;align-items:center"><input id="cu_vlr" placeholder="vlr.gg/player/9/tenz" autocomplete="off" style="width:min(340px,100%)">
+  <select id="cu_span"><option value="60d" selected>Last 60 days</option><option value="90d">Last 90 days</option><option value="all">All time</option></select>
+  <select id="cu_tier">${[[1,'Tier 1 (VCT)'],[2,'Tier 2 (Challengers)'],[3,'Tier 3']].map(([v,n])=>`<option value="${v}" ${v===(AED&&AED.startsWith('n:')?1:2)?'selected':''}>${n}</option>`).join('')}</select><button data-act="cuvlr">Fill from link</button></div>
+  <p class="note" id="cu_vmsg" style="min-height:18px;margin:0 0 10px">Pick how far back to look at stats (if there are none in that window, all time is used) and the tier they were played at.${AED&&AED!=='new'?' This replaces the overalls, role and agents below; nothing is saved until you press Save player.':''}</p>`}
 // Form for adding a brand-new free agent.
 function cuView(){const ctrs=[...FLAGS].filter(c=>c!=='un'&&CTRY(c)&&CTRY(c)!==c.toUpperCase()).sort((a,b)=>CTRY(a).localeCompare(CTRY(b)));
   const inp=(id,v,lbl,t='number')=>`<label class="aedF"><span>${lbl}</span><input id="${id}" type="${t}" ${t==='number'?'min="0" max="99" inputmode="numeric"':'maxlength="24" autocomplete="off"'} value="${esc(String(v))}"></label>`;
   const sl=(id,lbl,opts,v)=>`<label class="aedF"><span>${lbl}</span><select id="${id}">${opts.map(([k,n])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
   return `<div class="panel"><h2>Add a player</h2><p class="note">He joins the free agent pool of every new game, solo and shared. Overalls are the numbers players see when a new game starts.</p>
-  <div class="lbl">Fill from vlr.gg</div><div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0 4px;align-items:center"><input id="cu_vlr" placeholder="vlr.gg/player/9/tenz" autocomplete="off" style="width:min(340px,100%)"><select id="cu_tier"><option value="1">Tier 1 (VCT)</option><option value="2" selected>Tier 2 (Challengers)</option><option value="3">Tier 3</option></select><button data-act="cuvlr">Fill from link</button></div>
-  <p class="note" id="cu_vmsg" style="min-height:18px;margin:0 0 10px">Uses the last 60 days of stats, or all time if there are none. Pick the tier the stats were played at.</p>
+  ${vlrBox()}
   <div class="lbl">Player</div><div class="aedG" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${inp('cu_name','','Name','text')}${inp('cu_tag','','Team tag (optional)','text')}${sl('cu_flag','Country',ctrs.map(c=>[c,CTRY(c)]),'us')}${sl('cu_reg','Region',RK.map(r=>[r,REG[r]]),AFV.reg!=='all'?AFV.reg:'AM')}${sl('cu_role','Role',ROLES.map(r=>[r,r]),'Duelist')}${inp('cu_age',20,'Age in 2027')}</div>
   <div class="aedO">OVR <b id="aed_o">70</b></div>
   <div class="lbl">Overalls</div><div class="aedG">${ATTRS.map(([k,l])=>inp('aed_'+k,70,l)).join('')}</div>

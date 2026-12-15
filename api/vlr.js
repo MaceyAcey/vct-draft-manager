@@ -1,5 +1,5 @@
 // Reads one vlr.gg player page for the admin "Add a player" form: name, country, current team and per-agent stats.
-// Tries the last 60 days first and falls back to all time. Browsers can't read vlr.gg directly (no CORS), so this runs on Vercel.
+// Uses the span asked for (60d, 90d or all; 60d by default) and falls back to all time when that span has no stats. Browsers can't read vlr.gg directly (no CORS), so this runs on Vercel.
 const UA = 'Mozilla/5.0 (compatible; VCTDraftManager/1.0)';
 async function page(url) {
   let cookie = '';
@@ -37,8 +37,9 @@ module.exports = async (req, res) => {
   const id = String((req.query && req.query.id) || '');
   if (!/^\d{1,8}$/.test(id)) { res.status(400).json({ error: 'Paste a vlr.gg player link, like vlr.gg/player/9/tenz.' }); return; }
   try {
+    const want = ['60d', '90d', 'all'].includes(String(req.query.span)) ? String(req.query.span) : '60d';
     let out = null;
-    for (const span of ['60d', 'all']) {
+    for (const span of want === 'all' ? ['all'] : [want, 'all']) {
       const h = await page(`https://www.vlr.gg/player/${id}/?timespan=${span}`);
       if (!h) continue;
       const p = parse(h);
