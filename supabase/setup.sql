@@ -75,3 +75,11 @@ do $$ begin
   begin alter publication supabase_realtime add table public.league;   exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.managers; exception when duplicate_object then null; end;
 end $$;
+
+-- Table and function permissions for the site's logged-in players (anon = visitors who haven't logged in).
+grant usage on schema public to anon, authenticated;
+grant select on public.league, public.managers, public.profiles to anon, authenticated;
+grant select on public.admins to authenticated;
+grant insert, update, delete on public.league, public.managers, public.profiles to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+grant execute on function public.claim_admin() to authenticated;

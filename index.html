@@ -2889,7 +2889,7 @@ async function commish(a){
 }
 async function claim(tid){
   if(!DB||!ME)return;MY={team:tid,at:Date.now(),settings:null,profile:cleanProf(PROF)};lastSaved='';
-  try{await DB.doc('managers/'+ME).set(MY)}catch(e){LERR=SBCFG?'Joining did not work. Try logging out and back in.':'Joining did not work: this page only lets you view. To join, ask the league owner to invite you by email as an Editor in the page\'s Share menu, then open it again while signed in.';MY=null;render()}
+  try{await DB.doc('managers/'+ME).set(MY)}catch(e){LERR=SBCFG?'Joining did not work'+(e&&e.message?': '+String(e.message).slice(0,160):'.')+(e&&e.code?' ('+e.code+')':''):'Joining did not work: this page only lets you view. To join, ask the league owner to invite you by email as an Editor in the page\'s Share menu, then open it again while signed in.';MY=null;render()}
 }
 async function unclaim(uid){if(!DB)return;try{await DB.doc('managers/'+uid).delete();if(uid===ME)MY=null}catch(e){LERR='That did not work.';render()}}
 function viewLeague(){
