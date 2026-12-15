@@ -596,7 +596,7 @@ img.flag{width:20px;height:20px;object-fit:contain;vertical-align:-5px;margin-ri
 .row:has(>.pills)>select,.row:has(>.pills)>label>select{padding-right:30px}
 .row:has(>.pills)>input::placeholder{font-weight:600}
 .pills button{height:38px}
-.admL{display:grid;gap:6px;margin-top:10px}.idchip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.03em;color:var(--ic);background:color-mix(in srgb,var(--ic) 16%,transparent);border:1px solid color-mix(in srgb,var(--ic) 45%,transparent)}.idmk{display:grid;gap:12px}.idmod,.idmt{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700;color:var(--ic);border:1px dashed color-mix(in srgb,var(--ic) 60%,transparent)}.idmt{padding:0 5px;margin-left:2px;font-size:10.5px}.utl{display:inline-flex;width:28px;justify-content:center;font-size:14px;cursor:help}.idh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.idt{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.agPk{display:grid;gap:10px;margin-top:6px}.agPkR{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.agPkB{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;min-width:64px;border-radius:10px;background:var(--card2);border:1px solid transparent;opacity:.45}.agPkB small{font-size:11px;color:var(--mute)}.agPkB.agOn{opacity:1;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--card2))}.agPkB.agOn small{color:#fff}.aedG{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.aedF{display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:var(--card2)}.aedF span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}.aedF input{width:100%;font-size:18px;font-weight:700;padding:4px 6px}.aedF b{font-size:18px;padding:6px 0}.aedO{font-size:13px;color:var(--mute);margin:8px 0 12px;font-weight:600;letter-spacing:.06em}.aedO b{font-size:34px;color:var(--acc);margin-left:8px;letter-spacing:0}.admR{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--card2)}.admR b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.admR button{min-height:32px;padding:4px 10px;font-size:12.5px}
+.admL{display:grid;gap:6px;margin-top:10px}.idchip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.03em;color:var(--ic);background:color-mix(in srgb,var(--ic) 16%,transparent);border:1px solid color-mix(in srgb,var(--ic) 45%,transparent)}.idmk{display:grid;gap:12px}.idme{outline:1px solid var(--acc)}.idset{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px;padding-top:12px;border-top:1px solid var(--line,#2a2a30)}.idset select{margin-left:8px}.idmod,.idmt{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700;color:var(--ic);border:1px dashed color-mix(in srgb,var(--ic) 60%,transparent)}.idmt{padding:0 5px;margin-left:2px;font-size:10.5px}.utl{display:inline-flex;width:28px;justify-content:center;font-size:14px;cursor:help}.idh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.idt{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.agPk{display:grid;gap:10px;margin-top:6px}.agPkR{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.agPkB{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;min-width:64px;border-radius:10px;background:var(--card2);border:1px solid transparent;opacity:.45}.agPkB small{font-size:11px;color:var(--mute)}.agPkB.agOn{opacity:1;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--card2))}.agPkB.agOn small{color:#fff}.aedG{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.aedF{display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:var(--card2)}.aedF span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}.aedF input{width:100%;font-size:18px;font-weight:700;padding:4px 6px}.aedF b{font-size:18px;padding:6px 0}.aedO{font-size:13px;color:var(--mute);margin:8px 0 12px;font-weight:600;letter-spacing:.06em}.aedO b{font-size:34px;color:var(--acc);margin-left:8px;letter-spacing:0}.admR{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--card2)}.admR b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.admR button{min-height:32px;padding:4px 10px;font-size:12.5px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1583,8 +1583,10 @@ const IDM={allin:['All-in','buy','Going for it this split. Overpays for a player
 const splitKey=()=>SYEAR()+':'+(S.off?'off':S.phase<=1?'kick':S.phase<=3?'cup1':'cup2');
 const splitName=()=>S.off?'Offseason':S.phase<=1?'Kickoff':S.phase<=3?'Stage 1 Cup':'Stage 2 Cup';
 function idState(){const k=splitKey();if(!S.idt||S.idt.k!==k||S.idt.v!==3)S.idt={k,v:3,m:{},x:{},u:{}};return S.idt}
-function identOf(T){if(!T||isHuman(T.id))return null;const I=idState();if(!(T.id in I.m)){const [i,x]=pickIdent(T,I.k);I.m[T.id]=i;I.x[T.id]=x}return I.m[T.id]}
-function identMod(T){return identOf(T)?S.idt.x[T.id]||null:null}
+// Managers set their own identity in the trade menu. It stays until they change it.
+const humanIdent=T=>{const v=T.id===S.user?S.myIdent:(T.set||{}).ident;return IDK.includes(v)?v:null};
+function identOf(T){if(!T)return null;if(isHuman(T.id))return humanIdent(T);const I=idState();if(!(T.id in I.m)){const [i,x]=pickIdent(T,I.k);I.m[T.id]=i;I.x[T.id]=x}return I.m[T.id]}
+function identMod(T){return T&&!isHuman(T.id)&&identOf(T)?S.idt.x[T.id]||null:null}
 const stRoles=T=>T.starters.map(id=>(S.players[id]||{}).role).filter(Boolean);
 const missRole=T=>{const r=stRoles(T);return r.includes('Flex')?null:['Duelist','Initiator','Controller','Sentinel'].find(x=>!r.includes(x))||null};
 function pickIdent(T,k){const reg=Object.values(S.teams).filter(t=>t.reg===T.reg&&t.starters.length).sort((a,b)=>teamOvr(b)-teamOvr(a));const r=reg.length>1?reg.indexOf(T)/(reg.length-1):.5;
@@ -1637,9 +1639,15 @@ function identMarkup(B,give,get,mA,mB){const id=identOf(B),x=identMod(B);let f=1
   if(get.some(x=>tval(P(x))>=1e6))f=Math.max(f,1.03);
   return f}
 const modChip=T=>{const x=identMod(T);return x?`<span class="idmod" style="--ic:${IDCOL[identOf(T)]}" title="${esc(IDM[x][2])}">${IDM[x][0]}</span>`:''};
-function identMarket(){const ai=Object.values(S.teams).filter(t=>!isHuman(t.id));const g={};for(const t of ai){const id=identOf(t);if(id)(g[id]=g[id]||[]).push(t)}
-  const row=id=>g[id]?`<div class="idrow"><div class="idh"><span class="idchip" style="--ic:${IDCOL[id]}">${IDN[id][0]}</span><span class="note">${esc(IDN[id][1])}</span></div><div class="idt">${g[id].sort((a,b)=>a.reg.localeCompare(b.reg)||a.name.localeCompare(b.name)).map(t=>`<span class="tag" ${identMod(t)?`title="${esc(IDM[identMod(t)][2])}"`:''}>${mini(t.id)}${esc(t.short)}${identMod(t)?` <span class="idmt" style="--ic:${IDCOL[id]}">${IDM[identMod(t)][0]}</span>`:''}</span>`).join('')}</div></div>`:'';
-  return `<h3 class="mlbl">Trade market · ${splitName()}</h3><div class="panel idmk">${IDK.map(row).join('')}<p class="note" style="margin:6px 0 0">Teams pick their identity at the start of each split: Kickoff, Stage 1 Cup, Stage 2 Cup and the offseason. Some also have a modifier (hover it to see what it does). 🔒 marks a player his team won't trade.</p></div>`}
+function identMarket(){const ai=Object.values(S.teams).filter(t=>!isHuman(t.id)||identOf(t));const g={};for(const t of ai){const id=identOf(t);if(id)(g[id]=g[id]||[]).push(t)}
+  const row=id=>g[id]?`<div class="idrow"><div class="idh"><span class="idchip" style="--ic:${IDCOL[id]}">${IDN[id][0]}</span><span class="note">${esc(IDN[id][1])}</span></div><div class="idt">${g[id].sort((a,b)=>a.reg.localeCompare(b.reg)||a.name.localeCompare(b.name)).map(t=>`<span class="tag${isHuman(t.id)?' idme':''}" ${isHuman(t.id)?`title="${t.id===S.user?'Your team':'Run by a manager'}"`:''} ${identMod(t)?`title="${esc(IDM[identMod(t)][2])}"`:''}>${mini(t.id)}${esc(t.short)}${t.id===S.user?' (you)':isHuman(t.id)&&MODE==='league'?' 👤':''}${identMod(t)?` <span class="idmt" style="--ic:${IDCOL[id]}">${IDM[identMod(t)][0]}</span>`:''}</span>`).join('')}</div></div>`:'';
+  return `<h3 class="mlbl">Trade market · ${splitName()}</h3><div class="panel idmk">${IDK.map(row).join('')}<p class="note" style="margin:6px 0 0">Teams pick their identity at the start of each split: Kickoff, Stage 1 Cup, Stage 2 Cup and the offseason. Some also have a modifier (hover it to see what it does). 🔒 marks a player his team won't trade.${MODE==='league'?' 👤 marks a team run by a manager, who set its identity.':''}</p>
+  <div class="idset"><label>Your identity <select id="myid"><option value="">None</option>${IDK.map(k=>`<option value="${k}" ${S.myIdent===k?'selected':''}>${IDN[k][0]}</option>`).join('')}</select></label><span class="note">${S.myIdent?esc(MYIDN[S.myIdent]):'Pick one to show it to the league and get offers that fit it.'}</span></div></div>`}
+// What setting your own identity does: AI teams shape the offers they send you around it.
+const MYIDN={buy:'Teams with a better player to move will offer him to you for one of your players plus some of your budget.',
+  sell:'More teams make offers, and more of them pay in cash.',cont:'Teams leave your starters alone unless they can make a big offer.',
+  retool:'Offers come as player-for-player swaps, with little cash.',rebuild:'Teams go after your older players and offer younger ones back.',
+  dev:'Teams leave your young core alone unless they can make a big offer.'};
 const identChip=T=>{const id=identOf(T);return id?`<span class="idchip" style="--ic:${IDCOL[id]}" title="${esc(IDN[id][1])}">${IDN[id][0]}</span>`:''};
 // Checks a trade from team A (proposer) to team B. give = A's players, get = B's players, mA = money A sends, mB = money B sends.
 // fair=true also checks that B would accept it on value (solo mode and AI teams).
@@ -1735,24 +1743,35 @@ function aiTrades(n){if(!S)return 0;const ai=Object.values(S.teams).filter(T=>!i
 // In-season AI trades: 1 to 3 per season in total, spread over the breaks between stages.
 function aiSeasonTrades(){const y=SYEAR();if(!S.aiq||S.aiq.y!==y)S.aiq={y,left:1+Math.floor(Math.random()*3)};
   const breaks=Math.max(1,PH.length-1-S.phase);if(S.aiq.left>0&&Math.random()<S.aiq.left/breaks)S.aiq.left-=aiTrades(1)}
+// For a buying manager: team P offers a player better than your weakest starter, for that starter plus the budget that makes it fair to P.
+function buyOffer(P,U){const st=U.starters.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>dov(a)-dov(b));const w=st[0];if(!w)return null;
+  const qs=P.players.map(id=>S.players[id]).filter(q=>q&&!isUntouch(P,q.id)&&!boughtNow(q,P)&&dov(q)>=dov(w)+2&&dov(q)<=dov(w)+8&&(q.role===w.role||q.role==='Flex'||w.role==='Flex'||Math.random()<.3));if(!qs.length)return null;
+  const q=qs[Math.floor(Math.random()*qs.length)];const ev=tradeEval(U.id,P.id,[w.id],[q.id],0,0,true);if(ev.ok)return{give:[q.id],get:[w.id],m:0,mu:0};
+  const mu=Math.ceil((ev.need||0)/5000)*5000;if(!mu||mu>Math.max(0,capRoom(U)))return null;if(!tradeEval(U.id,P.id,[w.id],[q.id],mu,0,true).ok)return null;return{give:[q.id],get:[w.id],m:0,mu}}
 // AI teams make offers for players they would start, paying with a player and money.
 // Now and then (about 1 offer in 14) a team goes big: it chases one of your best players and overpays by 25-60%, sometimes with two players.
-function aiOffers(){if(MODE!=='solo'||!S||!S.user)return;const U=S.teams[S.user];S.offers=[];const want=Math.random()<.75?(Math.random()<.45?2:1):0;let g=0;
+function aiOffers(){if(MODE!=='solo'||!S||!S.user)return;const U=S.teams[S.user];S.offers=[];const ui=identOf(U),guard=ui==='cont'||ui==='dev';let bigTry=Math.random()<.1;
+  const want=Math.random()<(ui==='sell'?.9:ui==='cont'?.6:.75)?(Math.random()<(ui==='sell'?.65:.45)?2:1):0;let g=0;
   const ai=Object.values(S.teams).filter(T=>!isHuman(T.id));
   const OW={buy:3,rebuild:1.5,retool:.8,sell:.4,cont:.6,dev:.6};const ow=T=>(OW[identOf(T)]??1)*(identMod(T)==='allin'?2:1);const tw=ai.reduce((x,T)=>x+ow(T),0);
   while(S.offers.length<want&&g++<40){let q=Math.random()*tw,P=ai[ai.length-1];for(const T of ai){q-=ow(T);if(q<=0){P=T;break}}if(S.offers.some(o=>o.from===P.id))continue;
     const pst=P.starters.map(id=>ovr(S.players[id])).sort((a,b)=>a-b);
-    const tg=U.players.concat((U.acad&&U.acad.ids)||[]).map(id=>S.players[id]).filter(p=>p&&ovr(p)>(pst[0]||0)-(p.acad?2:0)&&!S.offers.some(o=>o.get.includes(p.id)));if(!tg.length)continue;
+    // A buying manager also gets offers to buy: a team offers a better player for one of yours plus some of your budget.
+    if(ui==='buy'&&Math.random()<.5){const so=buyOffer(P,U);if(so&&!S.offers.some(o=>o.get.includes(so.get[0])||o.give.includes(so.give[0]))){S.offers.push({id:'o'+Date.now().toString(36)+g,from:P.id,...so});continue}}
+    const keepOut=p=>(ui==='cont'&&U.starters.includes(p.id))||(ui==='dev'&&isYoungCore(p));
+    let tg=U.players.concat((U.acad&&U.acad.ids)||[]).map(id=>S.players[id]).filter(p=>p&&ovr(p)>(pst[0]||0)-(p.acad?2:0)&&!S.offers.some(o=>o.get.includes(p.id)));
+    if(ui==='rebuild'&&tg.some(p=>(p.age??24)>=26))tg=tg.filter(p=>(p.age??24)>=26);
+    const tgN=tg.filter(p=>!keepOut(p));if(!tg.length)continue;
     const build=(p,big)=>{const target=tval(p)*(big?1.25+Math.random()*.35:.95+Math.random()*.2);
-      const pool=P.players.map(id=>S.players[id]).filter(q=>!isUntouch(P,q.id)&&tval(q)<target&&ovr(q)<ovr(p)).sort((x,y)=>(x.role===p.role?-1:0)-(y.role===p.role?-1:0)||tval(y)-tval(x));
-      const give=(U.players.length<=5&&!p.acad)||!pool.length||Math.random()<.6?(pool[0]?[pool[0].id]:[]):[];if(big&&pool[1]&&Math.random()<.5&&tval(pool[0])+tval(pool[1])<=target)give.push(pool[1].id);
-      const gv=give.reduce((x,id)=>x+tval(S.players[id]),0);let m=Math.max(0,Math.round((target-gv)/5000)*5000);m=Math.min(m,Math.max(0,Math.floor(capRoom(P)*.8/5000)*5000));
+      const pool=P.players.map(id=>S.players[id]).filter(q=>!isUntouch(P,q.id)&&tval(q)<target&&ovr(q)<ovr(p)).sort((x,y)=>(ui==='rebuild'?(x.age??24)-(y.age??24):0)||(x.role===p.role?-1:0)-(y.role===p.role?-1:0)||tval(y)-tval(x));
+      const give=ui==='sell'&&U.players.length>5&&Math.random()<.7?[]:(U.players.length<=5&&!p.acad)||ui==='retool'||!pool.length||Math.random()<.6?(pool[0]?[pool[0].id]:[]):[];if(big&&pool[1]&&Math.random()<.5&&tval(pool[0])+tval(pool[1])<=target)give.push(pool[1].id);
+      const gv=give.reduce((x,id)=>x+tval(S.players[id]),0);let m=Math.max(0,Math.round((target-gv)/5000)*5000);m=Math.min(m,Math.max(0,Math.floor(capRoom(P)*.8/5000)*5000));if(ui==='retool'&&(!give.length||m>gv*.5))return null;
       const ev=tradeEval(P.id,U.id,give,[p.id],m,0,false);if(!ev.ok)return null;
       // mine checks the deal from the AI side: a normal offer may overpay by at most $40k, a blockbuster overpays on purpose.
       const mine=tradeEval(U.id,P.id,[p.id],give,0,m,true);if(!big&&!mine.ok&&mine.gap>40000)return null;return{give,p,m}};
     // A blockbuster goes after your best player it can afford to overpay for; otherwise it is a normal offer.
-    const big=Math.random()<.07;let o=null;if(big)for(const p of tg.slice().sort((x,y)=>ovr(y)-ovr(x)).slice(0,3)){o=build(p,true);if(o)break}
-    if(!o)o=build(tg[Math.floor(Math.random()*tg.length)],false);if(!o)continue;const {give,p,m}=o;
+    const big=guard?(bigTry&&!(bigTry=false)):Math.random()<.07;let o=null;if(big)for(const p of tg.slice().sort((x,y)=>ovr(y)-ovr(x)).slice(0,3)){o=build(p,true);if(o)break}
+    if(!o){if(!tgN.length)continue;o=build(tgN[Math.floor(Math.random()*tgN.length)],false)}if(!o)continue;const {give,p,m}=o;
     S.offers.push({id:'o'+Date.now().toString(36)+g,from:P.id,give,get:[p.id],m})}}
 let TRV=null,TRMSG='';
 function trVal(ids){return ids.reduce((x,id)=>x+tval(S.players[id]),0)}
@@ -1780,13 +1799,13 @@ function viewTrades(){const U=S.teams[S.user];if(!U)return viewHome();
   const pend=MODE==='league'?(S.tq||[]).filter(t=>!(S.tdone||[]).some(x=>x[0]===t.id)):[];
   const hist=(S.tx||[]).filter(x=>x.k==='trade'&&x.d&&(x.t===U.id)).slice(-8).reverse();
   const res=(S.tdone||[]).filter(x=>(S.tq||[]).some(t=>t.id===x[0])||x[2]===U.id).slice(-5).reverse();
-  const opts=RK.map(r=>`<optgroup label="${REG[r]}">${others.filter(t=>t.reg===r).map(t=>`<option value="${t.id}" ${t.id===P.id?'selected':''}>${esc(t.name)}${MODE==='league'&&isHuman(t.id)?' (manager)':identOf(t)?' · '+IDN[identOf(t)][0]+(identMod(t)?' ('+IDM[identMod(t)][0]+')':''):''}</option>`).join('')}</optgroup>`).join('');
+  const opts=RK.map(r=>`<optgroup label="${REG[r]}">${others.filter(t=>t.reg===r).map(t=>`<option value="${t.id}" ${t.id===P.id?'selected':''}>${esc(t.name)}${MODE==='league'&&isHuman(t.id)?' (manager)'+(identOf(t)?' · '+IDN[identOf(t)][0]:''):identOf(t)?' · '+IDN[identOf(t)][0]+(identMod(t)?' ('+IDM[identMod(t)][0]+')':''):''}</option>`).join('')}</optgroup>`).join('');
   return `<div class="phero" style="--ca:${tglow(U.id)}"><span class="lgw">${chip(U,'xl')}</span><div class="pwho"><small>${esc(REG[U.reg])} · ${esc(U.short)}</small><h1>Trades</h1><p>Trade players and budget money with any team. ${MODE==='solo'?'AI teams accept deals that are fair on value.':'Trades with AI teams must be fair on value. Trades with other managers need their OK, and all trades go through when the league advances.'}</p></div></div>
   ${TRMSG?`<div class="banner">${TRMSG}</div>`:''}
   <h3 class="mlbl">Offers for you · ${offers.length}</h3>${offers.length?`<div class="trcs">${offers.map(o=>o.acc?`<div class="panel trc"><div class="trh">${mini(o.from)}<b>${esc(S.teams[o.from].name)}</b></div><p class="note">You accepted. It goes through when the league advances.</p></div>`:offerCard(o,MODE==='league'?'h':'a')).join('')}</div>`:`<p class="note">No offers right now. ${MODE==='solo'?'Teams send new offers between stages and in the offseason.':''}</p>`}
   ${pend.length?`<h3 class="mlbl">Your pending proposals</h3><div class="tags">${pend.map(t=>`<span class="tag">${mini(t.to)}${esc(S.teams[t.to].short)} · ${t.give.length} out, ${t.get.length} in${t.ma?` · you add ${money(t.ma)}`:''}${t.mb?` · they add ${money(t.mb)}`:''} <button class="linkb" data-tcan="${esc(t.id)}">Cancel</button></span>`).join('')}</div>`:''}
   ${res.length?`<h3 class="mlbl">Recent results</h3><div class="tags">${res.map(x=>`<span class="tag">${x[1]==='done'?'Completed':'Refused'} · ${esc(S.teams[x[3]]?S.teams[x[3]].short:'')}</span>`).join('')}</div>`:''}
-  ${MODE==='solo'||Object.values(S.teams).some(t=>!isHuman(t.id))?identMarket():''}
+  ${identMarket()}
   <h3 class="mlbl">Build a trade</h3>
   <div class="panel"><div class="trbar"><label>Trade with <select id="trto">${opts}</select></label>
    <label>You add <span class="mny">$<input id="trma" type="number" min="0" step="5" value="${Math.round(TRV.ma/1000)}">k</span></label>
@@ -2959,11 +2978,12 @@ function applySet(tid,raw,mine){
   T.comps=o.comps;
   for(const [pid,e] of Object.entries(o.edits)){const p=S.players[pid];if(e.name&&e.name!==p.name){p.name=e.name;p.trial=false}if(e.role)p.role=e.role;if(e.ag&&e.ag.length)p.ag=e.ag}
   const st={tactic:o.tactic,focus:o.focus,practice:o.practice,ban:o.ban,pick:o.pick};
-  if(mine)Object.assign(S,st);else T.set=st;
+  const idv=IDK.includes(r0.ident)?r0.ident:null;
+  if(mine){Object.assign(S,st);S.myIdent=idv}else{st.ident=idv;T.set=st}
 }
 function extractMine(){
   const T=S.teams[S.user];const edits={};for(const pid of T.players){const p=S.players[pid];edits[pid]={name:p.name,role:p.role,ag:p.ag.slice()}}
-  return {tactic:S.tactic,focus:S.focus,practice:S.practice,ban:S.ban||null,pick:S.pick||null,starters:T.starters.slice(),comps:clone(T.comps||{}),edits,sign:(S.signQ||[]).slice(-12),release:(S.relQ||[]).slice(-12),trades:(S.tq||[]).slice(-6),accepts:(S.tacc||[]).slice(-12),rejects:(S.trej||[]).slice(-12)};
+  return {tactic:S.tactic,focus:S.focus,practice:S.practice,ban:S.ban||null,pick:S.pick||null,starters:T.starters.slice(),comps:clone(T.comps||{}),edits,sign:(S.signQ||[]).slice(-12),release:(S.relQ||[]).slice(-12),trades:(S.tq||[]).slice(-6),accepts:(S.tacc||[]).slice(-12),rejects:(S.trej||[]).slice(-12),ident:S.myIdent||null};
 }
 function saveNote(){return saveState==='saving'?'Saving your settings…':saveState==='error'?'Your last change did not save. Try again in a moment.':'Your settings save automatically.'}
 function scheduleSave(){
@@ -3314,7 +3334,7 @@ app.addEventListener('click',e=>{
   if(d.resign&&S&&S.off){const [pid,y]=d.resign.split(':');resign(S.user,pid,+y);save();render();return}
   if(d.acl!=null&&d.acl!==''&&S&&S.user){setAcad(S.user,+d.acl);save();render();return}
   if(d.trg&&S&&S.user&&TRV){const [k,...r]=d.trg.split(':');const id=r.join(':');const L=k==='g'?TRV.give:TRV.get;const i=L.indexOf(id);if(i>=0)L.splice(i,1);else L.push(id);TRMSG='';render();return}
-  if(d.tacc&&S&&S.user){if(MODE==='solo'){const o=(S.offers||[]).find(x=>x.id===d.tacc);if(o){const ev=tradeEval(o.from,S.user,o.give,o.get,o.m,0,false);if(ev.ok){applyTrade(o.from,S.user,o.give,o.get,o.m,0);S.offers=S.offers.filter(x=>x!==o);TRMSG=`Trade done with ${esc(S.teams[o.from].name)}.`}else TRMSG=esc(ev.why)}save()}else{S.tacc=(S.tacc||[]).filter(x=>x!==d.tacc).concat(d.tacc).slice(-12);TRMSG='Accepted. The trade goes through when the league advances.'}render();return}
+  if(d.tacc&&S&&S.user){if(MODE==='solo'){const o=(S.offers||[]).find(x=>x.id===d.tacc);if(o){const ev=tradeEval(o.from,S.user,o.give,o.get,o.m,o.mu||0,false);if(ev.ok){applyTrade(o.from,S.user,o.give,o.get,o.m,o.mu||0);S.offers=S.offers.filter(x=>x!==o);TRMSG=`Trade done with ${esc(S.teams[o.from].name)}.`}else TRMSG=esc(ev.why)}save()}else{S.tacc=(S.tacc||[]).filter(x=>x!==d.tacc).concat(d.tacc).slice(-12);TRMSG='Accepted. The trade goes through when the league advances.'}render();return}
   if(d.trej&&S&&S.user){if(MODE==='solo'){S.offers=(S.offers||[]).filter(x=>x.id!==d.trej);save()}else S.trej=(S.trej||[]).filter(x=>x!==d.trej).concat(d.trej).slice(-12);render();return}
   if(d.tcan&&S&&S.user){S.tq=(S.tq||[]).filter(x=>x.id!==d.tcan);render();return}
   if(d.acsign&&S&&S.user){signAcad(S.user,d.acsign);save();render();return}
@@ -3432,6 +3452,7 @@ app.addEventListener('submit',e=>{
 app.addEventListener('change',e=>{const t=e.target;
   if(t.id==='profimg'&&t.files&&t.files[0]){const nm=$('profname').value;readAvatar(t.files[0]).then(u=>{PENDAV=u;const keep=PROF.name;PROF.name=nm;render();PROF.name=keep}).catch(()=>{});return}
   if(t.id==='evsel'){S.evSel=t.value;MSEL=null;render();return}
+  if(t.id==='myid'&&S&&S.user){S.myIdent=IDK.includes(t.value)?t.value:null;render();return}
   if(t.id==='trto'&&TRV&&S.teams[t.value]){TRV.to=t.value;TRV.get=[];TRV.mb=0;TRMSG='';render();return}
   if((t.id==='trma'||t.id==='trmb')&&TRV){const v=Math.max(0,Math.round((+t.value||0)/5)*5)*1000;if(t.id==='trma')TRV.ma=v;else TRV.mb=v;TRMSG='';render();return}
   if(t.id==='stmin'){const v=t.value.replace(/\D/g,'').slice(0,3);STV.minE=v==='';STV.min=v===''?0:+v;render();return}
