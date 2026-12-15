@@ -1031,7 +1031,7 @@ function edRaw(D,C){const W=ATTRS.reduce((x,[k])=>x+OVW[k]*(+D[k]||0),0);let lo=
 // Players an admin added to the free agent pool (BASEROS.custom). Their ids start at 90000001 so they can never clash with vlr.gg ids.
 const CUSTOM=()=>BASEROS&&Array.isArray(BASEROS.custom)?BASEROS.custom:[];
 const cuGet=v=>CUSTOM().find(c=>String(c.vid)===String(v))||null;
-function cuAg(c){const r=seeded('cu'+c.vid);const a=c.role==='Flex'?[pickN(AG.Initiator,1,r)[0],pickN(AG.Controller,1,r)[0],pickN(AG.Sentinel,1,r)[0]]:pickN(AG[c.role]||AG.Duelist,3,r);a.push(...pickN(ALLAG.filter(x=>!a.includes(x)&&(c.role==='Flex'||roleOf(x)===c.role)),2,r));return a}
+function cuAg(c){if(Array.isArray(c.ag)){const a=c.ag.filter(x=>ALLAG.includes(x)).slice(0,5);if(a.length)return a}const r=seeded('cu'+c.vid);const a=c.role==='Flex'?[pickN(AG.Initiator,1,r)[0],pickN(AG.Controller,1,r)[0],pickN(AG.Sentinel,1,r)[0]]:pickN(AG[c.role]||AG.Duelist,3,r);a.push(...pickN(ALLAG.filter(x=>!a.includes(x)&&(c.role==='Flex'||roleOf(x)===c.role)),2,r));return a}
 function faCustom(s){const L=CUSTOM();if(!L.length)return;const C=(s&&(s.cvRef||s.cv))||baseCurve();FAEV.custom=FAEV.custom||'Added by admin';
   for(const c of L){if(!c||!REG[c.reg]||!ROLES.includes(c.role)||!c.d)continue;const f={vid:String(c.vid),name:String(c.name).slice(0,24),flag:FLAGS.has(c.flag)?c.flag:'un',tag:String(c.tag||'').slice(0,8),reg:c.reg,ev:'custom',role:c.role,ag:cuAg(c),maps:0,rt:null,acs:null,kd:0,...edRaw(c.d,C),cu:1};
     if(Array.isArray(c.bb))f.bb=c.bb.slice();if(Number.isFinite(c.dp))f.dp=c.dp;f.ovr=ovr(f);f._m={a:clamp(+c.age||20,14,45),pot:f.ovr};FA.push(f)}}
@@ -3003,11 +3003,39 @@ function afView(){const C=baseCurve(),q=AFV.q.trim().toLowerCase();const s0=S;S=
   <input id="afq" type="search" placeholder="Search player or team" value="${esc(AFV.q)}" autocomplete="off" style="max-width:220px"></div>
   <p class="note">${L.length.toLocaleString('en-US')} players${pages>1?` · page ${cur+1} of ${pages}`:''}</p>
   ${pager}<div class="admL">${rows||'<p class="note">No players match.</p>'}</div>${pager}</div>`}finally{S=s0}}
+// vlr.gg link → attributes. Stats are compared with this year's partner-team pros (their vlr.gg numbers, last 60 days or
+// all time) and mapped onto the same scale as their in-game attributes, so a stat line like an average pro's gives about
+// an average pro's ratings. Few rounds pull the numbers down. Lower tiers take a few points off, since their stats
+// come against weaker teams. Headshot and clutch aren't on vlr.gg player pages, so they're estimated.
+const VCAL={"M":{"rt":[1.0561,0.1037],"acs":[208.6204,24.506],"kd":[1.0902,0.1528],"kast":[72.3598,2.8018],"adr":[135.8695,15.3544],"kpr":[0.7373,0.0915],"apr":[0.2967,0.0817],"fkfd":[1.2062,0.468]},"FIT":{"aim":[76.01,7.27],"util":[75.33,7.61],"iq":[76.7,7.42],"ent":[76.25,8.51],"dmg":[75.68,7.05],"clu":[74.64,3.58],"hsr":[73.11,3.87]},"PARTS":{"aim":[["kpr",0.55],["kd",0.25],["acs",0.2]],"util":[["apr",0.55],["kast",0.45]],"iq":[["rt",0.5],["kast",0.3],["kd",0.2]],"ent":[["fkfd",0.75],["kpr",0.25]],"dmg":[["adr",0.6],["acs",0.4]],"clu":[["rt",1]],"hsr":[["kd",0.5],["acs",0.5]]},"K":150};
+const VTIER={1:0,2:-4,3:-8};
+let CUAG=null;
+function vlrAttrs(rows,tier){const ok=rows.filter(r=>r.rnd>0);const W=ok.reduce((x,r)=>x+r.rnd,0);if(!W)return null;const A={rnd:W};
+  for(const k of Object.keys(VCAL.M)){const rr=ok.filter(r=>Number.isFinite(r[k])&&r[k]!==0);const w=rr.reduce((x,r)=>x+r.rnd,0);A[k]=w?rr.reduce((x,r)=>x+r[k]*r.rnd,0)/w:null}
+  const c=W/(W+VCAL.K),D={};
+  for(const [at] of ATTRS){const pr=VCAL.PARTS[at].filter(([k])=>A[k]!=null).map(([k,w])=>[clamp((A[k]-VCAL.M[k][0])/VCAL.M[k][1],-3,3),w]);const tw=pr.reduce((x,[,w])=>x+w,0);
+    const z=tw?c*pr.reduce((x,[v,w])=>x+v*w,0)/tw-(1-c):-1;D[at]=clamp(Math.round(VCAL.FIT[at][0]+VCAL.FIT[at][1]*z+(VTIER[tier]||0)),30,95)}
+  const agw={},rw={};for(const r of ok){const a=r.ag==='kayo'?'KAY/O':r.ag.charAt(0).toUpperCase()+r.ag.slice(1);if(!ALLAG.includes(a))continue;agw[a]=(agw[a]||0)+r.rnd;const ro=roleOf(a);rw[ro]=(rw[ro]||0)+r.rnd}
+  const ags=Object.keys(agw).sort((a,b)=>agw[b]-agw[a]).slice(0,5),rs=Object.entries(rw).sort((a,b)=>b[1]-a[1]);
+  const role=!rs.length?null:rs[1]&&rs[1][1]>=.55*rs[0][1]?'Flex':rs[0][0];
+  return{D,ags,role,maps:ok.reduce((x,r)=>x+(r.maps||0),0),rnd:W}}
+async function vlrFill(){const m=$('cu_vmsg'),link=(($('cu_vlr')||{}).value||'').trim(),tier=+(($('cu_tier')||{}).value)||2;
+  const id=(link.match(/vlr\.gg\/player\/(\d{1,8})/)||link.match(/^(\d{1,8})$/)||[])[1];if(!id){if(m)m.textContent='Paste a vlr.gg player link, like vlr.gg/player/9/tenz.';return}
+  if(m)m.textContent='Reading vlr.gg…';let j=null;
+  try{const r=await fetch('/api/vlr?id='+id);j=await r.json().catch(()=>null);if(!r.ok)throw new Error(j&&j.error||'vlr.gg could not be read here.')}
+  catch(e){if(m)m.textContent=location.hostname.endsWith('vercel.app')||location.hostname==='localhost'?(e.message||'That did not work.'):'Filling from vlr.gg only works on the website (vct-draft-manager.vercel.app).';return}
+  const v=vlrAttrs(j.rows||[],tier);const set=(id,val)=>{const el=$(id);if(el&&val!=null&&val!=='')el.value=val};
+  if(j.name)set('cu_name',j.name);if(FLAGS.has(j.flag))set('cu_flag',j.flag);set('cu_tag',j.team&&j.team.length<=8?j.team:'');
+  if(!v){if(m)m.textContent=`Found ${j.name||'the player'}, but vlr.gg has no stats for them, so the overalls are unchanged.`;return}
+  if(v.role)set('cu_role',v.role);CUAG=v.ags.length?v.ags:null;for(const [k] of ATTRS)set('aed_'+k,v.D[k]);edLive();
+  if(m)m.textContent=`Filled from ${j.span==='60d'?'the last 60 days':'all-time stats (nothing in the last 60 days)'}: ${v.maps} maps, ${v.rnd} rounds. Headshot and clutch are estimates. Check the numbers before adding.`}
 // Form for adding a brand-new free agent.
 function cuView(){const ctrs=[...FLAGS].filter(c=>c!=='un'&&CTRY(c)&&CTRY(c)!==c.toUpperCase()).sort((a,b)=>CTRY(a).localeCompare(CTRY(b)));
   const inp=(id,v,lbl,t='number')=>`<label class="aedF"><span>${lbl}</span><input id="${id}" type="${t}" ${t==='number'?'min="0" max="99" inputmode="numeric"':'maxlength="24" autocomplete="off"'} value="${esc(String(v))}"></label>`;
   const sl=(id,lbl,opts,v)=>`<label class="aedF"><span>${lbl}</span><select id="${id}">${opts.map(([k,n])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
   return `<div class="panel"><h2>Add a player</h2><p class="note">He joins the free agent pool of every new game, solo and shared. Overalls are the numbers players see when a new game starts.</p>
+  <div class="lbl">Fill from vlr.gg</div><div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0 4px;align-items:center"><input id="cu_vlr" placeholder="vlr.gg/player/9/tenz" autocomplete="off" style="width:min(340px,100%)"><select id="cu_tier"><option value="1">Tier 1 (VCT)</option><option value="2" selected>Tier 2 (Challengers)</option><option value="3">Tier 3</option></select><button data-act="cuvlr">Fill from link</button></div>
+  <p class="note" id="cu_vmsg" style="min-height:18px;margin:0 0 10px">Uses the last 60 days of stats, or all time if there are none. Pick the tier the stats were played at.</p>
   <div class="lbl">Player</div><div class="aedG" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${inp('cu_name','','Name','text')}${inp('cu_tag','','Team tag (optional)','text')}${sl('cu_flag','Country',ctrs.map(c=>[c,CTRY(c)]),'us')}${sl('cu_reg','Region',RK.map(r=>[r,REG[r]]),AFV.reg!=='all'?AFV.reg:'AM')}${sl('cu_role','Role',ROLES.map(r=>[r,r]),'Duelist')}${inp('cu_age',20,'Age in 2027')}</div>
   <div class="aedO">OVR <b id="aed_o">70</b></div>
   <div class="lbl">Overalls</div><div class="aedG">${ATTRS.map(([k,l])=>inp('aed_'+k,70,l)).join('')}</div>
@@ -3193,12 +3221,13 @@ app.addEventListener('click',e=>{
   if(a==='aedback'){AED=null;render();return}
   if(a==='aedsave'&&AED){const r=edRead();if(r.err){const m=$('aed_msg');if(m)m.textContent=r.err;return}edSave(AED,Object.assign(r.d?{d:r.d}:{},{bb:r.bb,dp:r.dp}));return}
   if(a==='aedreset'&&AED){edSave(AED,null);return}
-  if(a==='cunew'){AED='new';AEDK=null;ADMMSG='';render();window.scrollTo(0,0);return}
+  if(a==='cuvlr'){vlrFill();return}
+  if(a==='cunew'){AED='new';AEDK=null;CUAG=null;ADMMSG='';render();window.scrollTo(0,0);return}
   if(a==='cusave'&&AED==='new'){AEDK=null;const r=edRead(),m=$('aed_msg'),nm=(($('cu_name')||{}).value||'').trim().slice(0,24),age=+(($('cu_age')||{}).value);
     const err=r.err||(!nm?'Give the player a name.':!Number.isFinite(age)||age<14||age>45?'Age has to be from 14 to 45.':FA.some(f=>!f.rk&&f.name.toLowerCase()===nm.toLowerCase())||TEAMS.some(t=>t[6].some(n=>(typeof n==='object'?n.trial:n).toLowerCase()===nm.toLowerCase()))?'There is already a player called '+nm+'.':'');
     if(err){if(m)m.textContent=err;return}
     const fl=($('cu_flag')||{}).value,rg=($('cu_reg')||{}).value,ro=($('cu_role')||{}).value,tg=(($('cu_tag')||{}).value||'').trim().slice(0,8);
-    const fn=B=>{B.custom=B.custom||[];const vid=String(Math.max(90000000,...B.custom.map(c=>+c.vid||0))+1);B.custom.push({vid,name:nm,flag:FLAGS.has(fl)?fl:'un',reg:REG[rg]?rg:'AM',role:ROLES.includes(ro)?ro:'Duelist',tag:tg,age:Math.round(age),d:r.d,bb:r.bb,dp:r.dp})};fn.msg='Added '+nm+' to the free agent pool.';
+    const fn=B=>{B.custom=B.custom||[];const vid=String(Math.max(90000000,...B.custom.map(c=>+c.vid||0))+1);B.custom.push({vid,name:nm,flag:FLAGS.has(fl)?fl:'un',reg:REG[rg]?rg:'AM',role:ROLES.includes(ro)?ro:'Duelist',tag:tg,age:Math.round(age),d:r.d,bb:r.bb,dp:r.dp,...(CUAG?{ag:CUAG.slice(0,5)}:{})})};fn.msg='Added '+nm+' to the free agent pool.';
     AED=null;ADMTAB='fa';edSave('',null,fn);return}
   if(a==='cudel'&&AED&&AED.startsWith('f:')){const v=AED.slice(2),c=cuGet(v);if(!c)return;const fn=B=>{B.custom=(B.custom||[]).filter(x=>String(x.vid)!==v);if(B.edits)delete B.edits['f:'+v];if(B.teams)for(const t in B.teams)B.teams[t]=B.teams[t].filter(x=>x.f!==v)};fn.msg='Deleted '+c.name+'.';fn.del=v;AED=null;edSave('f:'+v,null,fn);return}
   if(a==='admreload'){ADMMSG='';admLoad();return}
