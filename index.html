@@ -2632,18 +2632,24 @@ function viewRoster(){
   <div class="row" style="margin-top:12px"><button class="pri" type="submit">Save</button><button type="button" data-act="cren">Cancel</button></div><p class="note">Roles and agent pools are game estimates. Update them to match how the player really plays.</p></form>${acadHtml(T)}`;
 }
 let FAV=null;
+// Country names for flag codes (filters and search on the free agents page).
+const CTRY=(()=>{const x={en:'England',eu:'Europe',un:'Unknown',xk:'Kosovo',sct:'Scotland',wls:'Wales'};let dn=null;try{dn=new Intl.DisplayNames(['en'],{type:'region'})}catch(e){}
+  const m=new Map();return c=>{c=String(c||'un');if(!m.has(c)){let n=x[c];if(!n){try{n=dn&&dn.of(c.toUpperCase())}catch(e){}}m.set(c,n&&n!==c.toUpperCase()?n:c.toUpperCase())}return m.get(c)}})();
 // Sign dropdowns: only one open at a time, and a click outside closes them.
 if(document.addEventListener){document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.classList&&d.classList.contains('sdd')&&d.open)document.querySelectorAll('details.sdd[open]').forEach(x=>{if(x!==d)x.open=false})},true);
 document.addEventListener('click',e=>{if(!(e.target.closest&&e.target.closest('.sdd')))document.querySelectorAll('details.sdd[open]').forEach(x=>x.open=false)});}
 function viewFA(){
-  const T=S.teams[S.user];if(!FAV||FAV.team!==T.id)FAV={team:T.id,reg:T.reg,role:'all',q:'',sort:'ovr',page:0};
+  const T=S.teams[S.user];if(!FAV||FAV.team!==T.id)FAV={team:T.id,reg:T.reg,role:'all',ctry:'all',q:'',sort:'ovr',page:0};if(!FAV.ctry)FAV.ctry='all';
   if(!FA.length)return `<h2>Free agents</h2><p class="note">${FAREADY?'The free agent list could not be loaded. Reload the page to try again.':'Loading free agents…'}</p>`;
   const q=FAV.q.trim().toLowerCase();
-  let list=FA.filter(f=>!((S.players[faId(f.vid)]||{}).t1&&!faTeam(f.vid)||faTeam(f.vid)==='pro')&&(FAV.reg==='all'||f.reg===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)));
+  let list=FA.filter(f=>!((S.players[faId(f.vid)]||{}).t1&&!faTeam(f.vid)||faTeam(f.vid)==='pro')&&(FAV.reg==='all'||f.reg===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q)));
   list=list.filter(f=>!faTeam(f.vid));
   // Released pros sit in the same list as everyone else.
   const proE=proFAs().map(p=>{const lt=p.lastTeam&&S.teams[p.lastTeam],sx=proStats(p);return{pro:p.id,vid:'pro-'+p.id,name:p.name,flag:p.flag,tag:lt?lt.short:'',reg:p.lastReg||(lt?lt.reg:p.from)||T.reg,role:p.role,ag:(p.ag||[]).slice(0,3),maps:sx.m,rt:sx.rt,acs:sx.acs,kd:sx.kd,src:sx.src,ovr:ovr(p),...Object.fromEntries(ATTRS.map(([k])=>[k,p[k]]))}});
-  list=list.concat(proE.filter(f=>(FAV.reg==='all'||f.reg===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q))));
+  list=list.concat(proE.filter(f=>(FAV.reg==='all'||f.reg===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q))));
+  const cc={};for(const f of list)cc[f.flag||'un']=(cc[f.flag||'un']||0)+1;if(FAV.ctry!=='all'&&!cc[FAV.ctry])cc[FAV.ctry]=0;
+  const ctryOpts=Object.keys(cc).sort((a,b)=>CTRY(a).localeCompare(CTRY(b))).map(c=>[c,esc(CTRY(c))+' ('+cc[c]+')']);
+  if(FAV.ctry!=='all')list=list.filter(f=>(f.flag||'un')===FAV.ctry);
   const SK={ovr:f=>eovr(f),rt:f=>f.rt??-1,acs:f=>f.acs??-1,kd:f=>f.kd,maps:f=>f.maps,age:f=>faMeta(f).age,pot:f=>dpot(f),ask:f=>faMeta(f).ask,...Object.fromEntries(ATTRS.map(([k])=>[k,f=>dat(f,k)]))};if(!SK[FAV.sort]){FAV.sort='ovr';FAV.us=false}const dir=FAV.us&&FAV.dir<0?-1:1;
   const kv=new Map(list.map(f=>[f,SK[FAV.sort](f)]));list=list.slice().sort((a,b)=>(kv.get(b)-kv.get(a))*dir||b.maps-a.maps);
   const per=40,pages=Math.max(1,Math.ceil(list.length/per));FAV.page=clamp(FAV.page,0,pages-1);
@@ -2663,7 +2669,7 @@ function viewFA(){
   <div class="ptiles">${ftiles}</div>${fwOpen()?fwPanel('fa'):''}
   <details class="fainfo"><summary>How free agent ratings work</summary><p class="note" style="margin:8px 0 0">Players from the 2027 open and closed qualifiers and qualifier playoffs, with their stats from vlr.gg, plus 2026 VCT players who are not on a partner team. Anyone who played tier 1 VCT in 2026 is rated from their VCT stats blended with any qualifier stats and placed in the 72 to 80 range, and is tagged VCT 2026. OVR blends seven attributes built from those stats: aim (kills per round, K:D, ACS), headshot (headshot %), entry (first kills), firepower (damage per round, ACS), utility (assists, KAST), clutch (clutch %) and game sense (rating, KAST, K:D), on a curve: players with few maps are pulled toward a lower rating, and the curve is set per region from how many maps that region's qualifier players usually play. Then a regional multiplier applies by qualifier: tier 1 (North America, Europe, Türkiye) 1.0x, tier 2 (Brazil, Korea, Japan, Southeast Asia, China) 0.975x, tier 3 (everyone else) 0.95x. Regions are also scaled so free agents rank Americas, Pacific, EMEA, then China. Players from another region's qualifier are imports, and each team can have ${MAXIMP}. ${T.players.length<5?`You have ${5-T.players.length} open slot${5-T.players.length>1?'s':''}.`:'Release a player from your roster to make room, up to 7 players.'}</p></details>
   <div class="row" style="flex-wrap:wrap;gap:10px;margin:12px 0"><div class="pills">${[['all','All'],...RK.map(r=>[r,REG[r]])].map(([k,n])=>`<button data-fareg="${k}" class="${FAV.reg===k?'on':''}">${n}</button>`).join('')}</div>
-  ${sel('farole',FAV.role,[['all','All roles'],...ROLES.map(r=>[r,r])])}${sel('fasort',FAV.sort,[['ovr','Sort by OVR'],['rt','Sort by rating'],['acs','Sort by ACS'],['kd','Sort by K:D'],['maps','Sort by maps'],['age','Sort by age'],['pot','Sort by potential'],['ask','Sort by asking salary'],...ATTRS.map(([k,n])=>[k,'Sort by '+n])])}
+  ${sel('farole',FAV.role,[['all','All roles'],...ROLES.map(r=>[r,r])])}${sel('factry',FAV.ctry,[['all','All countries'],...ctryOpts])}${sel('fasort',FAV.sort,[['ovr','Sort by OVR'],['rt','Sort by rating'],['acs','Sort by ACS'],['kd','Sort by K:D'],['maps','Sort by maps'],['age','Sort by age'],['pot','Sort by potential'],['ask','Sort by asking salary'],...ATTRS.map(([k,n])=>[k,'Sort by '+n])])}
   <input id="faq" type="search" placeholder="Search player or team" value="${esc(FAV.q)}" autocomplete="off" style="max-width:220px"></div>
   <p class="note">${list.length.toLocaleString('en-US')} players${pages>1?` · page ${FAV.page+1} of ${pages}`:''}</p>
   ${pager('t')}<div class="mteam"><div class="scroll"><table class="mtab rtab fat"><thead><tr><th class="pc">Player</th><th>Role</th><th>Agents</th>${[['maps','Maps','Maps played'],['rt','R','Rating'],['acs','ACS','Average combat score'],['kd','K:D','Kills per death'],['ovr','OVR','Overall'],['age','Age','Age'],['pot','POT','Potential'],['ask','Asks','Asking salary'],...ATTRS.map(([k,n,a])=>[k,a,n])].map(([k,n,t])=>{const on=FAV.us&&FAV.sort===k;return `<th class="n${k==='maps'||k==='kd'?' fhx':''}"><button class="sth ${on?'on':''}" data-fasort="${k}" title="Sort by ${t}">${n}${on?`<span class="sar">${FAV.dir<0?'▲':'▼'}</span>`:''}</button></th>`}).join('')}<th></th></tr></thead><tbody>${rows||'<tr><td colspan="10" class="note">No players match.</td></tr>'}</tbody></table></div></div>
@@ -3043,6 +3049,7 @@ app.addEventListener('change',e=>{const t=e.target;
   if(t.id==='streg'){STV.reg=t.value==='all'||RK.includes(t.value)?t.value:'all';render();return}
   if(t.id==='stev'){STV.ev=S&&S.events[t.value]?t.value:'all';if(STV.ev!=='all'&&STV.min>3){STV.min=1;STV.minE=false}render();return}
   if(t.id==='farole'&&FAV){FAV.role=ROLES.includes(t.value)?t.value:'all';FAV.page=0;render();return}
+  if(t.id==='factry'&&FAV){FAV.ctry=/^[a-z]{2,3}$/.test(t.value)?t.value:'all';FAV.page=0;render();return}
   if(t.id==='fasort'&&FAV){FAV.sort=['ovr','rt','acs','kd','maps','age','pot','ask',...ATTRS.map(a=>a[0])].includes(t.value)?t.value:'ovr';FAV.dir=1;FAV.us=FAV.sort!=='ovr';FAV.page=0;render();return}
   if(t.dataset.fapg&&FAV){FAV.page=+t.value||0;render();window.scrollTo(0,0);return}
   if(t.id==='faav'&&FAV){FAV.avail=t.checked;FAV.page=0;render();return}
