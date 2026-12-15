@@ -793,7 +793,15 @@ const ovr=p=>Math.round(ATTRS.reduce((s,[k])=>s+(p[k]??p.aim??70)*OVW[k],0));
 // curve rebuilt at the start of every season from the rostered pros, so the league always spreads like an NBA 2K roster:
 // about 1% at 90-94, 13% at 80-89, 64% at 70-79 (most around 72) and 22% at 63-69. The same curve is applied to every
 // player, including free agents, rookies and academy prospects, so a free agent shows where he would rank among the pros.
-const CVT=[[0,94.4],[.0134,89.6],[.1426,79.6],[.40,75],[.62,72],[.7795,69.5],[1,63]];
+// Displayed-overall targets by rank (share of rostered players above). CVT_OLD is the scale used before December 2026;
+// CVT lifts the middle and the floor (average starter about 77) while keeping the top about where it was.
+const CVT_OLD=[[0,94.4],[.0134,89.6],[.1426,79.6],[.40,75],[.62,72],[.7795,69.5],[1,63]];
+const CVT=[[0,94.4],[.0134,90.2],[.1426,81.6],[.40,77.5],[.62,75.3],[.7795,73.3],[1,67.5]];
+// Old-scale display value → new-scale value at the same rank, and back. Used to move fixed curves and prices onto the new scale.
+const cvqAt=(T,q)=>{for(let i=1;i<T.length;i++)if(q<=T[i][0]){const [a,ya]=T[i-1],[b,yb]=T[i];return ya+(yb-ya)*(q-a)/(b-a)}return T[T.length-1][1]};
+const cvqOf=(T,y)=>{if(y>=T[0][1])return -(y-T[0][1]);for(let i=1;i<T.length;i++)if(y>=T[i][1]){const [a,ya]=T[i-1],[b,yb]=T[i];return a+(b-a)*(ya-y)/(ya-yb)}return 1+(T[T.length-1][1]-y)};
+const cvMap=(F,G,y)=>{const q=cvqOf(F,y);return q<0?G[0][1]-q:q>1?G[G.length-1][1]-(q-1):cvqAt(G,q)};
+const cvShift=y=>cvMap(CVT_OLD,CVT,y),cvBack=y=>cvMap(CVT,CVT_OLD,y);
 const cvAt=q=>{for(let i=1;i<CVT.length;i++)if(q<=CVT[i][0]){const [a,ya]=CVT[i-1],[b,yb]=CVT[i];return ya+(yb-ya)*(q-a)/(b-a)}return CVT[CVT.length-1][1]};
 const eovr=p=>ATTRS.reduce((s,[k])=>s+(p[k]??p.aim??70)*OVW[k],0);
 function buildCurve(s,potf){const ps=Object.values(s.teams||{}).flatMap(T=>T.players.map(id=>s.players[id])).filter(Boolean);if(ps.length<20)return null;
@@ -802,13 +810,13 @@ function buildCurve(s,potf){const ps=Object.values(s.teams||{}).flatMap(T=>T.pla
   const pts=[...bins.entries()].map(([k,[t,c]])=>[k,t/c]).sort((a,b)=>a[0]-b[0]);
   for(let i=1;i<pts.length;i++)pts[i][1]=Math.max(pts[i][1],pts[i-1][1]+.4);
   return pts.map(([x,y])=>[x,Math.round(y*100)/100])}
-const CV0=[[72,63.2],[74,66.5],[76,69.4],[78,71.6],[80,73.9],[82,76.6],[84,80.4],[86,86],[87,93]];
+const CV0=[[72,63.2],[74,66.5],[76,69.4],[78,71.6],[80,73.9],[82,76.6],[84,80.4],[86,86],[87,93]].map(([x,y])=>[x,Math.round(cvShift(y)*100)/100]);
 const cvI=(c,v)=>{const L=c.length;if(v<=c[0][0])return c[0][1]-(c[0][0]-v);if(v>=c[L-1][0])return c[L-1][1]+(v-c[L-1][0])*.8;
   for(let i=1;i<L;i++)if(v<=c[i][0]){const [a,ya]=c[i-1],[b,yb]=c[i];return ya+(yb-ya)*(v-a)/(b-a)}return c[L-1][1]};
 const dO=v=>cvI((typeof S!=='undefined'&&S&&S.cv)||CV0,v);
 // Potential uses its own curve built the same way from the pros' raw potentials, so potentials spread like overalls do at
 // their peak (only a couple of 90+ potentials in the league) and booms really can grow into them.
-const PCV0=[[74,63],[78,67],[80,70],[82,72.5],[84,75.5],[86,79],[88,84],[90,90],[92,94]];
+const PCV0=[[74,63],[78,67],[80,70],[82,72.5],[84,75.5],[86,79],[88,84],[90,90],[92,94]].map(([x,y])=>[x,Math.round(cvShift(y)*100)/100]);
 const dP=v=>cvI((typeof S!=='undefined'&&S&&S.pcv)||PCV0,v);
 const dov=p=>clamp(Math.round(dO(eovr(p))),1,99);
 const dovN=o=>clamp(Math.round(dO(o)),1,99);
@@ -858,7 +866,7 @@ const canRelease=p=>!!p&&!isLocked(p);
 // Ages come from real birth dates where known (AGEB); otherwise they are this game's own seeded estimates. Potential is this game's own estimate from age and match rating.
 const CAP=1500000,MINSAL=20000,MAXSAL=400000;
 // Pay rises with overall on a power curve: about $45k at 70, $100k at 75, $180k at 80, $305k at 85, and the $400k max from 88.
-const salFor=o=>{const d=dO(o);return clamp(Math.round((d>=63?60000+(d-63)*11000:60000-(63-d)*5000)/5000)*5000,MINSAL,MAXSAL)};
+const salFor=o=>{let d=dO(o);if(typeof S==='undefined'||!S||S.cvv>=2)d=cvBack(d);return clamp(Math.round((d>=63?60000+(d-63)*11000:60000-(63-d)*5000)/5000)*5000,MINSAL,MAXSAL)};
 // Academy: a youth side that costs a fixed chunk of the cap and develops prospects every stage.
 const ACPP=40000,ACSZ=5;
 const ACAD=[{n:'None',c:0,sl:0,g:0},{n:'Academy',c:ACPP*ACSZ,sl:ACSZ,g:1}];
@@ -1078,7 +1086,7 @@ function newGame(uid){
     });
     teams[id]={id,name,short,reg,status:st,style,players:ids,starters:ids.slice(0,5),form:0,chem:1,base};giveMaps(teams[id]);
   }
-  S={gwp:1,v:2,rfix:4,capv:1,agev:7,practice:MAPS[0],agentPicks:{},mapPlays:{},logBy:{},lastBy:{},veto:null,user:uid,teams,players,phase:0,events:{},order:[],pts:{},tactic:'adapt',focus:'aim',last:null,tab:'home',evSel:null,ptsReg:uid?teams[uid].reg:'AM',log:[],over:false,season:2027};
+  S={cvv:2,gwp:1,v:2,rfix:4,capv:1,agev:7,practice:MAPS[0],agentPicks:{},mapPlays:{},logBy:{},lastBy:{},veto:null,user:uid,teams,players,phase:0,events:{},order:[],pts:{},tactic:'adapt',focus:'aim',last:null,tab:'home',evSel:null,ptsReg:uid?teams[uid].reg:'AM',log:[],over:false,season:2027};
   for(const id in teams)S.pts[id]=0;
   // Drop any rookie classes left in the free agent pool by a previous save.
   injectRookies(S);
@@ -3037,7 +3045,7 @@ function vlrAttrs(rows,tier){const ok=rows.filter(r=>r.rnd>0);const W=ok.reduce(
   for(const k of Object.keys(VCAL.M)){const rr=ok.filter(r=>Number.isFinite(r[k])&&r[k]!==0);const w=rr.reduce((x,r)=>x+r.rnd,0);A[k]=w?rr.reduce((x,r)=>x+r[k]*r.rnd,0)/w:null}
   const c=W/(W+VCAL.K),D={};
   for(const [at] of ATTRS){const pr=VCAL.PARTS[at].filter(([k])=>A[k]!=null).map(([k,w])=>[clamp((A[k]-VCAL.M[k][0])/VCAL.M[k][1],-3,3),w]);const tw=pr.reduce((x,[,w])=>x+w,0);
-    const z=tw?c*pr.reduce((x,[v,w])=>x+v*w,0)/tw-(1-c):-1;D[at]=clamp(Math.round(VCAL.FIT[at][0]+VCAL.FIT[at][1]*z+(VTIER[tier]||0)),30,95)}
+    const z=tw?c*pr.reduce((x,[v,w])=>x+v*w,0)/tw-(1-c):-1;D[at]=clamp(Math.round(cvShift(VCAL.FIT[at][0]+VCAL.FIT[at][1]*z+(VTIER[tier]||0))),30,97)}
   const agw={},rw={};for(const r of ok){const a=r.ag==='kayo'?'KAY/O':r.ag.charAt(0).toUpperCase()+r.ag.slice(1);if(!ALLAG.includes(a))continue;agw[a]=(agw[a]||0)+r.rnd;const ro=roleOf(a);rw[ro]=(rw[ro]||0)+r.rnd}
   const ags=Object.keys(agw).sort((a,b)=>agw[b]-agw[a]).slice(0,5),rs=Object.entries(rw).sort((a,b)=>b[1]-a[1]);
   const role=!rs.length?null:rs[1]&&rs[1][1]>=.55*rs[0][1]?'Flex':rs[0][0];
