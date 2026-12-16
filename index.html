@@ -1935,7 +1935,8 @@ function aiFreeAgency(){
 // offers signs with the best one: the pay against his asking salary, whether he would be in that team's top 5, and the team's strength.
 // The academy can only be opened or closed while this window is open, and the budget is not locked until the window closes.
 const FWN=4,FWPH={mull:'Mulling',mull2:'Final mull',war:'Bidding war'},fwShut=st=>!!st&&(st.ph==='war'||st.ph==='mull2'),ACMULL=72,ROLE4=['Duelist','Initiator','Controller','Sentinel'];
-const fwOpen=()=>!!(S&&S.fw&&!S.fw.done);
+// Saves from before the 4-week window (3 weeks) move up to 4 bidding weeks plus the recap.
+const fwOpen=()=>{const F=S&&S.fw;if(!F||F.done)return false;if(F.n<FWN)F.n=FWN;return true};
 // Asking prices move during free agency: +10% when a player starts mulling several offers, -10% a week with no offers (down to 70%).
 const fwAm=key=>(S&&S.fw&&S.fw.am&&S.fw.am[key])||1;
 const fwAsk=(key,a)=>Math.round(a*fwAm(key)/5000)*5000;
