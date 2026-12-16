@@ -744,7 +744,7 @@ let SHOWPROF=false,PENDAV=null;
 const ini=n=>(n||'').split(/[\s_.-]+/).filter(Boolean).map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?';
 const avatar=(p,cls='',fb)=>{p=cleanProf(p);return p.avatar?`<span class="avatar ${cls}"><img src="${esc(p.avatar)}" alt="${esc(p.name)}"></span>`:`<span class="avatar ${cls}">${esc(p.name?ini(p.name):(fb||'?'))}</span>`};
 const rosLine=ns=>ns.map(esc).join(' <i>·</i> ');
-function profBtn(){const sb=typeof SBCFG!=='undefined'&&SBCFG,on=sb&&SBUSER;return `${on&&SBADMIN?NB('','Admin','teams',SHOWADMIN,'admin'):''}<button class="prof" data-act="prof">${avatar(PROF,'sm','+')}<span><b>${esc(on?(PROF.name||sbName(SBUSER)):sb?'Log in with Discord':(PROF.name||'Set up your profile'))}</b>${on?'':`<small>${sb?'Set up your profile':'Discord name and picture'}</small>`}</span></button>`}
+function profBtn(){const sb=typeof SBCFG!=='undefined'&&SBCFG,on=sb&&SBUSER;return `${on&&SBADMIN?NB('','Admin','teams',SHOWADMIN,'admin'):''}${!sb&&ARTED?NB('','Admin edits','teams',ARTBOX,'artbox'):''}<button class="prof" data-act="prof">${avatar(PROF,'sm','+')}<span><b>${esc(on?(PROF.name||sbName(SBUSER)):sb?'Log in with Discord':(PROF.name||'Set up your profile'))}</b>${on?'':`<small>${sb?'Set up your profile':'Discord name and picture'}</small>`}</span></button>`}
 function profModal(){if(!SHOWPROF)return'';const pv={name:PROF.name,avatar:PENDAV||PROF.avatar};
   const dc=typeof SBCFG!=='undefined'&&SBCFG?(SBUSER?`<div class="dsec"><p class="note" style="margin:0">Logged in with Discord as <b>${esc(sbName(SBUSER))}</b>.</p><div class="row"><button type="button" data-act="dsync">Use my Discord name and picture</button><button type="button" data-act="dlogout">Log out</button></div></div>`
     :`<div class="dsec"><button type="button" class="pri dbtn" data-act="dlogin">${ICON.league}<span>Log in with Discord</span></button><p class="note" style="margin:0">Logging in fills in your Discord name and picture and lets you join the shared league.</p></div>`):'';
@@ -754,7 +754,7 @@ function profModal(){if(!SHOWPROF)return'';const pv={name:PROF.name,avatar:PENDA
   <p class="note" style="margin:0">Your picture and name show on your team banner and, in the shared league, to the other managers. ${typeof SBCFG!=='undefined'&&SBCFG?'':'Use your Discord picture by saving it and uploading it here.'}</p>
   <div class="row"><button class="pri" type="submit">Save profile</button><button type="button" data-act="cprof">Cancel</button></div>`}</form></div>`}
 function readAvatar(file){return new Promise((res,rej)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=112;const g=c.getContext('2d'),s=Math.min(img.width,img.height);g.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,112,112);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.86))};img.onerror=()=>{URL.revokeObjectURL(url);rej()};img.src=url})}
-function shell(side,main){app.innerHTML=`<div class="app"><aside class="side">${side}</aside><main class="main"><div class="wrap">${main}</div></main></div>${profModal()}${offModal()}`}
+function shell(side,main){app.innerHTML=`<div class="app"><aside class="side">${side}</aside><main class="main"><div class="wrap">${main}</div></main></div>${profModal()}${offModal()}${artModal()}`}
 // Offers for one free agent: every team's offer, with how interested the player is in each (0-100).
 let FWOFF=null;
 function offModal(inPage){if(!FWOFF||!S||!fwOpen())return'';const c=fwCand(FWOFF);if(!c){FWOFF=null;return''}const F=S.fw,st=fwSt(FWOFF),L=fwRank(FWOFF),am=fwAm(FWOFF);
@@ -1144,6 +1144,21 @@ function load(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):nul
 // BASEROS = {teams:{teamId:[{n:proName} | {f:freeAgentVid}, ...]}} for all 32 teams. A new game builds the usual rosters,
 // then moves players to match it: pros left out of every list start as free agents, and free agents listed are signed.
 let BASEROS=(()=>{try{const v=JSON.parse(localStorage.getItem('vdm-base')||'null');return v&&(v.teams||v.edits||v.custom||v.removed)?v:null}catch(e){return null}})();
+// The Claude version can't reach the website's database, so the admin's edits are carried over by hand: the website's admin
+// panel copies them, and the artifact's owner pastes them here. They're kept in the artifact's own storage (league/base) for everyone who opens it.
+let ARTDB=null,ARTED=false,ARTBOX=false,ARTMSG='';const baseOk=v=>!!(v&&typeof v==='object'&&(v.teams||v.edits||v.custom||v.removed));
+async function artBaseInit(){if(typeof SBCFG!=='undefined'&&SBCFG||!(window.claude&&window.claude.use))return;try{ARTDB=await window.claude.use('db');const u=await window.claude.use('user');try{ARTED=!!(await u.canEdit())}catch(x){}
+  const d=await ARTDB.doc('league/base').get();if(d.exists){const v=JSON.parse(d.data().json||'null');BASEROS=baseOk(v)?v:null;try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(x){}if(FAREADY)injectRookies(S)}}catch(x){}render()}
+async function artBaseSave(txt){ARTMSG='';try{const t=(txt||'').trim();if(!t){await ARTDB.doc('league/base').set({json:'null',at:Date.now()});BASEROS=null;try{localStorage.removeItem('vdm-base')}catch(x){}ARTMSG='Cleared. New games use the default rosters.'}
+  else{const v=JSON.parse(t);if(!baseOk(v))throw new Error('That is not admin edit data. Use the copy button in the website admin panel.');await ARTDB.doc('league/base').set({json:JSON.stringify(v),at:Date.now()});BASEROS=v;try{localStorage.setItem('vdm-base',t)}catch(x){}
+    ARTMSG=`Loaded: ${Object.keys(v.edits||{}).length} edited players, ${(v.custom||[]).length} added players${v.teams?', custom starting rosters':''}${(v.removed||[]).length?`, ${v.removed.length} deleted`:''}. New games use them.`}
+  if(FAREADY)injectRookies(S)}catch(x){ARTMSG='That did not work: '+((x&&x.message)||'unknown error')}render()}
+function artModal(){if(!ARTBOX)return'';const n=BASEROS?Object.keys(BASEROS.edits||{}).length:0;return `<div class="modal"><div class="box" style="width:min(560px,100%)"><h2 style="margin:0">Admin edits</h2>
+  <p class="note" style="margin:0">The Claude version can't reach the website's database. On the website, open Admin and press <b>Copy edits for the Claude version</b>, then paste here and press Load. Everyone who opens this version gets them in new games.</p>
+  <p class="note" style="margin:0">Now: ${BASEROS?`${n} edited players, ${(BASEROS.custom||[]).length} added players${BASEROS.teams?', custom starting rosters':''}`:'default rosters, no edits'}.</p>
+  <textarea id="art_base" rows="6" placeholder="Paste the copied edits here" style="width:100%;font:12px monospace;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px"></textarea>
+  <p class="note" id="art_msg" style="margin:0;min-height:18px">${esc(ARTMSG)}</p>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><button class="pri" data-act="artload">Load edits</button>${BASEROS?'<button data-act="artclear">Clear edits</button>':''}<button data-act="artclose">Close</button></div></div></div>`}
 const baseDefault=()=>({teams:Object.fromEntries(TEAMS.map(t=>[t[0],t[6].map(n=>({n:typeof n==='object'?n.trial:n}))]))});
 // Admin edits to individual players (BASEROS.edits, keyed n:<pro name> or f:<free agent id>): raw attributes, boom/avg/bust odds
 // and potential. Pros get them when a new game is built; free agents get them in the pool itself.
@@ -3374,7 +3389,7 @@ async function areReset(){ADMMSG='';try{const hasE=BASEROS&&BASEROS.edits&&Objec
 // ---------- admin player editor ----------
 // Edits are stored on the base scale (the game's starting rating curve, CV0): the admin types the overalls players see,
 // and they are turned back into raw attributes here. Saving writes only the edits, so unsaved roster changes stay pending.
-let AEDRZ0=[],AEDAG=[],AEDK=null,ADMTAB='people',AED=null;
+let ADMCOPY='',AEDRZ0=[],AEDAG=[],AEDK=null,ADMTAB='people',AED=null;
 const edDisp=(p,C)=>{const e=eovr(p),o=cvI(C,e)-e;const a={};for(const [k] of ATTRS)a[k]=clamp(Math.round((p[k]??0)+o),1,99);return a};
 const edOvr=(p,C)=>clamp(Math.round(cvI(C,eovr(p))),1,99);
 const edTag=k=>BASEROS&&BASEROS.edits&&BASEROS.edits[k]?'<span class="note" style="color:var(--acc)">edited</span>':'';
@@ -3513,9 +3528,9 @@ function renderAdmin(){
     </div>
     <div class="panel"><h2>Players</h2><p class="note">Everyone who has logged in with Discord.</p>
       <div class="admL">${D.profiles.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<div class="admR">${av(p.id)}<b>${esc(p.name)}</b><span class="note">${esc(teamOf(p.id)||'No team')}${isA.has(p.id)?' · admin':''}</span>${D.managers[p.id]?`<button data-admkick="${esc(p.id)}">Remove from team</button>`:''}</div>`).join('')||'<p class="note">Nobody yet.</p>'}</div></div></div>`}
-  const msg=ADMMSG?`<div class="banner">${esc(ADMMSG)}</div>`:'';const ok=D&&!D.err;
+  const msg=(ADMMSG?`<div class="banner">${esc(ADMMSG)}</div>`:'')+(ADMCOPY?`<textarea readonly rows="4" style="width:100%;font:12px monospace;margin:0 0 12px;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px">${esc(ADMCOPY)}</textarea>`:'');ADMCOPY='';const ok=D&&!D.err;
   const main=!ok?body:!FAREADY&&(AED||ADMTAB!=='people')?msg+'<p class="note">Loading players…</p>':AED==='new'?msg+cuView():AED?msg+edView():ADMTAB==='rosters'?msg+areView():ADMTAB==='fa'?msg+afView():body;
-  shell(side,`<div class="head"><div><h1>Admin</h1><p>Only admins can see this page.</p></div><div><button data-act="admreload">Refresh</button></div></div>${main}`)}
+  shell(side,`<div class="head"><div><h1>Admin</h1><p>Only admins can see this page.</p></div><div class="row" style="gap:8px"><button data-act="admcopy" title="The Claude version can't reach this database: copy your edits here and paste them there">Copy edits for the Claude version</button><button data-act="admreload">Refresh</button></div></div>${main}`)}
 async function openLeague(){
   MODE='league';S=null;LERR='';LG=null;LGready=false;render();
   unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];ME=null;ADMIN=false;MY=null;MGRS={};
@@ -3682,6 +3697,11 @@ app.addEventListener('click',e=>{
   if(a==='dlogin'){sbLogin();return}
   if(a==='admin'){SHOWADMIN=true;ADMMSG='';areInit();admLoad();window.scrollTo(0,0);return}
   if(a==='admclose'){SHOWADMIN=false;AED=null;render();return}
+  if(a==='artbox'){ARTBOX=true;ARTMSG='';render();return}if(a==='artclose'){ARTBOX=false;render();return}
+  if(a==='artload'){artBaseSave(($('art_base')||{}).value||'');return}if(a==='artclear'){artBaseSave('');return}
+  if(a==='admcopy'){const t=JSON.stringify(BASEROS||{});const ok=()=>{ADMMSG='Copied. In the Claude version, open Admin edits in the sidebar, paste, and press Load edits.';render()};
+    if(!BASEROS){ADMMSG='There are no edits to copy yet.';render();return}
+    (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(ok,()=>{ADMMSG='Copying was blocked by the browser. Select and copy the text below instead.';ADMCOPY=t;render()});return}
   if(a.startsWith('adm_')){ADMTAB=a.slice(4);AED=null;ADMMSG='';render();window.scrollTo(0,0);return}
   if(a==='aedback'){AED=null;render();return}
   if(a==='aedsave'&&AED){const r=edRead();if(r.err){const m=$('aed_msg');if(m)m.textContent=r.err;return}if(!AEDAG.length){const m=$('aed_msg');if(m)m.textContent='Pick at least one agent.';return}const ro=(($('aed_role')||{}).value),p0=edProto(AED),nm=(($('aed_name')||{}).value||'').trim().slice(0,24),fl=($('aed_flag')||{}).value,tg=$('aed_tag')?($('aed_tag').value||'').trim().slice(0,8):null,tm=($('aed_team')||{}).value||'',m=$('aed_msg');
@@ -3791,6 +3811,7 @@ function start(data){
   if(S&&MODE==='solo')slotSync(true);
   render();
   if(SBCFG){let back=false;try{back=sessionStorage.getItem('vdm-league')==='1';sessionStorage.removeItem('vdm-league')}catch(e){}if(back||/[?&]code=/.test(location.search))openLeague();else sbInit().then(()=>{if(MODE==='solo')render()})}
+  artBaseInit();
   loadFA().then(()=>{if(S)extAg(S);if(!S||S.tab==='fa'||S.tab==='roster')render()});
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
