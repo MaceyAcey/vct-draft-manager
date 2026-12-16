@@ -3067,7 +3067,7 @@ function viewEvent(){
   // Sim buttons for the event being played right now (top right).
   const live=!S.over&&!S.off&&ev.ph===S.phase&&!ev.done&&!phaseDone();const canSim=MODE!=='league'||(ADMIN&&!BUSY);
   const simB=live&&canSim?`<div class="evsim">${MODE!=='league'?'<button data-act="tomine">Sim to my next match</button>':''}<button class="pri" data-act="sim">Sim to the end of the event</button></div>`:'';
-  return `<div class="row evtop" style="margin-bottom:16px"><div class="row" style="gap:8px"><label for="evsel" class="note">Event</label><select id="evsel">${opts.map(e=>`<option value="${e.id}" ${e.id===ev.id?'selected':''}>${esc(e.name)}${e.done?' (done)':''}</option>`).join('')}</select></div>${simB}</div>
+  return `<div class="row evtop" style="margin-bottom:16px"><div class="row" style="gap:8px"><label for="evsel" class="mlbl" style="margin:0">Event</label><select id="evsel" class="dd">${opts.map(e=>`<option value="${e.id}" ${e.id===ev.id?'selected':''}>${esc(e.name)}${e.done?' (done)':''}</option>`).join('')}</select></div>${simB}</div>
   <h2>${esc(ev.name)}</h2><p class="note" style="margin-top:-6px">${esc(ev.where||'')}</p>
   ${ev.done?`<div class="champ" style="--tc:${tglow(ev.place[0])}">${chip(S.teams[ev.place[0]],'lg')}<div><small>Champion</small><b>${esc(S.teams[ev.place[0]].name)}</b></div></div>`:''}
   ${groups?`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-bottom:20px">${groups}</div>`:''}
