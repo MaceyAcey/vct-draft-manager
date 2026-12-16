@@ -948,7 +948,8 @@ const dTeam=T=>{const ids=T.starters.length?T.starters:T.players.slice(0,5);retu
 const dStr=T=>{const st=T.starters.map(id=>S.players[id]).filter(Boolean);return st.length?st.reduce((a,p)=>a+dO(eovr(p)),0)/st.length+T.form+T.chem:0};
 // Development type, hidden everywhere except the player's own page: 80% boom (grow into their potential), 15% average, 5% bust.
 // This offseason's development roll, from the player's own odds.
-let devRoll=x=>{const [b,a]=devPct(x),q=Math.random()*100;return q<b?'boom':q<b+a?'avg':'bust'};
+// Players 22 and under get +5 boom chance (taken from average): young players break out more often.
+let devRoll=x=>{const [b0,a]=devPct(x),y=x&&x.age<=22?Math.min(5,a):0,b=b0+y,q=Math.random()*100;return q<b?'boom':q<b0+a?'avg':'bust'};
 const devType=x=>{const [b,a,u]=devPct(x);return b>=a&&b>=u?'boom':a>=u?'avg':'bust'};
 const devTxt=x=>{const [b,a,u]=devPct(x);return `<span class="dvt boom">${b}%</span> / <span class="dvt">${a}%</span> / <span class="dvt bust">${u}%</span>`};
 const DEVTXT={boom:'Boom',avg:'Average',bust:'Bust'};
@@ -1537,7 +1538,7 @@ const ageAdj=a=>a<=19?3:a<=21?2:a<=23?1:a<=26?0:a<=28?-1:a<=30?-2:-3;
 const ABR=a=>a<=17?0:a<=20?1:a<=25?2:a<=28?3:4;
 // Development comes mostly from the season's stats. Age sets a small drift (for players with few maps) and how strongly
 // a good or bad season turns into overall points: young players gain more from a good year and lose less from a bad one.
-const DAGE=a=>[1,.75,a<=23?.25:0,-.25,a<=30?-.75:-1.25][ABR(a)];
+const DAGE=a=>[1.25,1,a<=23?.6:.1,-.6,a<=30?-.9:-1.4][ABR(a)];
 const AGEUP=[1.5,1.35,1,.8,.65],AGEDN=[.5,.6,.8,1,1.15];
 function setDisp(p,y){const ref=S.cvRef||S.cv||CV0;const c=S.cv;S.cv=ref;const tgt=invO(y);S.cv=c;const e=eovr(p),dl=tgt-e;
   const base=Math.floor(dl);let rem=dl-base;for(const [k] of ATTRS)if(p[k]!=null)p[k]=clamp(p[k]+base,20,99);
@@ -1573,12 +1574,14 @@ function beginOffseason(){
     // (every 0.01 of rating above or below the expected rating for his overall, parRt, is worth about a third of a point), plus a small nudge from the roll itself.
     const sp=rt!=null?clamp((rt-xr)*30,p.age<=28?-3:-5,5)*Math.min(1,st.m/20):0,ab=ABR(p.age);
     // From 29 the decline is real and speeds up every year, and playing well can only slow it a little (vets can't out-perform age).
-    const vet=p.age>=29,vd=vet?-(1+Math.max(0,p.age-29)*.5):0,vup=p.age>=32?.2:vet?.4:1;
-    let d=(vet?vd:aa*(rt!=null?1-.6*Math.min(1,st.m/20):1))+sp*(sp>=0?AGEUP[ab]*vup:AGEDN[ab])+rnd(-.6,.6)+(dt==='boom'?1+gap*(p.age<=25?.3:.15):dt==='bust'?-.5:0);
+    const vet=p.age>=28,vd=vet?-(1+Math.max(0,p.age-28)*.5):0,vup=p.age>=31?.2:vet?.4:1,yg=p.age<=23;
+    let d=(vet?vd:aa*(rt!=null?1-(yg?.25:.6)*Math.min(1,st.m/20):1))+sp*(sp>=0?AGEUP[ab]*vup:AGEDN[ab])+rnd(-.6,.6)+(dt==='boom'?(yg?1.5+gap*.5:p.age<=25?1+gap*.35:1+gap*.15):dt==='bust'?-.5:0);
+    // Breakout: a boom year at 23 or younger also lifts his ceiling by 2.
+    if(dt==='boom'&&yg)p.dp=Math.min(99,p.dp+2);
     // A boom year also closes part of the gap to potential (about 30% of it at 25 and under, 15% after), so high-potential
     // players who boom reach their peak sooner.
     if(dt==='bust')p.dp=Math.max(od,p.dp-2);
-    if(d>0)d=Math.min(d*clamp((95-od)/12,.1,1),Math.max(0,p.dp-od)+.4);
+    if(d>0)d=Math.min(d*clamp(yg?(98-od)/10:(95-od)/12,.1,1),Math.max(0,p.dp-od)+.4);
     if(d>0&&inAcadNow(p))d=Math.min(d*acCapF(od),Math.max(0,ACCAP-od));
     // Then this season's stats move next season's odds: every 0.01 of rating above or below 1.00 (8+ maps) shifts the boom
     // chance by about 0.4 points (up to ±8), mostly against the bust chance. The new odds stick.
@@ -1592,7 +1595,7 @@ function beginOffseason(){
   // Keep the league on the curve: if the rostered pros' average rose above where the league started, the excess is taken
   // back mostly from the veterans (who decline as the young rise), only lightly from the young, so a young player's boom
   // or average year still shows as growth.
-  const AW=a=>[.2,.4,.8,1.3,1.8][ABR(a)],ex=a=>cvI(S.cv,eovr(a));
+  const AW=a=>a<=20?.03:a<=23?.08:a<=25?.5:a<=28?1.8:2.6,ex=a=>cvI(S.cv,eovr(a));
   const pr=Object.values(S.teams).flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);
   if(S.dRef==null)S.dRef=74.1;
   // Protected years: a player who played well (1.00+ rating) never goes down at any age, and a Prospect or Young player
@@ -1600,7 +1603,11 @@ function beginOffseason(){
   const fl=p=>{if(p._od==null)return -1e9;if(p._rt==null)return p._od+p._d-2;const a=p.age-1;const X=p._xr??.97;if(p._rt>=X-.12&&a<=20)return p._od+Math.max(a<=17?1:.6,Math.min(1,p._d));
     // A player performing well holds his rating: at or above his expected rating never drops, within 0.04 below it drops at most half a point.
     // From 29 that protection wears off: a vet playing well can still slow his decline, but not stop it (0.6 a year more per year past 28).
-    if(a>=29){const vf=(a-28)*.6;return p._rt>=X?p._od+Math.max(-vf,Math.min(0,p._d)):p._rt>=X-.04?p._od+Math.max(-vf-.5,Math.min(0,p._d)):p._od+p._d-2}
+    if(a>=28){const vf=(a-27)*.9;return p._rt>=X?p._od+Math.max(-vf,Math.min(0,p._d)):p._rt>=X-.04?p._od+Math.max(-vf-.5,Math.min(0,p._d)):p._od+p._d-2}
+    // 23 and under, an average-or-better season (within 0.12 of his expected rating) keeps its growth, up to 1.5; at 24-25 (within 0.08) he drops at most 0.3.
+    if(a<=23&&p._rt>=X-.12)return p._od+Math.max(0,Math.min(1.5,p._d));
+    if(a<=25&&p._rt>=X-.08)return p._od+Math.max(-.3,Math.min(1,p._d));
+    if(a>=26)return p._rt>=X?p._od+Math.min(1,Math.max(-.5,p._d)):p._rt>=X-.04?p._od+Math.min(1,Math.max(-1,p._d)):p._od+p._d-2;
     return p._rt>=X?p._od+Math.min(1,Math.max(0,p._d)):p._rt>=X-.04?p._od+Math.min(1,Math.max(-.5,p._d)):p._od+p._d-2};
   for(const p of did)setDisp(p,Math.max(p._od+p._d,fl(p)));
   const BW=p=>AW(p.age)*(p._rt!=null?clamp(1+((p._xr??.97)-p._rt)*6,.3,2.5):1);
