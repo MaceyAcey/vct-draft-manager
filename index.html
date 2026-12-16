@@ -400,7 +400,7 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .fwc>.sdd.fbd{width:124px;flex:0 0 124px}.fbs .fbx{cursor:default}.fbs:hover .fbx{border-color:var(--acc)}.fbr.more b{color:var(--mute);font-weight:600;font-size:10.5px}
 /* Offers popup: shows only while the pointer is on the box itself, and never blocks the rows below it. Styled like a bracket card. */
 .fbd>.fbdm{display:none;pointer-events:none}.fbs:hover+.fbdm,.fbd.hv>.fbdm{display:flex}.fbd.hv .fbx{border-color:var(--acc)}
-.fbd>.fbdm{min-width:260px;gap:8px;padding:10px;background:var(--card);border-radius:12px}
+.fbwrap{position:relative;display:block}.fbst{position:absolute;top:-9px;left:6px;z-index:2;font-size:9.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:1px 6px;border-radius:5px;background:#f2b35a;color:#141414}.fbst.war{background:#ff6b7d}.fwck{position:relative;cursor:pointer;border:1px solid transparent}.fwck:hover{border-color:rgba(255,255,255,.18)}.fbsi{position:absolute;top:-8px;right:8px;font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:1px 6px;border-radius:5px;background:#f2b35a;color:#141414}.fbsi.war{background:#ff6b7d}.fbbtn{display:block;padding:0;cursor:pointer;text-align:left;min-height:0;font:inherit;color:inherit}.fbbtn:hover{border-color:var(--acc)}.ofbox{width:min(560px,100%)!important}.ofl0{display:grid;gap:6px}.ofr{display:grid;grid-template-columns:24px minmax(0,1.3fr) minmax(80px,1fr) 44px;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--card2)}.ofr img.mini{width:24px!important;height:24px!important;margin:0!important;object-fit:contain}.ofr.me{outline:1px solid color-mix(in srgb,var(--acc) 50%,transparent)}.ofr.bad{opacity:.5}.ofn{display:grid;min-width:0}.ofn b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ofn small{color:var(--mute);font-size:12px}.ofl{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--acc);margin-left:4px}.ofl.r{color:#f2b35a}.ofb{height:8px;border-radius:99px;background:#26262a;overflow:hidden}.ofb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#5b74ff,var(--acc))}.ofp{font-weight:800;font-variant-numeric:tabular-nums;text-align:right}.ofa{font-weight:700;font-size:12px}.ofa.up{color:#ff8a8a}.ofa.dn{color:#5fd69a}.fbdm{min-width:260px;gap:8px;padding:10px;background:var(--card);border-radius:12px}
 .fbdh{display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--ink);padding:0 2px}.fbdh span+span{color:var(--mute);font-weight:500}
 .fbdm .bm{border-radius:10px}.fbdm .fbr{height:34px;grid-template-columns:20px minmax(0,1fr) auto auto;padding-left:10px;font-size:12.5px;gap:8px;color:var(--ink)}
 .fbdm .fbr img.mini{width:20px!important;height:20px!important}.fbdm .fbr i{font-style:normal;font-size:11px;color:var(--mute)}.fbdm .fbr b{min-width:58px;font-size:12px}
@@ -734,7 +734,15 @@ function profModal(){if(!SHOWPROF)return'';const pv={name:PROF.name,avatar:PENDA
   <p class="note" style="margin:0">Your picture and name show on your team banner and, in the shared league, to the other managers. ${typeof SBCFG!=='undefined'&&SBCFG?'':'Use your Discord picture by saving it and uploading it here.'}</p>
   <div class="row"><button class="pri" type="submit">Save profile</button><button type="button" data-act="cprof">Cancel</button></div>`}</form></div>`}
 function readAvatar(file){return new Promise((res,rej)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=112;const g=c.getContext('2d'),s=Math.min(img.width,img.height);g.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,112,112);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.86))};img.onerror=()=>{URL.revokeObjectURL(url);rej()};img.src=url})}
-function shell(side,main){app.innerHTML=`<div class="app"><aside class="side">${side}</aside><main class="main"><div class="wrap">${main}</div></main></div>${profModal()}`}
+function shell(side,main){app.innerHTML=`<div class="app"><aside class="side">${side}</aside><main class="main"><div class="wrap">${main}</div></main></div>${profModal()}${offModal()}`}
+// Offers for one free agent: every team's offer, with how interested the player is in each (0-100).
+let FWOFF=null;
+function offModal(){if(!FWOFF||!S||!fwOpen())return'';const c=fwCand(FWOFF);if(!c){FWOFF=null;return''}const F=S.fw,st=fwSt(FWOFF),L=fwRank(FWOFF),am=fwAm(FWOFF);
+  const p=c.pid?S.players[c.pid]:null;const status=st?(st.ph==='war'?`Bidding war: ${st.teams.map(t=>esc(S.teams[t].short)).join(' vs ')}. Only they can bid, and the better final offer wins this week.`:`Mulling ${L.length} offers. Any team can still bid or raise this week.`):L.length?`Week ${F.wk}: if one offer is clearly ahead when the week ends he signs it. If it's close, he takes another week to mull.`:'No offers yet.';
+  const rows=L.map((b,i)=>`<div class="ofr${b.t===S.user?' me':''}${b.ok?'':' bad'}">${mini(b.t)}<div class="ofn"><b>${b.t===S.user?'You':esc(S.teams[b.t].name)}${i===0&&b.ok?' <span class="ofl">Leading</span>':''}${b.raise?' <span class="ofl r">Raised</span>':''}</b><small>${b.ac?'Academy offer':`${money(b.sal)} · ${b.yrs} yr${b.yrs>1?'s':''}`}${b.ok?'':' · no longer possible'}</small></div><div class="ofb"><i style="width:${b.int}%"></i></div><span class="ofp">${b.int}%</span></div>`).join('');
+  return `<div class="modal" data-act="cfwoff"><div class="box ofbox"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px"><div><h2 style="margin:0">${esc(c.name)}</h2><span class="note">${esc(c.r)} · ${dovN(c.o)} OVR · asks ${money(c.ask)}${am>1.001?' <span class="ofa up">▲ '+Math.round((am-1)*100)+'%</span>':am<.999?' <span class="ofa dn">▼ '+Math.round((1-am)*100)+'%</span>':''}</span></div><button type="button" data-act="cfwoff">Close</button></div>
+  <p class="note" style="margin:0">${status}</p><div class="ofl0">${rows||'<p class="note">Be the first to bid.</p>'}</div>
+  <p class="note" style="margin:0">Interest weighs the pay against his asking price, a spot in that team's top 5, the team's strength and the contract years.</p></div></div>`}
 const pickN=(arr,n,r)=>{const a=arr.slice(),o=[];while(o.length<n&&a.length)o.push(a.splice(Math.floor(r()*a.length),1)[0]);return o};
 // Map favourites are this game's own design: two agents per map that get a small bonus.
 // Top agent comps per map from the 2027 open qualifiers on vlr.gg: [agents, games played].
@@ -1877,6 +1885,11 @@ function aiFreeAgency(){
 // The academy can only be opened or closed while this window is open, and the budget is not locked until the window closes.
 const FWN=3,ROLE4=['Duelist','Initiator','Controller','Sentinel'];
 const fwOpen=()=>!!(S&&S.fw&&!S.fw.done);
+// Asking prices move during free agency: +10% when a player starts mulling several offers, -10% a week with no offers (down to 70%).
+const fwAm=key=>(S&&S.fw&&S.fw.am&&S.fw.am[key])||1;
+const fwAsk=(key,a)=>Math.round(a*fwAm(key)/5000)*5000;
+// A player's free agency status: mulling (several close offers, week 2) or a bidding war (the top 2 teams, week 3).
+const fwSt=key=>(S&&S.fw&&S.fw.st&&S.fw.st[key])||null;
 function openFW(k){if(!S||MODE==='league')return;S.fw={k,wk:1,n:FWN,bids:{},log:[],done:false,ac0:1,ai:null};
   for(const T of Object.values(S.teams))if(!isHuman(T.id))aiAcademy(T)}
 // A team's core: its best 5 players by OVR, needing one Duelist, Initiator, Controller and Sentinel (the fifth can be any role, Flex included).
@@ -1898,17 +1911,17 @@ function bestFive(T){const b=coreBest(coreOf(T));const ids=b.pick.filter(x=>x.id
 const fwGain=(T,c,base)=>coreBest(coreOf(T).concat({o:c.o,r:c.r,ag:c.ag})).v-(base??coreBest(coreOf(T)).v);
 // Everyone who can be bid on: released pros, then the best unsigned open qualifier players of each region.
 function fwCands(){const out=[];
-  for(const p of proFAs())out.push({key:'p:'+p.id,o:ovr(p),r:p.role,ag:p.ag,ask:salFor(eovr(p)),reg:null,name:p.name});
-  for(const r of RK)for(const f of (FAREG[r]||[]).filter(f=>!faTeam(f.vid)).sort((a,b)=>b.ovr-a.ovr).slice(0,45))out.push({key:'f:'+f.vid,o:f.ovr,r:f.role,ag:f.ag,ask:faMeta(f).ask,reg:f.reg,name:f.name});
+  for(const p of proFAs())out.push({key:'p:'+p.id,o:ovr(p),r:p.role,ag:p.ag,ask:fwAsk('p:'+p.id,salFor(eovr(p))),reg:null,name:p.name});
+  for(const r of RK)for(const f of (FAREG[r]||[]).filter(f=>!faTeam(f.vid)).sort((a,b)=>b.ovr-a.ovr).slice(0,45))out.push({key:'f:'+f.vid,o:f.ovr,r:f.role,ag:f.ag,ask:fwAsk('f:'+f.vid,faMeta(f).ask),reg:f.reg,name:f.name});
   return out}
 function fwCand(key){const [k,...r]=key.split(':');const id=r.join(':');
-  if(k==='p'){const p=S.players[id];if(!p||p.team||p.acad||p.trial||(p.fa&&!p.t1))return null;return{key,o:ovr(p),r:p.role,ag:p.ag,ask:salFor(eovr(p)),reg:null,name:p.name,pid:id}}
-  const f=FAMAP.get(id);if(!f||faTeam(f.vid))return null;return{key,o:f.ovr,r:f.role,ag:f.ag,ask:faMeta(f).ask,reg:f.reg,name:f.name,vid:f.vid}}
+  if(k==='p'){const p=S.players[id];if(!p||p.team||p.acad||p.trial||(p.fa&&!p.t1))return null;return{key,o:ovr(p),r:p.role,ag:p.ag,ask:fwAsk(key,salFor(eovr(p))),reg:null,name:p.name,pid:id}}
+  const f=FAMAP.get(id);if(!f||faTeam(f.vid))return null;return{key,o:f.ovr,r:f.role,ag:f.ag,ask:fwAsk(key,faMeta(f).ask),reg:f.reg,name:f.name,vid:f.vid}}
 const fwImp=(T,c)=>!!(c.reg&&c.reg!==T.reg);
 // Money a team has already promised in open bids this week.
 const fwCommit=tid=>Object.values((S.fw&&S.fw.bids)||{}).reduce((x,b)=>x+(b.t===tid&&!b.ac?b.sal:0),0);
-function fwMyBids(){return Object.entries((S.fw&&S.fw.bids)||{}).filter(([,b])=>b.t===S.user)}
-function fwBidWhy(T,c,sal){if(!c)return'Already signed';const mine=fwMyBids().filter(([k,b])=>k!==c.key&&!b.ac);
+function fwMyBids(){const F=S.fw||{},m={};for(const [k,o] of Object.entries(F.off||{}))if(o[S.user])m[k]={t:S.user,...o[S.user],old:1};for(const [k,b] of Object.entries(F.bids||{}))if(b.t===S.user)m[k]=b;return Object.entries(m)}
+function fwBidWhy(T,c,sal){if(!c)return'Already signed';{const st=fwSt(c.key);if(st&&st.ph==='war'&&!st.teams.includes(T.id))return'Bidding war: '+st.teams.map(t=>S.teams[t].short).join(' vs ')}const mine=fwMyBids().filter(([k,b])=>k!==c.key&&!b.ac);
   if(T.players.length+mine.length>=ROSTERMAX)return'Roster full';if(fwImp(T,c)&&importsOf(T)+mine.filter(([k])=>{const x=fwCand(k);return x&&fwImp(T,x)}).length>=MAXIMP)return'Import limit';
   if(capRoom(T)-mine.reduce((x,[,b])=>x+b.sal,0)<sal)return'Over budget';return''}
 function fwBid(key,mult,yrs,amt){const T=S.teams[S.user],c=fwCand(key);if(!fwOpen()||!c)return false;const sal=amt?Math.round(amt/5000)*5000:Math.round(c.ask*mult/5000)*5000;if(sal<c.ask)return false;if(fwBidWhy(T,c,sal))return false;
@@ -1922,16 +1935,20 @@ function signCand(tid,c,sal,yrs){const T=S.teams[tid];let id;
   const p=S.players[id];const old=p.con?p.con.sal:0;p.con={sal,yrs};if(S.locked)T.spent=spentOf(T)+sal-old;
   logMove(tid,c.pid?'pro':'fa',p.name,null,null,id);return id}
 // AI teams bid on the player who improves their core the most, if they can afford him. Weaker teams and teams short of 5 bid harder.
-function aiBids(){const pool=fwCands();const out=[];
-  for(const T of Object.values(S.teams)){if(isHuman(T.id))continue;const rk=regRank(T),core=coreOf(T),base=coreBest(core).v;
+// Teams go in random order. A player takes at most 6 offers in a week, and a mulling player at most 2 new teams
+// (each needs a real upgrade, 2+ OVR to its top 5). A team whose first choice is crowded moves on to its next one.
+function aiBids(){const pool=fwCands();const out=[],cnt={};const F=S.fw||{};
+  for(const T of Object.values(S.teams).sort(()=>Math.random()-.5)){if(isHuman(T.id))continue;const rk=regRank(T),core=coreOf(T),base=coreBest(core).v;
     const short=T.players.length<5;let room=capRoom(T);
     const bench=T.players.length>=ROSTERMAX?coreOf(T).filter(x=>!coreBest(core).pick.includes(x)).sort((a,b)=>a.o-b.o)[0]:null;
     if(T.players.length>=ROSTERMAX&&!bench)continue;if(bench)room+=((S.players[bench.id].con||{}).sal||0);
-    const opts=[];for(const c of pool){const imp=fwImp(T,c);if(imp&&importsOf(T)>=MAXIMP)continue;if(c.ask>room)continue;
+    const opts=[];for(const c of pool){const st=fwSt(c.key);if(st&&(st.ph==='war'||st.teams.includes(T.id)))continue;const imp=fwImp(T,c);if(imp&&importsOf(T)>=MAXIMP)continue;if(c.ask>room)continue;
       const g=coreBest(core.concat({o:c.o-(imp?2:0),r:c.r,ag:c.ag})).v-base;if(g<(short?.01:1))continue;opts.push({c,g,v:g-c.ask/150000})}
     opts.sort((a,b)=>b.v-a.v);const n=short?Math.min(opts.length,5-T.players.length+1):opts.length&&(opts[0].g>=2.5||Math.random()<.45+rk*.4)?1:0;
-    for(const o of opts.slice(0,n)){const sal=Math.min(room,Math.round(o.c.ask*(1+clamp(o.g*.025+rnd(0,.08)+(rk>=.5?.04:0),0,.3))/5000)*5000);if(sal<o.c.ask)continue;
-      out.push({key:o.c.key,t:T.id,sal,yrs:1+Math.floor(Math.random()*3)});room-=sal}
+    const pick=[];for(const o of opts){if(pick.length>=n)break;const st=fwSt(o.c.key),q=cnt[o.c.key]||0;
+      if(st?(o.g<2||q>=2):q+Object.keys((F.off||{})[o.c.key]||{}).length>=6)continue;pick.push(o)}
+    for(const o of pick){const sal=Math.min(room,Math.round(o.c.ask*(1+clamp(o.g*.025+rnd(0,.08)+(rk>=.5?.04:0),0,.3))/5000)*5000);if(sal<o.c.ask)continue;
+      out.push({key:o.c.key,t:T.id,sal,yrs:1+Math.floor(Math.random()*3)});cnt[o.c.key]=(cnt[o.c.key]||0)+1;room-=sal}
     const A=acadOf(T);if(A.lvl&&A.ids.length<ACSZ){const want=ACSZ-A.ids.length;const mainK=new Set(out.filter(b=>b.t===T.id).map(b=>b.key));
       const ps=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&!mainK.has('f:'+f.vid)).map(f=>[f,faMeta(f)]).sort((a,b)=>(b[1].pot-Math.max(0,b[1].age-21)*3)-(a[1].pot-Math.max(0,a[1].age-21)*3)).slice(0,want*3);
       for(const [f] of ps.sort(()=>Math.random()-.5).slice(0,want))out.push({key:'f:'+f.vid,t:T.id,sal:0,yrs:0,ac:true})}}
@@ -1941,35 +1958,60 @@ function aiBids(){const pool=fwCands();const out=[];
 // (Older preseason saves: academy players the AI signed before the window opened go back to the pool once, so they're bid on too.)
 function fwAI(){const F=S.fw;if(!fwOpen()||!FA.length)return[];
   if(F.k==='pre'&&F.wk===1&&!F.log.length&&!F.ac0){F.ac0=1;for(const T of Object.values(S.teams)){if(isHuman(T.id))continue;const A=acadOf(T);for(const id of A.ids.slice()){const p=S.players[id];if(p&&p.fa&&!p.dem)cutProspect(T.id,id)}}F.ai=null}
-  if(!F.ai)F.ai=aiBids().filter(b=>!(b.t&&F.bids[b.key]&&F.bids[b.key].t===b.t));return F.ai}
-const bidsOn=key=>fwOpen()?fwAI().filter(b=>b.key===key):[];
-const bidMini=key=>{const L=bidsOn(key).slice();const mine=S.fw&&S.fw.bids[key];if(mine&&mine.t===S.user)L.push({...mine,me:1});
+  if(!F.ai)F.ai=aiBids().concat(aiRaises()).filter(b=>!(b.t&&F.bids[b.key]&&F.bids[b.key].t===b.t));return F.ai}
+// How much a player likes an offer: the pay against his asking price, a spot in that team's top 5, the team's strength and the years.
+// A small fixed lean per team (the same every time) breaks ties. Shown to you as interest from 0 to 100.
+function fwScore(T,c,b){if(b.ac)return -1000;const g=fwGain(T,c);return b.sal/c.ask*100+(g>0?4+Math.min(6,g*1.5):0)+(teamOvr(T)-80)*.35+(b.yrs||1)*.4+seeded('fws'+c.key+T.id)()*2}
+// Interest: how good the deal is on its own, minus how far it trails the best offer. Only a standout deal reads near 100.
+const fwInt=(sc,best)=>sc<-500?5:clamp(Math.round(Math.min((sc-70)*1.25,100-(best-sc)*2.5)),1,100);
+// Is an offer still possible (budget, imports, roster room)? Returns the player a full AI team would cut, or null if it can't sign him.
+function fwValid(T,c,b){if(b.ac){const A=acadOf(T);return c.vid&&A.lvl&&A.ids.length<ACSZ?{}:null}
+  if(fwImp(T,c)&&importsOf(T)>=MAXIMP)return null;let room=capRoom(T),drop=null;
+  if(T.players.length>=ROSTERMAX){if(isHuman(T.id))return null;const core=coreOf(T),pk=coreBest(core).pick;drop=core.filter(x=>!pk.includes(x)&&!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0];if(!drop)return null;room+=((S.players[drop.id].con||{}).sal||0)}
+  return room>=b.sal?{drop}:null}
+// Every offer on a player right now: standing offers from earlier weeks, this week's AI bids and raises, and yours.
+function fwOffers(key){const F=S.fw;if(!F)return[];const m={};for(const [t,b] of Object.entries((F.off||{})[key]||{}))m[t]={key,t,...b,old:1};
+  for(const b of fwAI())if(b.key===key)m[b.t]={...b,raise:!!m[b.t]};const u=F.bids[key];if(u&&u.t===S.user)m[S.user]={key,...u,raise:!!m[S.user]};return Object.values(m)}
+// Offers with interest, best first.
+function fwRank(key){const c=fwCand(key);if(!c)return[];const r=fwOffers(key).map(b=>{const T=S.teams[b.t];const v=fwValid(T,c,b);const sc=v?fwScore(T,c,b):-2000;return{...b,sc,ok:!!v,drop:v&&v.drop}}).sort((a,b)=>b.sc-a.sc);const best=r.length?r[0].sc:0;for(const o of r)o.int=o.ok?fwInt(o.sc,best):0;return r}
+// AI teams with a standing offer on a mulling player, or in a bidding war, raise when they trail and still want him.
+function aiRaises(){const F=S.fw,out=[];for(const [key,st] of Object.entries(F.st||{})){const c=fwCand(key);if(!c)continue;const off=(F.off||{})[key]||{};
+  const sc=Object.entries(off).map(([t,b])=>[t,fwScore(S.teams[t],c,b)]).sort((a,b)=>b[1]-a[1]);if(!sc.length)continue;
+  for(const [t,b] of Object.entries(off)){if(isHuman(t)||b.ac)continue;const T=S.teams[t],mine=sc.find(x=>x[0]===t)[1],lead=sc[0][0]===t?(sc[1]?sc[1][1]:mine-5):sc[0][1];
+    if(sc[0][0]===t&&st.ph!=='war')continue;const id=identOf(T),x=identMod(T);
+    if(Math.random()>(.55+(id==='buy'?.2:0)+(x==='allin'?.2:0)))continue;
+    const g=fwGain(T,c),cap=c.ask*(1.3+Math.min(.2,g*.03)+(id==='buy'?.1:0)+(x==='allin'?.15:0)+(id==='sell'?-.15:0));
+    const sal=Math.round(Math.min(cap,capRoom(T)+(fwValid(T,c,b)&&fwValid(T,c,b).drop?((S.players[fwValid(T,c,b).drop.id].con||{}).sal||0):0),b.sal+(lead-mine+rnd(1,4))/100*c.ask)/5000)*5000;
+    if(sal>b.sal&&sal>=c.ask)out.push({key,t,sal,yrs:b.yrs})}}return out}
+const bidsOn=key=>fwOpen()?fwOffers(key).filter(b=>b.t!==S.user):[];
+const bidMini=key=>{const L=fwOpen()?fwOffers(key).map(b=>b.t===S.user?{...b,me:1}:b):[];
   L.sort((a,b)=>(b.me?1:0)-(a.me?1:0)||(a.ac?1:0)-(b.ac?1:0)||b.sal-a.sal);
   const row=b=>`<div class="fbr${b.me?' me':''}${b.ac?' ac':''}" title="${esc(S.teams[b.t].name)}: ${b.ac?'academy offer':money(b.sal)+' · '+b.yrs+' yr'+(b.yrs>1?'s':'')}">${mini(b.t)}<span>${b.me?'You':esc(S.teams[b.t].short)}</span><b>${b.ac?'Acad':money(b.sal)}</b></div>`;
   const body=!L.length?'<div class="fbr tbd"><span>No bids</span></div>':L.map(row).join('')+(L.length===1?'<div class="fbr blank"></div>':'');
-  if(L.length<=2)return `<div class="bm fbx${L.length?'':' none'}">${body}</div>`;
+  const st=fwSt(key),tag=st?`<div class="fbst ${st.ph}">${st.ph==='war'?'Bidding war':'Mulling'}</div>`:'';
+  if(L.length<=2)return `<div class="fbwrap">${tag}<button type="button" class="bm fbx fbbtn${L.length?'':' none'}" data-fwoff="${esc(key)}" title="See every offer and the player's interest">${body}</button></div>`;
   // Three or more bids: the box stays two rows tall (top bid, then the next teams' logos); click it to open every offer in full.
   const nx=L.slice(1,4),extra=L.length-1-nx.length;
-  return `<div class="sdd fbd"><div class="fbs"><div class="bm fbx">${row(L[0])}<div class="fbr more"><span class="fst">${nx.map(b=>mini(b.t)).join('')}</span><span>${extra>0?'+'+extra:''}</span><b>${L.length} ▾</b></div></div></div><div class="sddm fbdm"><div class="fbdh"><span>All offers</span><span>${L.length} teams</span></div><div class="bm">${L.map(b=>`<div class="fbr${b.me?' me':''}${b.ac?' ac':''}">${mini(b.t)}<span>${b.me?'You':esc(S.teams[b.t].name)}</span><i>${b.ac?'':b.yrs+' yr'+(b.yrs>1?'s':'')}</i><b>${b.ac?'Acad':money(b.sal)}</b></div>`).join('')}</div></div></div>`};
+  return `<div class="fbwrap">${tag}<div class="sdd fbd"><div class="fbs"><div class="bm fbx fbbtn" data-fwoff="${esc(key)}" role="button" tabindex="0">${row(L[0])}<div class="fbr more"><span class="fst">${nx.map(b=>mini(b.t)).join('')}</span><span>${extra>0?'+'+extra:''}</span><b>${L.length} ▾</b></div></div></div><div class="sddm fbdm"><div class="fbdh"><span>All offers</span><span>${L.length} teams</span></div><div class="bm">${L.map(b=>`<div class="fbr${b.me?' me':''}${b.ac?' ac':''}">${mini(b.t)}<span>${b.me?'You':esc(S.teams[b.t].name)}</span><i>${b.ac?'':b.yrs+' yr'+(b.yrs>1?'s':'')}</i><b>${b.ac?'Acad':money(b.sal)}</b></div>`).join('')}</div></div></div></div>`};
 const bidChips=key=>{const L=bidsOn(key).slice().sort((a,b)=>(b.ac?0:b.sal)-(a.ac?0:a.sal));return L.length?`<div class="fwo" title="Other teams' bids this week">${L.map(b=>`<span title="${esc(S.teams[b.t].name)}: ${b.ac?'academy offer':money(b.sal)+' · '+b.yrs+' yr'+(b.yrs>1?'s':'')}">${mini(b.t)}${b.ac?'Acad':money(b.sal)}</span>`).join('')}</div>`:''};
-function resolveWeek(){if(!fwOpen())return;const F=S.fw;const bids=fwAI().slice();for(const [key,b] of Object.entries(F.bids))bids.push({key,...b});
-  const by={};for(const b of bids)(by[b.key]=by[b.key]||[]).push(b);
-  const keys=Object.keys(by).map(k=>[k,fwCand(k)]).filter(x=>x[1]).sort((a,b)=>b[1].o-a[1].o);const items=[];
-  for(const [key,c0] of keys){const c=fwCand(key);if(!c)continue;
-    const offers=by[key].map(b=>{const T=S.teams[b.t];
-      if(b.ac){const A=acadOf(T);if(!c.vid||!A.lvl||A.ids.length>=ACSZ)return null;return{...b,sc:-1000+rnd(0,2)}}
-      if(fwImp(T,c)&&importsOf(T)>=MAXIMP)return null;
-      let room=capRoom(T),full=T.players.length>=ROSTERMAX,drop=null;
-      if(full){if(isHuman(T.id))return null;const core=coreOf(T),pk=coreBest(core).pick;drop=core.filter(x=>!pk.includes(x)&&!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0];if(!drop)return null;room+=((S.players[drop.id].con||{}).sal||0)}
-      if(room<b.sal)return null;const g=fwGain(T,c);
-      return{...b,drop,g,sc:b.sal/c.ask*100+(g>0?4+Math.min(6,g*1.5):0)+(teamOvr(T)-80)*.35+b.yrs*.4+rnd(0,2)}}).filter(Boolean);
-    const youBid=by[key].some(b=>b.t===S.user);
-    if(!offers.length){if(youBid)items.push({n:c.name,o:c.o,t:null,you:'void'});continue}
-    offers.sort((a,b)=>b.sc-a.sc);const w=offers[0],T=S.teams[w.t];
+function resolveWeek(){if(!fwOpen())return;const F=S.fw;F.off=F.off||{};F.st=F.st||{};F.am=F.am||{};
+  const keys=[...new Set(fwAI().map(b=>b.key).concat(Object.keys(F.bids),Object.keys(F.off)))].map(k=>[k,fwCand(k)]).filter(x=>x[1]).sort((a,b)=>b[1].o-a[1].o);const items=[],last=F.wk>=F.n;
+  const R={};for(const [key] of keys)R[key]=fwRank(key);
+  for(const [key] of keys){const c=fwCand(key);if(!c)continue;const all=R[key],offers=all.filter(o=>o.ok);const youBid=all.some(b=>b.t===S.user);const st=F.st[key];
+    const clear=offers.length===1||(offers.length>1&&offers[0].sc-offers[1].sc>=6)||(offers.length&&offers[0].ac);
+    if(!offers.length){delete F.off[key];delete F.st[key];if(youBid)items.push({n:c.name,o:c.o,t:null,you:'void'});continue}
+    // Not decided yet: several close offers start him mulling, and a mulling player who still can't choose goes to a bidding war between the top 2.
+    if(!clear&&!last&&!(st&&st.ph==='war')){const top=st&&st.ph==='mull'?offers.slice(0,2):offers;
+      F.st[key]={ph:st&&st.ph==='mull'?'war':'mull',teams:top.map(o=>o.t)};F.off[key]=Object.fromEntries(top.map(o=>[o.t,{sal:o.sal,yrs:o.yrs}]));
+      if(!st)F.am[key]=Math.min(1.6,fwAm(key)*1.1);
+      items.push({n:c.name,o:c.o,t:null,ph:F.st[key].ph,teams:top.map(o=>o.t),k:offers.length,you:youBid?F.st[key].ph:null});continue}
+    delete F.off[key];delete F.st[key];const w=offers[0],T=S.teams[w.t];
     if(w.ac){const ok=signAcad(T.id,c.vid);items.push({n:c.name,id:ok?faId(c.vid):null,o:c.o,t:ok?T.id:null,ac:true,k:offers.length,you:youBid?(ok&&w.t===S.user?'won':ok?'lost':'void'):null,ys:0});continue}
     if(w.drop)releaseAny(T.id,w.drop.id);const id=signCand(T.id,c,w.sal,w.yrs);if(!id){if(youBid)items.push({n:c.name,o:c.o,t:null,you:'void'});continue}
     if(!isHuman(T.id))T.starters=bestFive(T);else if(T.starters.length<5)T.starters.push(id);T.chem=clamp(T.chem*.93,0,2.5);
-    items.push({n:c.name,id,o:c.o,t:T.id,sal:w.sal,yrs:w.yrs,k:offers.length,you:youBid?(w.t===S.user?'won':'lost'):null,ys:youBid?by[key].find(b=>b.t===S.user).sal:null})}
+    const yb=all.find(b=>b.t===S.user);items.push({n:c.name,id,o:c.o,t:T.id,sal:w.sal,yrs:w.yrs,k:offers.length,war:st&&st.ph==='war',you:youBid?(w.t===S.user?'won':'lost'):null,ys:yb?yb.sal:null})}
+  // Nobody bid: his asking price drops 10% for next week.
+  if(!last){const hit=new Set(keys.map(x=>x[0]));for(const c of fwCands())if(!hit.has(c.key)&&!F.st[c.key])F.am[c.key]=Math.max(.7,fwAm(c.key)*.9)}
   F.log.push({wk:F.wk,items});F.bids={};F.ai=null;F.wk++;if(F.wk>F.n)closeFW()}
 // When the window closes, AI teams still short of 5 sign the best player they can afford, and budgets lock for the season.
 function closeFW(){const F=S.fw;if(!F||F.done)return;F.done=true;F.bids={};aiFillShort();
@@ -2257,13 +2299,13 @@ function fwPanel(where){const F=S.fw,T=S.teams[S.user];if(!fwOpen())return'';con
   const dots=Array.from({length:F.n},(_,i)=>`<i class="${i+1<F.wk?'done':i+1===F.wk?'on':''}">Week ${i+1}</i>`).join('');
   const bidRows=mine.map(([k,b])=>{const c=fwCand(k);if(!c)return'';const imp=fwImp(T,c);return `<div class="fwb"><span><b>${esc(c.name)}</b><small>${esc(c.r)} · ${dovN(c.o)} OVR${imp?' · Import':''}</small></span><span class="note">Asks ${money(c.ask)}</span><b>${b.ac?'Academy offer':`${money(b.sal)} · ${b.yrs} yr${b.yrs>1?'s':''}`}</b><button class="edit" data-bidx="${esc(k)}">Withdraw</button></div>`}).join('');
   const res=F.log.flatMap(l=>l.items.map(x=>({...x,wk:l.wk})));const yours=res.filter(x=>x.you);const last=F.log[F.log.length-1];
-  const youTxt=x=>x.you==='won'?`<span class="fwy w">${x.ac?'Joined your academy':'Signed with you'}</span>`:x.you==='lost'?`<span class="fwy l">Chose ${esc(S.teams[x.t].short)}${x.ac?' academy':` · ${money(x.sal)}${x.ys?` vs your ${money(x.ys)}`:' over your academy offer'}`}</span>`:`<span class="fwy l">Your bid was no longer valid</span>`;
+  const youTxt=x=>x.you==='mull'?`<span class="fwy">Mulling ${x.k} offers · raise yours this week</span>`:x.you==='war'?`<span class="fwy">Bidding war vs ${esc(x.teams.filter(t=>t!==S.user).map(t=>S.teams[t].short).join(', '))} · final offer this week</span>`:x.you==='won'?`<span class="fwy w">${x.ac?'Joined your academy':'Signed with you'}</span>`:x.you==='lost'?`<span class="fwy l">Chose ${esc(S.teams[x.t].short)}${x.ac?' academy':` · ${money(x.sal)}${x.ys?` vs your ${money(x.ys)}`:' over your academy offer'}`}</span>`:`<span class="fwy l">Your bid was no longer valid</span>`;
   const sig=last?last.items.filter(x=>x.t).slice(0,10).map(x=>`<div class="fwr">${mini(x.t)}<b>${esc(S.teams[x.t].short)}</b><span>${x.id?pLink(x.id,esc(x.n)):esc(x.n)} <small>${dovN(x.o)} OVR</small></span><small>${x.ac?'Academy':`${money(x.sal)} · ${x.yrs} yr${x.yrs>1?'s':''}`}${x.k>1?` · ${x.k} offers`:''}</small></div>`).join(''):'';
   return `<div class="panel fwp"><div class="fwh"><div><span class="rlab">${F.k==='pre'?'Preseason':'Offseason'} free agency</span><h2>Week ${F.wk} of ${F.n}</h2></div><div class="fwd">${dots}</div></div>
-  <p class="note">Bid on free agents from the Free agents page. When the week ends, every player with offers signs with the best one. Players weigh the money against their asking salary, whether they'd be in that team's top 5, and how strong the team is. A top 5 needs one Duelist, Initiator, Controller and Sentinel, and the fifth can be any role; a 6th man doesn't count. While free agency is open you can open or close your academy and move players in and out of it, and your budget isn't locked until it ends.${F.k==='pre'?' Playing your first Kickoff match ends free agency.':''}</p>
+  <p class="note">Bid on free agents from the Free agents page, and click a player's offers to see every bid and his interest in each. When the week ends, a player signs if one offer is clearly ahead. If it's close he mulls for a week (any team can bid or raise, and his price goes up 10%), and if it's still close the top 2 teams go to a bidding war in the next week. Players with no offers drop their price 10% a week. Players weigh the money against their asking salary, whether they'd be in that team's top 5, and how strong the team is. A top 5 needs one Duelist, Initiator, Controller and Sentinel, and the fifth can be any role; a 6th man doesn't count. While free agency is open you can open or close your academy and move players in and out of it, and your budget isn't locked until it ends.${F.k==='pre'?' Playing your first Kickoff match ends free agency.':''}</p>
   <div class="lbl">Your bids · ${mine.length} · ${money(fwCommit(S.user))} committed of ${money(Math.max(0,capRoom(T)))} room</div>${bidRows||'<p class="note" style="margin:4px 0 0">No bids yet.</p>'}
   ${(()=>{const all=fwAI(),ai=all.filter(b=>!b.ac),nac=all.length-ai.length;const by={};for(const b of ai)(by[b.key]=by[b.key]||[]).push(b);const ks=Object.keys(by).map(k=>[k,fwCand(k)]).filter(x=>x[1]).sort((a,b)=>b[1].o-a[1].o);
-    return ks.length?`<div class="lbl">Other teams' roster bids this week · ${ai.length} on ${ks.length} player${ks.length>1?'s':''}${nac?` · plus ${nac} academy offers`:''}</div><div class="fwrs">${ks.slice(0,12).map(([k,c])=>`<div class="fwr fwq"><span><b>${esc(c.name)}</b> <small>${esc(c.r)} · ${dovN(c.o)} OVR · asks ${money(c.ask)}</small></span>${bidChips(k).replace(/<span[^>]*>(<img[^>]*>)?Acad<\/span>/g,'')}</div>`).join('')}</div>${ks.length>12?`<p class="note" style="margin:6px 0 0">${ks.length-12} more on the list below.</p>`:''}`:`<p class="note">No other team has made a roster bid this week${nac?` (${nac} academy offers are out)`:''}.</p>`})()}
+    return ks.length?`<div class="lbl">Other teams' roster bids this week · ${ai.length} on ${ks.length} player${ks.length>1?'s':''}${nac?` · plus ${nac} academy offers`:''}</div><div class="fwrs">${ks.slice(0,12).map(([k,c])=>`<div class="fwr fwq fwck" data-fwoff="${esc(k)}" role="button" tabindex="0" title="See every offer and his interest"><span><b>${esc(c.name)}</b> <small>${esc(c.r)} · ${dovN(c.o)} OVR · asks ${money(c.ask)}</small></span>${bidChips(k).replace(/<span[^>]*>(<img[^>]*>)?Acad<\/span>/g,'')}${(st=>st?`<i class="fbsi ${st.ph}">${st.ph==='war'?'Bidding war':'Mulling'}</i>`:'')(fwSt(k))}</div>`).join('')}</div>${ks.length>12?`<p class="note" style="margin:6px 0 0">${ks.length-12} more on the list below.</p>`:''}`:`<p class="note">No other team has made a roster bid this week${nac?` (${nac} academy offers are out)`:''}.</p>`})()}
   ${yours.length?`<div class="lbl">Your results</div>${yours.slice(-6).reverse().map(x=>`<div class="fwb"><span><b>${esc(x.n)}</b><small>Week ${x.wk}</small></span>${youTxt(x)}</div>`).join('')}`:''}
   ${sig?`<div class="lbl">Signed in week ${last.wk}</div><div class="fwrs">${sig}</div>`:''}
   <div class="actions">${where!=='fa'?'<button data-tab="fa">Open free agents</button>':''}<button class="pri" data-act="fwnext">End week ${F.wk}${F.wk>=F.n?' and close free agency':''}</button><button data-act="fwend">Skip to the end of free agency</button></div></div>`}
@@ -3337,7 +3379,9 @@ function renderLeagueShell(){
 let renId=null;
 app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('input[data-bida]')){e.preventDefault();const b=e.target.closest('.fwcu');const x=b&&b.querySelector('[data-bidc]');if(x)x.click()}});
 app.addEventListener('click',e=>{
-  if(e.target.classList&&e.target.classList.contains('modal')){SHOWPROF=false;PENDAV=null;render();return}
+  if(e.target.classList&&e.target.classList.contains('modal')){SHOWPROF=false;PENDAV=null;FWOFF=null;render();return}
+  {const fo=e.target.closest('[data-fwoff]');if(fo&&S){FWOFF=fo.dataset.fwoff;render();return}}
+  if(e.target.closest('[data-act="cfwoff"]')&&e.target.closest('button')){FWOFF=null;render();return}
   const pr=e.target.closest('[data-prof]');if(pr&&S){e.preventDefault();const [k,...r]=pr.dataset.prof.split(':');const id=r.join(':');if((k==='t'&&S.teams[id])||(k==='p'&&S.players[id])||(k==='f'&&FAMAP.has(id))){PSTACK.push({prof:VIEWP,msel:MSEL,tab:S.tab,y:window.scrollY||0});VIEWP={k,id};render();window.scrollTo(0,0)}return}
   const mc=e.target.closest('[data-match]');if(mc&&S){if(!MSEL)MRETY=VIEWP?0:window.scrollY||0;MRET=S.tab==='home'&&!VIEWP?'home':MSEL?MRET:null;VIEWP=null;const [ev,m]=mc.dataset.match.split('|');const E=S.events[ev],M=E&&E.m[m];if(M&&(M.res||(src(E,M.a)&&src(E,M.b)))){MSEL={ev,m};MTAB=0;S.tab='event';render();window.scrollTo(0,0)}return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -3378,7 +3422,7 @@ app.addEventListener('click',e=>{
   if(d.bidc&&S&&S.user){const sel=b.closest('.sddm');const y=sel&&sel.querySelector('input[data-bidy]:checked'),a=sel&&sel.querySelector('input[data-bida]');const k=d.bidc,c=fwCand(k),v=Math.round((+(a&&a.value)||0)*1000);if(!c||!(v>=c.ask)){if(a){a.setCustomValidity('Bid at least '+money(c?c.ask:0));a.reportValidity();a.setCustomValidity('')}return}fwBid(k,1,y?+y.value:2,v);save();render();return}
   if(d.bid&&S&&S.user){const [k,m]=d.bid.split('|');const sel=b.closest('.sddm');const y=sel&&sel.querySelector('input[data-bidy]:checked');fwBid(k,+m,y?+y.value:2);save();render();return}
   if(d.bidac&&S&&S.user){fwBidAc(d.bidac);save();render();return}
-  if(d.bidx&&S&&S.fw){delete S.fw.bids[d.bidx];save();render();return}
+  if(d.bidx&&S&&S.fw){delete S.fw.bids[d.bidx];const o=S.fw.off&&S.fw.off[d.bidx];if(o)delete o[S.user];save();render();return}
   if(d.signp&&S&&S.user){const q=S.players[d.signp];if(signPro(S.user,d.signp,2)&&q)logMove(S.user,'pro',q.name,null,null,q.id);save();render();return}
   if(d.msub){MSUB=['p','r'].includes(d.msub)?d.msub:'o';render();return}
   if(d.mrnd){MRND=String(d.mrnd);render();return}
