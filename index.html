@@ -1020,6 +1020,9 @@ function promoteProspect(tid,pid){const T=S.teams[tid],A=acadOf(T),p=S.players[p
 // (the rate falls by e every ACB points above 60), and easing off further as the player nears his potential.
 // By the high 80s a stage adds only a fraction of a point, and the 90s are almost flat.
 const ACGROW=1.0,ACB=15;
+// Academy cap: in the academy a player's growth slows from 71 and stops at 74 (ACCAP). Anyone already above it keeps his
+// overall but doesn't grow. Potential is untouched: he grows normally again once promoted.
+const ACCAP=74,acCapF=o=>o>=ACCAP?0:o>=ACCAP-3?(ACCAP-o)/4:1,inAcadNow=p=>!!(p&&p.acad&&!p.team);
 const acRate=(o,gap,age)=>(ACGROW+(age<=18?.15:0))*Math.exp(-(o-60)/ACB)*(1-Math.exp(-gap/3));
 // Called at the end of every stage: each prospect grows toward potential, faster in a better academy.
 // Growth is set in displayed OVR: up to about +1 per stage (+5 a season) for a young prospect far from his potential,
@@ -1028,11 +1031,11 @@ const acAgeF=a=>a<=18?1.2:a<=20?1:a<=22?.8:a<=24?.5:.25;
 function growAcademies(){for(const T of Object.values(S.teams)){const A=T.acad;if(!A||!A.lvl)continue;fillAcad(T.id);const g=ACAD[A.lvl].g;
   for(const id of A.ids){const p=S.players[id];if(!p)continue;const o=ovr(p),d0=dov(p),gap=dpot(p)-d0;if(gap<=0)continue;
     const [b,a,u]=devPct(p),dev=(b*1.35+a*1+u*.4)/100;
-    const want=.8*g*ACGROW*acAgeF(p.age??20)*(1-Math.exp(-gap/6))*dev;
+    if(d0>=ACCAP)continue;const want=.8*g*ACGROW*acAgeF(p.age??20)*(1-Math.exp(-gap/6))*dev*acCapF(d0);
     const e=eovr(p),slope=Math.max(.3,dO(e+1)-dO(e));const d=want/slope;
     // Each attribute grows by d on average (random rounding keeps small gains small instead of rounding them up).
     for(const [k] of ATTRS){const x=Math.max(0,d+rnd(-.5,.5));p[k]=clamp(p[k]+Math.floor(x)+(Math.random()<x%1?1:0),20,97)}
-    while(dov(p)>dpot(p)){const k=ATTRS[Math.floor(Math.random()*ATTRS.length)][0];p[k]--}
+    while(dov(p)>dpot(p)||dov(p)>Math.max(ACCAP,d0)){const k=ATTRS[Math.floor(Math.random()*ATTRS.length)][0];p[k]--}
     p.acg=(p.acg||0)+dov(p)-d0}}}
 const money=v=>v>=1e6?'$'+(v/1e6).toFixed(2).replace(/0$/,'')+'M':'$'+(v%1000&&v<1e5?(v/1000).toFixed(1):Math.round(v/1000))+'k';
 // Potential tops out at 92: anything above 87 is squeezed (each point above 87 counts half), so only the very best prospects reach 91-92.
@@ -1520,6 +1523,7 @@ function beginOffseason(){
     // players who boom reach their peak sooner.
     if(dt==='bust')p.dp=Math.max(od,p.dp-2);
     if(d>0)d=Math.min(d*clamp((97-od)/14,.2,1),Math.max(0,p.dp-od)+.4);
+    if(d>0&&inAcadNow(p))d=Math.min(d*acCapF(od),Math.max(0,ACCAP-od));
     // Then this season's stats move next season's odds: every 0.01 of rating above or below 1.00 (8+ maps) shifts the boom
     // chance by about 0.4 points (up to ±8), mostly against the bust chance. The new odds stick.
     let bbd=0;if(rt!=null){const [b0,a0,u0]=devPct(p);bbd=Math.round(clamp((rt-1)*40,-8,8)*Math.min(1,st.m/20));
@@ -2163,7 +2167,10 @@ function aiPromoteAcad(){const pool=fwCands();
         const g=coreBest(core.concat({o:ovr(p),r:p.role,ag:p.ag})).v-base;if(g<min)continue;const v=g-sal/150000;if(!ab||v>ab.v)ab={id,v,p}}
       if(!ab||ab.v<fb)break;
       if(bench)releaseAny(T.id,bench.id);
-      if(!promoteProspect(T.id,ab.id))break;logMove(T.id,'promote',ab.p.name,bench?S.players[bench.id].name:null,null,ab.id,bench?bench.id:null);T.starters=bestFive(T)}}}
+      if(!promoteProspect(T.id,ab.id))break;logMove(T.id,'promote',ab.p.name,bench?S.players[bench.id].name:null,null,ab.id,bench?bench.id:null);T.starters=bestFive(T)}
+    // A prospect stuck at the academy cap with real potential (80+) is called up to the bench to keep growing, if there's a free roster spot and budget.
+    if(T.players.length<ROSTERMAX){const c=A.ids.map(id=>S.players[id]).filter(p=>p&&dov(p)>=ACCAP-1&&dpot(p)>=80&&(!isImport(p,T)||importsOf(T)<MAXIMP)&&(demCon(p)?0:rookieSal(eovr(p)))<=capRoom(T)).sort((a,b)=>dpot(b)-dpot(a))[0];
+      if(c&&promoteProspect(T.id,c.id)){logMove(T.id,'promote',c.name,null,null,c.id);T.starters=bestFive(T)}}}}
 // Offseason retooling: AI teams cut players who didn't perform (under 0.90 rating over 15+ maps), even under contract,
 // and teams that finished in the bottom part of their region also drop their weakest starter. Up to 2 cuts (3 for the worst).
 function aiRetool(){for(const T of Object.values(S.teams)){if(isHuman(T.id))continue;const rk=regRank(T),cap=rk>=.75?3:2;let n=0;
@@ -3076,7 +3083,7 @@ function acadHtml(T){const A=acadOf(T),L=ACAD[A.lvl],open=acadOpen(),full=T.play
       <td class="ract"><button class="edit" data-acp="${id}" ${can?'':'disabled'} title="${impX?`Import limit reached (${MAXIMP}/${MAXIMP}): release an import first`:full?'Main roster is full':can?(dc?'Back to the main roster on his current contract':''):'Not enough budget left'}">${impX?'Import limit':dc?`Move up · ${money(dc.sal)}`:`Promote · ${money(sal)}`}</button><button class="edit" data-acr="${id}">Cut</button></td></tr>`}).join('')
     +(A.lvl?Array.from({length:L.sl-A.ids.length},()=>`<tr class="open"><td colspan="9"><span class="note">Open slot</span> <button class="edit" data-tab="fa">Sign from free agents</button> <button class="edit" data-act="acfill">${fwOpen()?'Make offers for me':'Fill for me'}</button>${T.players.filter(id=>!sendDownWhy(T,id)).map(id=>`<button class="edit" data-sdn="${id}" title="Send this bench player down. He keeps his contract.">Send down ${esc(S.players[id].name)}</button>`).join(' ')}</tr>`).join(''):'');
   return `<h3 class="mlbl" style="margin-top:22px">Academy${A.lvl?'':' · Off'}</h3>
-  <div class="panel"><p class="note" style="margin-top:0">Sign up to ${ACSZ} players from the free agent pool into your academy (choose Academy slot in a player's Sign menu on the Free agents page). Each slot costs ${money(ACPP)} of your budget, ${money(ACPP*ACSZ)} in total, and the academy must have ${ACSZ} players: any open slots are filled with the best young free agents in your region when a stage ends. Academy players develop toward their potential after every stage. Promote one onto a 2-year rookie deal at 60% of their asking salary, or cut them back to free agency. You can also send a benched main roster player down into an open slot with <b>To academy</b> on the roster: he keeps his contract and develops here until you move him back up. ${open?'You can open or close the academy now.':'You can open or close the academy in the preseason or offseason.'}</p>
+  <div class="panel"><p class="note" style="margin-top:0">Sign up to ${ACSZ} players from the free agent pool into your academy (choose Academy slot in a player's Sign menu on the Free agents page). Each slot costs ${money(ACPP)} of your budget, ${money(ACPP*ACSZ)} in total, and the academy must have ${ACSZ} players: any open slots are filled with the best young free agents in your region when a stage ends. Academy players develop toward their potential after every stage, but only up to ${ACCAP} OVR: growth slows from ${ACCAP-3} and stops at ${ACCAP} until you promote them. Promote one onto a 2-year rookie deal at 60% of their asking salary, or cut them back to free agency. You can also send a benched main roster player down into an open slot with <b>To academy</b> on the roster: he keeps his contract and develops here until you move him back up. ${open?'You can open or close the academy now.':'You can open or close the academy in the preseason or offseason.'}</p>
   <div class="aclvs">${lv}</div>
   ${A.lvl?`<div class="mteam" style="margin-top:12px"><div class="scroll"><table class="mtab rtab"><thead><tr><th class="pc">Prospect</th><th>Role</th><th>Agents</th><th class="n">Age</th><th class="n">OVR</th><th class="n" title="Potential">POT</th><th class="n" title="OVR gained this season">Growth</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`:''}</div>`}
 function viewRoster(){
