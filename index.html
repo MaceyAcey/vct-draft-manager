@@ -1646,7 +1646,7 @@ function injectRookies(s){if(!FAREADY)return;FA=FA.concat(FAHID).filter(f=>!f.rk
 // Qualifier free agents develop too: each offseason the young ones grow toward their potential (a few boom, a few stall)
 // and players past 27 slowly decline, so new talent rises through the pool. Each player's total change is kept in the save
 // (S.fad, in attribute points) and put back on the base data whenever the pool is loaded.
-function faApplyDev(s){const fad=s&&s.fad;if(!fad)return;for(const f of FA){if(f.rk)continue;const dl=fad[f.vid];if(!dl&&!f._b0)continue;
+function faApplyDev(s){const fad=(s&&s.fad)||{};for(const f of FA){if(f.rk)continue;const dl=fad[f.vid];if(!dl&&!f._b0)continue;
   if(!f._b0){f._b0={};for(const [k] of ATTRS)if(f[k]!=null)f._b0[k]=f[k]}
   for(const k in f._b0)f[k]=clamp(f._b0[k]+(dl||0),20,95);f.ovr=ovr(f)}}
 function faDev(){S.fad=S.fad||{};const y=SYEAR();
