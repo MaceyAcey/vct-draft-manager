@@ -307,7 +307,7 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .hrg{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .hrw{display:flex;align-items:center;gap:10px;min-width:0}.hrw>div{display:grid;gap:2px;min-width:0}.hrw b{font:700 15px Archivo,sans-serif}.hrw small{font-size:12px;color:var(--mute)}
 .hrc .hmvp{background:rgba(0,0,0,.25)}.hrc .hmvp em{color:var(--mute)}
-.hcabp{display:grid;gap:0;padding:6px 14px}.hcr{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.hcr:last-child{border:0}.hcn{width:18px;color:var(--mute);font-size:12px;font-weight:700;text-align:right}.hct{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.hcabp{display:grid;gap:0;padding:6px 14px;max-height:372px;overflow-y:auto;align-content:start;scrollbar-width:thin;scrollbar-color:#3a3a40 transparent}.hcabp::-webkit-scrollbar{width:6px}.hcabp::-webkit-scrollbar-thumb{background:#3a3a40;border-radius:6px}.hcr{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.hcr:last-child{border:0}.hcn{width:18px;color:var(--mute);font-size:12px;font-weight:700;text-align:right}.hct{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .htr{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--card2);color:#cfd4e3;white-space:nowrap}.htr.c{background:rgba(242,193,78,.16);color:#ffcf6b}.htr.m{background:rgba(215,243,74,.12);color:var(--acc)}
 /* Standard dropdown: give every new <select> class="dd" */
 .dd{appearance:none;-webkit-appearance:none;min-height:38px;height:38px;font-size:13px;font-weight:700;padding:6px 34px 6px 12px;border-radius:9px;border:1px solid var(--line);background:var(--card2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c9cdd8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;color:var(--ink);cursor:pointer;transition:border-color .15s}.dd:hover{border-color:#3a3a40}.dd option{background:var(--card2);color:var(--ink);font-weight:500}
@@ -1493,8 +1493,8 @@ function viewHistory(){backfillHist();const H=S.hist.slice();
   // Trophy cabinet and MVP leaders across all seasons
   const tro={},mv={};for(const h of H){if(h.w){const t=tro[h.w]=tro[h.w]||{c:0,m:0,r:0};h.f==='champs'?t.c++:h.k==='intl'?t.m++:t.r++}if(h.mvp){const x=mv[h.mvp.pid]=mv[h.mvp.pid]||{n:h.mvp.n,f:h.mvp.f,c:0};x.c++}}
   for(const p of S.past||[])if(!H.some(h=>h.y===p.y)){for(const [k,id] of [['c',p.champ],['m',p.m1],['m',p.m2]])if(id){const t=tro[id]=tro[id]||{c:0,m:0,r:0};t[k]++}}
-  const tl=Object.entries(tro).filter(([id])=>tn(id)).sort((a,b)=>b[1].c-a[1].c||b[1].m-a[1].m||b[1].r-a[1].r).slice(0,8);
-  const ml=Object.entries(mv).sort((a,b)=>b[1].c-a[1].c).slice(0,8);
+  const tl=Object.entries(tro).filter(([id])=>tn(id)).sort((a,b)=>b[1].c-a[1].c||b[1].m-a[1].m||b[1].r-a[1].r);
+  const ml=Object.entries(mv).sort((a,b)=>b[1].c-a[1].c);
   const tro1=(n,cls,l)=>n?`<span class="htr ${cls}" title="${l}">${n}× ${l}</span>`:'';
   const cab=tl.length?`<div class="pgrid"><div><h3 class="mlbl">Trophy cabinet</h3><div class="panel hcabp">${tl.map(([id,t],i)=>`<div class="hcr"><span class="hcn">${i+1}</span>${tm(id)}<span class="hct">${tro1(t.c,'c','Champions')}${tro1(t.m,'m','Masters')}${tro1(t.r,'r','Regional')}</span></div>`).join('')}</div></div>
     <div><h3 class="mlbl">Most MVP awards</h3><div class="panel hcabp">${ml.map(([pid,x],i)=>`<div class="hcr"><span class="hcn">${i+1}</span><span class="mpn">${flag(x.f)}${S.players[pid]?pLink(pid,`<b>${esc(x.n)}</b>`):`<b>${esc(x.n)}</b>`}</span><span class="hct"><span class="htr m">${x.c} MVP${x.c>1?'s':''}</span></span></div>`).join('')||'<p class="note" style="margin:0">None yet</p>'}</div></div></div>`:'';
