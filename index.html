@@ -951,11 +951,15 @@ function signAcad(tid,v){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||
   const fm=faMeta(f),id=faId(f.vid);const old=S.players[id];
   if(old){old.team=null;old.acad=tid;old.from=f.reg}else S.players[id]={id,team:null,acad:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.dp!=null?{dp:f.dp}:{})};
   const q=S.players[id];if(q.age==null){q.age=fm.age;q.pot=fm.pot}q.con=null;q.acg=0;q.since=SYEAR();A.ids.push(id);logMove(tid,'acsign',q.name,null,null,id);return true}
+// Released tier 1 players can also take an academy offer if they're 23 or younger, or 74 OVR or lower.
+const proAcOk=p=>!!p&&((p.age??24)<=23||dovN(ovr(p))<=74);
+function signAcadPro(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||p.acad||!proAcOk(p))return false;const A=acadOf(T);if(!A.lvl||A.ids.length>=ACSZ)return false;
+  p.acad=tid;p.dem=true;p.con=null;p.acg=0;p.since=SYEAR();A.ids.push(pid);logMove(tid,'acsign',p.name,null,null,pid);return true}
 // Empty academy slots are filled with the best young unsigned qualifier players in the region when a stage ends.
 function fillAcad(tid){const T=S.teams[tid],A=acadOf(T);if(!A.lvl)return;let g=0;
   while(A.ids.length<ACSZ&&g++<ACSZ){const f=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)).map(f=>[f,faMeta(f)]).sort((a,b)=>(b[1].pot-Math.max(0,b[1].age-21)*3)-(a[1].pot-Math.max(0,a[1].age-21)*3))[0];if(!f||!signAcad(tid,f[0].vid))break}}
 function setAcad(tid,lvl){const T=S.teams[tid],A=acadOf(T);lvl=clamp(+lvl||0,0,1);if(lvl===A.lvl||!acadOpen())return false;
-  if(!lvl){for(const id of A.ids){const p=S.players[id];if(!p)continue;if(p.fa){p.acad=null}else delete S.players[id]}A.ids=[]}if(payroll(T)-acadCost(T)+ACAD[lvl].c>budget(T))return false;
+  if(!lvl){for(const id of A.ids){const p=S.players[id];if(!p)continue;if(p.fa||p.dem){p.acad=null;delete p.dem}else delete S.players[id]}A.ids=[]}if(payroll(T)-acadCost(T)+ACAD[lvl].c>budget(T))return false;
   A.lvl=lvl;return true}
 // A bench player from the main roster can be sent down into an open academy slot. He keeps his contract (it stays on the budget)
 // and develops with the academy; moving him back up restores that contract. p.dem marks a sent-down player.
@@ -1979,9 +1983,9 @@ function fwBidWhy(T,c,sal){if(!c)return'Already signed';{const st=fwSt(c.key);if
 function fwBid(key,mult,yrs,amt){const T=S.teams[S.user],c=fwCand(key);if(!fwOpen()||!c)return false;const sal=amt?Math.round(amt/5000)*5000:Math.round(c.ask*mult/5000)*5000;if(sal<c.ask)return false;if(fwBidWhy(T,c,sal))return false;
   S.fw.bids[key]={t:S.user,sal,yrs:clamp(+yrs||2,1,3)};return true}
 // Academy offers are bids too: they cost nothing extra (the slot is already paid for) but a player always prefers any main roster offer.
-function fwAcWhy(T,c){if(!c||!c.vid)return'Not available';const A=acadOf(T);if(!A.lvl)return'No academy';
+function fwAcWhy(T,c){if(!c||(!c.vid&&!c.pid))return'Not available';if(c.pid&&!proAcOk(S.players[c.pid]))return'Only 23 or younger, or 74 OVR or lower';const A=acadOf(T);if(!A.lvl)return'No academy';
   const n=A.ids.length+fwMyBids().filter(([k,b])=>b.ac&&k!==c.key).length;return n>=ACSZ?'Academy full':''}
-function fwBidAc(vid){const T=S.teams[S.user],key='f:'+vid,c=fwCand(key);if(!fwOpen()||fwAcWhy(T,c))return false;S.fw.bids[key]={t:S.user,sal:0,yrs:0,ac:true};return true}
+function fwBidAc(vid){const T=S.teams[S.user],key=String(vid).includes(':')?String(vid):'f:'+vid,c=fwCand(key);if(!fwOpen()||fwAcWhy(T,c))return false;S.fw.bids[key]={t:S.user,sal:0,yrs:0,ac:true};return true}
 function signCand(tid,c,sal,yrs){const T=S.teams[tid];let id;
   if(c.pid){if(!signPro(tid,c.pid,yrs))return false;id=c.pid}else{if(!signFA(tid,c.vid,false))return false;id=faId(c.vid)}
   const p=S.players[id];const old=p.con?p.con.sal:0;p.con={sal,yrs};if(S.locked)T.spent=spentOf(T)+sal-old;
@@ -2017,7 +2021,7 @@ function fwScore(T,c,b){if(b.ac)return -1000;const g=fwGain(T,c);return b.sal/c.
 // Interest: how good the deal is on its own, minus how far it trails the best offer. Only a standout deal reads near 100.
 const fwInt=(sc,best)=>sc<-500?5:clamp(Math.round(Math.min((sc-70)*1.25,100-(best-sc)*2.5)),1,100);
 // Is an offer still possible (budget, imports, roster room)? Returns the player a full AI team would cut, or null if it can't sign him.
-function fwValid(T,c,b){if(b.ac){const A=acadOf(T);return c.vid&&A.lvl&&A.ids.length<ACSZ?{}:null}
+function fwValid(T,c,b){if(b.ac){const A=acadOf(T);return (c.vid||(c.pid&&proAcOk(S.players[c.pid])))&&A.lvl&&A.ids.length<ACSZ?{}:null}
   if(fwImp(T,c)&&importsOf(T)>=MAXIMP)return null;let room=capRoom(T),drop=null;
   if(T.players.length>=ROSTERMAX){if(isHuman(T.id))return null;const core=coreOf(T),pk=coreBest(core).pick;drop=core.filter(x=>!pk.includes(x)&&!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0];if(!drop)return null;room+=((S.players[drop.id].con||{}).sal||0)}
   return room>=b.sal?{drop}:null}
@@ -2062,7 +2066,7 @@ function resolveWeek(){if(!fwOpen())return;const F=S.fw;F.off=F.off||{};F.st=F.s
       if(!st&&!soft)F.am[key]=Math.min(1.6,fwAm(key)*1.1);
       items.push({n:c.name,o:c.o,t:null,ph:F.st[key].ph,soft,teams:top.map(o=>o.t),k:offers.length,you:youBid?F.st[key].ph:null});continue}
     delete F.off[key];delete F.st[key];const w=offers[0],T=S.teams[w.t];
-    if(w.ac){const ok=signAcad(T.id,c.vid);items.push({n:c.name,id:ok?faId(c.vid):null,o:c.o,t:ok?T.id:null,ac:true,k:offers.length,you:youBid?(ok&&w.t===S.user?'won':ok?'lost':'void'):null,ys:0});continue}
+    if(w.ac){const ok=c.pid?signAcadPro(T.id,c.pid):signAcad(T.id,c.vid);items.push({n:c.name,id:ok?(c.pid||faId(c.vid)):null,o:c.o,t:ok?T.id:null,ac:true,k:offers.length,you:youBid?(ok&&w.t===S.user?'won':ok?'lost':'void'):null,ys:0});continue}
     if(w.drop)releaseAny(T.id,w.drop.id);const id=signCand(T.id,c,w.sal,w.yrs);if(!id){if(youBid)items.push({n:c.name,o:c.o,t:null,you:'void'});continue}
     if(!isHuman(T.id))T.starters=bestFive(T);else if(T.starters.length<5)T.starters.push(id);T.chem=clamp(T.chem*.93,0,2.5);
     const yb=all.find(b=>b.t===S.user);items.push({n:c.name,id,o:c.o,t:T.id,sal:w.sal,yrs:w.yrs,k:offers.length,war:st&&st.ph==='war',you:youBid?(w.t===S.user?'won':'lost'):null,ys:yb?yb.sal:null})}
@@ -2691,7 +2695,7 @@ function proStats(p){const pk=(st,src)=>{const r=pstat({...p,st});return{m:r.m,r
   if(p.vct)return{m:p.vct.maps||0,rt:p.vct.rt??null,acs:p.vct.acs??null,kd:p.vct.kd??0,src:'VCT 2026'};
   const f=p.vid&&FAMAP.get(String(p.vid));if(f)return{m:f.maps,rt:f.rt,acs:f.acs,kd:f.kd,src:evName(f.ev)};return{m:0,rt:null,acs:null,kd:0,src:''}}
 function proAct(pid,pg){const T=S.teams[S.user],p=S.players[pid];if(!T||!p)return'';const ask=salFor(eovr(p)),k='p:'+pid,full=T.players.length>=ROSTERMAX;
-  if(fwOpen())return `<div class="fwc">${pg?'':bidMini(k)}${bidMenu(k,ask,fwBidWhy(T,fwCand(k),ask))}</div>`;
+  if(fwOpen()){const A=acadOf(T),c=fwCand(k),cur=S.fw.bids[k];return `<div class="fwc">${pg?'':bidMini(k)}${bidMenu(k,ask,cur&&cur.t===S.user?'':fwBidWhy(T,c,ask),A.lvl&&c&&proAcOk(p)?fwAcWhy(T,c):undefined)}</div>`}
   return capRoom(T)<ask?'<span class="note">Over budget</span>':`<button data-signp="${esc(pid)}" ${full?'disabled':''}>Sign</button>`}
 function faAct(f,pg){const T=S.teams[S.user];if(!T)return'';const tm=faTeam(f.vid);if(tm==='pro')return '<span class="note">Tier 1 free agent</span>';const full=T.players.length>=ROSTERMAX,impFull=importsOf(T)>=MAXIMP;
   const A=acadOf(T),acOk=A.lvl&&A.ids.length<ACSZ,acB=acOk?`<button class="edit" data-acsign="${f.vid}">Academy</button>`:'';const inA=(S.players[faId(f.vid)]||{}).acad;
