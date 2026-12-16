@@ -927,12 +927,22 @@ function fillAttrs(p,seed){const r=seeded('x'+(seed||p.id||p.name));const n=v=>c
 const ROSTERMAX=7;
 const faId=v=>'fa'+v;
 const MAXIMP=2;
-const isImport=(p,T)=>!!(p&&p.fa&&p.from&&p.from!==T.reg);
+// Residency: the regions where a player counts as a local. Anyone without one gets the region he first played in
+// (open qualifier players: their qualifier region; partner-team pros: their first team's region) and keeps it when he moves.
+const rzClean=a=>Array.isArray(a)?[...new Set(a.filter(r=>REG[r]))]:[];
+const faRz=f=>{const r=rzClean(f&&f.rz);return r.length?r:f&&f.reg?[f.reg]:[]};
+function resOf(p){if(!p)return[];let r=rzClean(p.rz);if(r.length)return r;
+  if(p.fa&&p.from&&REG[p.from])r=[p.from];else{const st=S&&typeof careerStints==='function'?careerStints(p):[];const t=st.length?S.teams[st[0].t]:null;const g=t?t.reg:p.team&&S.teams[p.team]?S.teams[p.team].reg:p.acad&&S.teams[p.acad]?S.teams[p.acad].reg:p.lastReg;if(REG[g])r=[g]}
+  if(r.length)p.rz=r;return r}
+function rzAll(){if(S&&S.players&&S.teams&&!S.rzOk){for(const p of Object.values(S.players))resOf(p);S.rzOk=1}}
+const rzTxt=r=>r.map(x=>REG[x]).join(' · ');
+const isImport=(p,T)=>{if(!p||!T)return false;const r=resOf(p);return r.length>0&&!r.includes(T.reg)};
+const fImp=(f,T)=>!!(f&&T&&!faRz(f).includes(T.reg));
 const importsOf=T=>T.players.filter(id=>isImport(S.players[id],T)).length;
 const faTeam=v=>{if(S&&S.rkUsed&&S.rkUsed[v])return'pro';const p=S.players[faId(v)];return p?(p.ret?'pro':p.team||p.acad||(p.t1?'pro':null)):null};
-function signFA(tid,v,starter=true){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid)||T.players.length>=ROSTERMAX)return false;if(f.reg!==T.reg&&importsOf(T)>=MAXIMP)return false;const fm=faMeta(f);if(capRoom(T)<fm.ask)return false;
+function signFA(tid,v,starter=true){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid)||T.players.length>=ROSTERMAX)return false;if(fImp(f,T)&&importsOf(T)>=MAXIMP)return false;const fm=faMeta(f);if(capRoom(T)<fm.ask)return false;
   const id=faId(f.vid);const old=S.players[id];
-  if(old){old.team=tid;old.from=f.reg}else S.players[id]={id,team:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.dp!=null?{dp:f.dp}:{})};
+  if(old){old.team=tid;old.from=f.reg;if(!rzClean(old.rz).length)old.rz=faRz(f).slice()}else S.players[id]={id,team:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,rz:faRz(f).slice(),ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.dp!=null?{dp:f.dp}:{})};
   {const q=S.players[id];if(q.age==null){q.age=fm.age;q.pot=fm.pot}q.con={sal:fm.ask,yrs:2};q.t1=true;lockNew(q);charge(T,fm.ask);(q.hist=q.hist||[]).push([tid,hiL(),null,hiY()])}
   T.players.push(id);if(starter&&T.starters.length<5)T.starters.push(id);return true}
 const SYEAR=()=>(S&&S.season)||2027,SNUM=y=>(y||SYEAR())-2026,SLBL=y=>`Season ${SNUM(y)} · ${y||SYEAR()}`;
@@ -978,7 +988,7 @@ function scoutProspect(tid){const T=S.teams[tid],A=T.acad||(T.acad={lvl:0,ids:[]
 // Academy players are signed from the open qualifier free agents for a flat $40k slot each.
 function signAcad(tid,v){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid))return false;const A=acadOf(T);if(!A.lvl||A.ids.length>=ACSZ)return false;
   const fm=faMeta(f),id=faId(f.vid);const old=S.players[id];
-  if(old){old.team=null;old.acad=tid;old.from=f.reg}else S.players[id]={id,team:null,acad:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.dp!=null?{dp:f.dp}:{})};
+  if(old){old.team=null;old.acad=tid;old.from=f.reg;if(!rzClean(old.rz).length)old.rz=faRz(f).slice()}else S.players[id]={id,team:null,acad:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,rz:faRz(f).slice(),ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.dp!=null?{dp:f.dp}:{})};
   const q=S.players[id];if(q.age==null){q.age=fm.age;q.pot=fm.pot}q.con=null;q.acg=0;q.since=SYEAR();A.ids.push(id);logMove(tid,'acsign',q.name,null,null,id);return true}
 // Released tier 1 players can also take an academy offer if they're 23 or younger and 74 OVR or lower.
 const proAcOk=p=>!!p&&(p.age??24)<=23&&dovN(ovr(p))<=74;
@@ -1071,7 +1081,7 @@ function faMeta(f){if(f.pro){const p=S.players[f.pro];return{age:p.age,pot:p.pot
   return{age:f._m.a+SYEAR()-2027,pot:f.dp!=null?Math.max(f.ovr,Math.round(invO(f.dp))):f._m.pot,ask:salFor(eovr(f)),o:f.ovr}}
 const proFAs=()=>Object.values(S.players).filter(p=>!p.team&&(!p.fa||p.t1)&&!p.trial&&!p.acad&&!p.ret);
 function releaseAny(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p)return;p.relBy=tid+SYEAR();T.players=T.players.filter(x=>x!==pid);T.starters=T.starters.filter(x=>x!==pid);p.lastReg=T.reg;p.lastTeam=tid;p.team=null;p.con=null;const h=(p.hist||[]).filter(x=>x[0]===tid&&!x[2]).pop();if(h){h[2]=hiL();h[4]=hiE()}}
-function signPro(tid,pid,yrs=2){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||T.players.length>=ROSTERMAX)return false;const ask=salFor(eovr(p));if(capRoom(T)<ask)return false;
+function signPro(tid,pid,yrs=2){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||T.players.length>=ROSTERMAX)return false;if(isImport(p,T)&&importsOf(T)>=MAXIMP)return false;const ask=salFor(eovr(p));if(capRoom(T)<ask)return false;
   p.team=tid;p.con={sal:ask,yrs};lockNew(p);charge(T,ask);(p.hist=p.hist||[]).push([tid,hiL(),null,hiY()]);T.players.push(pid);if(T.starters.length<5)T.starters.push(pid);return true}
 function releaseP(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!T.players.includes(pid)||!canRelease(p))return false;releaseAny(tid,pid);return true}
 // Fill open slots with the best available free agents from the team's region, favouring roles the roster lacks.
@@ -1138,9 +1148,9 @@ const ST4=[['maps','Maps',0,9999,1],['rt','Rating',0,3,.01],['acs','ACS',0,500,.
 function edStClean(o){if(!o||typeof o!=='object')return null;const r={};for(const [k,,lo,hi] of ST4){const v=+o[k];if(o[k]!==''&&o[k]!=null&&Number.isFinite(v))r[k]=clamp(k==='maps'?Math.round(v):Math.round(v*100)/100,lo,hi)}return Object.keys(r).length?r:null}
 function edStApply(p,st){st=edStClean(st);if(!st)return;if(p.vid!=null){for(const k in st)p[k]=st[k]}else{p.vct=Object.assign({maps:0,rt:null,acs:null,kd:0},p.vct||{},st)}}
 const edStOf=p=>p.vid!=null?{maps:p.maps,rt:p.rt,acs:p.acs,kd:p.kd}:{...(p.vct||{})};
-function applyProEdits(S0){const E=(BASEROS&&BASEROS.edits)||{};if(!BASEROS)return;const C=S0.cvRef||S0.cv||CV0;for(const p of Object.values(S0.players)){if(p.trial)continue;const k=p.fa?'f:'+p.vid:'n:'+p.name,cu=p.fa&&cuGet(p.vid),e=cu||E[k]?Object.assign({},cu?{d:cu.d,bb:cu.bb,dp:cu.dp}:{},E[k]||{}):null;if(e)edApply(p,e,C)}}
+function applyProEdits(S0){const E=(BASEROS&&BASEROS.edits)||{};if(!BASEROS)return;const C=S0.cvRef||S0.cv||CV0;for(const p of Object.values(S0.players)){if(p.trial)continue;const k=p.fa?'f:'+p.vid:'n:'+p.name,cu=p.fa&&cuGet(p.vid),e=cu||E[k]?Object.assign({},cu?{d:cu.d,bb:cu.bb,dp:cu.dp,rz:cu.rz}:{},E[k]||{}):null;if(e)edApply(p,e,C)}}
 // Typed overalls are on the displayed scale, so they are turned into raw attributes on the game's rating curve C.
-function edApply(p,e,C){if(e.st&&typeof e.st==='object')edStApply(p,e.st);if(typeof e.name==='string'&&e.name.trim())p.name=e.name.trim().slice(0,24);if(FLAGS.has(e.flag))p.flag=e.flag;if(typeof e.tag==='string'&&p.vid!=null)p.tag=e.tag.slice(0,8);if(Array.isArray(e.ag)){const a=e.ag.filter(x=>ALLAG.includes(x)).slice(0,5);if(a.length)p.ag=a}if(ROLES.includes(e.role))p.role=e.role;if(Number.isFinite(e.age)&&p.id&&!p.fa)p.age=clamp(Math.round(e.age),14,45);if(e.d){const r=edRaw(e.d,C||CV0);for(const [k] of ATTRS)if(Number.isFinite(r[k]))p[k]=r[k]}if(Array.isArray(e.bb)&&e.bb.length===3)p.bb=e.bb.slice();
+function edApply(p,e,C){if(e.st&&typeof e.st==='object')edStApply(p,e.st);if(typeof e.name==='string'&&e.name.trim())p.name=e.name.trim().slice(0,24);if(FLAGS.has(e.flag))p.flag=e.flag;if(typeof e.tag==='string'&&p.vid!=null)p.tag=e.tag.slice(0,8);if(Array.isArray(e.ag)){const a=e.ag.filter(x=>ALLAG.includes(x)).slice(0,5);if(a.length)p.ag=a}if(ROLES.includes(e.role))p.role=e.role;if(Number.isFinite(e.age)&&p.id&&!p.fa)p.age=clamp(Math.round(e.age),14,45);if(e.d){const r=edRaw(e.d,C||CV0);for(const [k] of ATTRS)if(Number.isFinite(r[k]))p[k]=r[k]}if(Array.isArray(e.bb)&&e.bb.length===3)p.bb=e.bb.slice();if(rzClean(e.rz).length)p.rz=rzClean(e.rz);
   if(Number.isFinite(e.dp)){p.dp=clamp(Math.round(e.dp),1,99);if(p.id){const c=S;if(!c)S={cv:C||CV0};try{p.pot=Math.max(ovr(p),Math.round(invO(p.dp)))}finally{S=c}}}}
 // Raw attributes for displayed ones: all attributes share the overall's curve offset, so solve the overall once.
 function edRaw(D,C){const W=ATTRS.reduce((x,[k])=>x+OVW[k]*(+D[k]||0),0);let lo=0,hi=130;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(cvI(C,m)<W)lo=m;else hi=m}
@@ -1152,10 +1162,10 @@ const cuGet=v=>CUSTOM().find(c=>String(c.vid)===String(v))||null;
 function cuAg(c){if(Array.isArray(c.ag)){const a=c.ag.filter(x=>ALLAG.includes(x)).slice(0,5);if(a.length)return a}const r=seeded('cu'+c.vid);const a=c.role==='Flex'?[pickN(AG.Initiator,1,r)[0],pickN(AG.Controller,1,r)[0],pickN(AG.Sentinel,1,r)[0]]:pickN(AG[c.role]||AG.Duelist,3,r);a.push(...pickN(ALLAG.filter(x=>!a.includes(x)&&(c.role==='Flex'||roleOf(x)===c.role)),2,r));return a}
 function faCustom(s){const L=CUSTOM();if(!L.length)return;const C=(s&&(s.cvRef||s.cv))||baseCurve();FAEV.custom=FAEV.custom||'Added by admin';
   for(const c of L){if(!c||!REG[c.reg]||!ROLES.includes(c.role)||!c.d)continue;const f={vid:String(c.vid),name:String(c.name).slice(0,24),flag:FLAGS.has(c.flag)?c.flag:'un',tag:String(c.tag||'').slice(0,8),reg:c.reg,ev:'custom',role:c.role,ag:cuAg(c),maps:0,rt:null,acs:null,kd:0,...edRaw(c.d,C),cu:1};if(c.st)edStApply(f,c.st);
-    if(Array.isArray(c.bb))f.bb=c.bb.slice();if(Number.isFinite(c.dp))f.dp=c.dp;f.ovr=ovr(f);f._m={a:clamp(+c.age||20,14,45),pot:f.ovr};FA.push(f)}}
+    if(Array.isArray(c.bb))f.bb=c.bb.slice();if(Number.isFinite(c.dp))f.dp=c.dp;if(rzClean(c.rz).length)f.rz=rzClean(c.rz);f.ovr=ovr(f);f._m={a:clamp(+c.age||20,14,45),pot:f.ovr};FA.push(f)}}
 function faApplyEdits(s){const E=(BASEROS&&BASEROS.edits)||{},C=(s&&(s.cvRef||s.cv))||baseCurve();for(const f of FA){if(f.rk)continue;const e=E['f:'+f.vid];
-  if(!e&&!f._orig)continue;if(!f._orig){f._orig={bb:f.bb,dp:f.dp,ag:f.ag.slice(),role:f.role,name:f.name,flag:f.flag,tag:f.tag,maps:f.maps,rt:f.rt,acs:f.acs,kd:f.kd};for(const [k] of ATTRS)f._orig[k]=f._b0&&f._b0[k]!=null?f._b0[k]:f[k]}
-  const o=f._orig;for(const [k] of ATTRS)if(o[k]!=null)f[k]=o[k];if(o.ag)f.ag=o.ag.slice();if(o.role)f.role=o.role;if(o.name)f.name=o.name;if(o.flag)f.flag=o.flag;if(o.tag!=null)f.tag=o.tag;for(const k of ['maps','rt','acs','kd'])if(k in o)f[k]=o[k];if(o.bb)f.bb=o.bb;else delete f.bb;if(o.dp!=null)f.dp=o.dp;else delete f.dp;
+  if(!e&&!f._orig)continue;if(!f._orig){f._orig={rz:f.rz?f.rz.slice():null,bb:f.bb,dp:f.dp,ag:f.ag.slice(),role:f.role,name:f.name,flag:f.flag,tag:f.tag,maps:f.maps,rt:f.rt,acs:f.acs,kd:f.kd};for(const [k] of ATTRS)f._orig[k]=f._b0&&f._b0[k]!=null?f._b0[k]:f[k]}
+  const o=f._orig;for(const [k] of ATTRS)if(o[k]!=null)f[k]=o[k];if(o.ag)f.ag=o.ag.slice();if(o.role)f.role=o.role;if(o.name)f.name=o.name;if(o.flag)f.flag=o.flag;if(o.tag!=null)f.tag=o.tag;for(const k of ['maps','rt','acs','kd'])if(k in o)f[k]=o[k];if(o.bb)f.bb=o.bb;else delete f.bb;if(o.dp!=null)f.dp=o.dp;else delete f.dp;if(o.rz)f.rz=o.rz.slice();else delete f.rz;
   delete f._m;if(e)edApply(f,e,C);if(f._b0)for(const k in f._b0)f._b0[k]=f[k];f.ovr=ovr(f);if(!e)delete f._orig}}
 // The rating curve a brand-new game starts on (base rosters, before free agency): what the admin editor shows.
 let BCV=null,BCVK='';
@@ -1167,7 +1177,7 @@ function applyBase(S0){const B=BASEROS;if(!B||!B.teams)return;const byName={};fo
   for(const [tid,T] of Object.entries(S0.teams)){const L=B.teams[tid];if(!Array.isArray(L))continue;const ids=[];
     for(const e of L.slice(0,ROSTERMAX)){let pid=null;
       if(e&&typeof e.n==='string'&&byName[e.n])pid=byName[e.n];
-      else if(e&&typeof e.f==='string'){const fr=FAMAP.get(e.f);if(fr){pid=faId(fr.vid);const fm=faMeta(fr);if(!S0.players[pid])S0.players[pid]={age:fm.age,pot:fm.pot,id:pid,team:tid,name:fr.name,flag:fr.flag,fa:true,vid:fr.vid,tag:fr.tag,from:fr.reg,ev:fr.ev,role:fr.role,ag:fr.ag.slice(),aim:fr.aim,util:fr.util,iq:fr.iq,hsr:fr.hsr,ent:fr.ent,dmg:fr.dmg,clu:fr.clu,st:{m:0,k:0,d:0,a:0},t1:true,...(fr.bb?{bb:fr.bb.slice()}:{}),...(fr.dp!=null?{dp:fr.dp}:{})}}}
+      else if(e&&typeof e.f==='string'){const fr=FAMAP.get(e.f);if(fr){pid=faId(fr.vid);const fm=faMeta(fr);if(!S0.players[pid])S0.players[pid]={age:fm.age,pot:fm.pot,id:pid,team:tid,name:fr.name,flag:fr.flag,fa:true,vid:fr.vid,tag:fr.tag,from:fr.reg,rz:faRz(fr).slice(),ev:fr.ev,role:fr.role,ag:fr.ag.slice(),aim:fr.aim,util:fr.util,iq:fr.iq,hsr:fr.hsr,ent:fr.ent,dmg:fr.dmg,clu:fr.clu,st:{m:0,k:0,d:0,a:0},t1:true,...(fr.bb?{bb:fr.bb.slice()}:{}),...(fr.dp!=null?{dp:fr.dp}:{})}}}
       if(pid&&!used.has(pid)){used.add(pid);ids.push(pid)}}
     T.players=ids;T.starters=ids.slice(0,5)}
   for(const p of Object.values(S0.players)){if(used.has(p.id)){const T=Object.values(S0.teams).find(t=>t.players.includes(p.id));p.team=T.id;continue}
@@ -1322,7 +1332,7 @@ function strength(t,user){
 const PGL=['KO','M1','S1','M2','S2','CH'];
 function progSnap(lbl){for(const p of Object.values(S.players)){if(p.ret||!p.ag)continue;const r=[lbl,dov(p),...ATTRS.map(([k])=>dat(p,k))];
   const g=p.pg||(p.pg=[]);if(g.length&&g[g.length-1][0]===lbl)g[g.length-1]=r;else g.push(r);if(g.length>40)g.splice(0,g.length-40)}}
-function startPhase(i){
+function startPhase(i){rzAll();
   S.phase=i;try{applyLocs()}catch(e){}const P=PH[i];try{progSnap(PGL[i]+" '"+String(SYEAR()).slice(2))}catch(e){}
   if(P.kind==='reg'){
     for(const r of RK){
@@ -2009,13 +2019,13 @@ function bestFive(T){const b=coreBest(coreOf(T));const ids=b.pick.filter(x=>x.id
 const fwGain=(T,c,base)=>coreBest(coreOf(T).concat({o:c.o,r:c.r,ag:c.ag})).v-(base??coreBest(coreOf(T)).v);
 // Everyone who can be bid on: released pros, then the best unsigned open qualifier players of each region.
 function fwCands(){const out=[];
-  for(const p of proFAs())out.push({key:'p:'+p.id,o:ovr(p),r:p.role,ag:p.ag,ask:fwAsk('p:'+p.id,salFor(eovr(p))),reg:null,name:p.name});
-  for(const r of RK)for(const f of (FAREG[r]||[]).filter(f=>!faTeam(f.vid)).sort((a,b)=>b.ovr-a.ovr).slice(0,45))out.push({key:'f:'+f.vid,o:f.ovr,r:f.role,ag:f.ag,ask:fwAsk('f:'+f.vid,faMeta(f).ask),reg:f.reg,name:f.name});
+  for(const p of proFAs())out.push({key:'p:'+p.id,o:ovr(p),r:p.role,ag:p.ag,ask:fwAsk('p:'+p.id,salFor(eovr(p))),reg:null,name:p.name,pid:p.id});
+  for(const r of RK)for(const f of (FAREG[r]||[]).filter(f=>!faTeam(f.vid)).sort((a,b)=>b.ovr-a.ovr).slice(0,45))out.push({key:'f:'+f.vid,o:f.ovr,r:f.role,ag:f.ag,ask:fwAsk('f:'+f.vid,faMeta(f).ask),reg:f.reg,name:f.name,vid:f.vid});
   return out}
 function fwCand(key){const [k,...r]=key.split(':');const id=r.join(':');
   if(k==='p'){const p=S.players[id];if(!p||p.team||p.acad||p.trial||(p.fa&&!p.t1))return null;return{key,o:ovr(p),r:p.role,ag:p.ag,ask:fwAsk(key,salFor(eovr(p))),reg:null,name:p.name,pid:id}}
   const f=FAMAP.get(id);if(!f||faTeam(f.vid))return null;return{key,o:f.ovr,r:f.role,ag:f.ag,ask:fwAsk(key,faMeta(f).ask),reg:f.reg,name:f.name,vid:f.vid}}
-const fwImp=(T,c)=>!!(c.reg&&c.reg!==T.reg);
+const fwImp=(T,c)=>c.pid?isImport(S.players[c.pid],T):c.vid?fImp(FAMAP.get(String(c.vid)),T):!!(c.reg&&c.reg!==T.reg);
 // Money a team has already promised in open bids this week.
 const fwCommit=tid=>Object.values((S.fw&&S.fw.bids)||{}).reduce((x,b)=>x+(b.t===tid&&!b.ac?b.sal:0),0);
 function fwMyBids(){const F=S.fw||{},m={};for(const [k,o] of Object.entries(F.off||{}))if(o[S.user])m[k]={t:S.user,...o[S.user],old:1};for(const [k,b] of Object.entries(F.bids||{}))if(b.t===S.user)m[k]=b;return Object.entries(m)}
@@ -2119,7 +2129,7 @@ function resolveWeek(){if(!fwOpen())return;const F=S.fw;F.off=F.off||{};F.st=F.s
 function closeFW(){const F=S.fw;if(!F||F.done)return;F.done=true;F.rc=1;F.bids={};aiFillShort();
   for(const T of Object.values(S.teams)){if(isHuman(T.id)){if(MODE!=='solo')while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id);continue}let g=0;
     while(T.players.length<5&&g++<8){const room=capRoom(T);
-      const pro=proFAs().filter(p=>salFor(eovr(p))<=room).sort((a,b)=>ovr(b)-ovr(a))[0];
+      const pro=proFAs().filter(p=>salFor(eovr(p))<=room&&(importsOf(T)<MAXIMP||!isImport(p,T))).sort((a,b)=>ovr(b)-ovr(a))[0];
       const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>b.ovr-a.ovr)[0];
       if(pro&&(!fa||ovr(pro)>=fa.ovr)){if(!signPro(T.id,pro.id,1+Math.floor(Math.random()*3)))break;logMove(T.id,'pro',pro.name,null,null,pro.id)}else if(fa){if(!signFA(T.id,fa.vid))break;logMove(T.id,'fa',fa.name,null,null,faId(fa.vid))}else break}
     while(T.players.length<5)addTrial(T.id);T.starters=bestFive(T);fillAcad(T.id)}
@@ -2345,7 +2355,7 @@ function afterHumanMatch(id,m){
 // ---------- views ----------
 const app=$('app');
 function render(){try{render0()}catch(e){console.error(e);if(S&&S.tab!=='home'){S.tab='home';try{render0();return}catch(e2){console.error(e2)}}app.innerHTML='<p style="padding:24px">Something went wrong showing this page. Reload to try again.</p>'}}
-function render0(){try{applyLocs()}catch(e){}if(SHOWADMIN&&typeof SBADMIN!=='undefined'&&SBADMIN){renderAdmin();return}if(MODE==='league'){if(!S)renderLeagueShell();else{renderGame();scheduleSave()}return}if(SHOWSAVES){renderSaves();return}if(!S){renderPick();return}renderGame();save()}
+function render0(){try{applyLocs()}catch(e){}rzAll();if(SHOWADMIN&&typeof SBADMIN!=='undefined'&&SBADMIN){renderAdmin();return}if(MODE==='league'){if(!S)renderLeagueShell();else{renderGame();scheduleSave()}return}if(SHOWSAVES){renderSaves();return}if(!S){renderPick();return}renderGame();save()}
 
 
 let pickReg='all';
@@ -2745,7 +2755,7 @@ function viewPlayerProf(pid){
   const logH=log.length?log.map(x=>{const tid=p.team&&(x.m.ta===p.team||x.m.tb===p.team)?p.team:x.m.ta;const opp=x.m.ta===tid?x.m.tb:x.m.ta;const won=x.m.res.w===tid;
     return `<button type="button" class="prr" data-match="${esc(x.ev.id)}|${esc(x.k)}"><span class="res ${won?'w':'l'}">${won?'W':'L'}</span><span class="pvs">vs ${mini(opp)}${esc(S.teams[opp].short)}</span><span class="pla">${x.ag.map(agIcon).join('')}</span><b>${x.K}/${x.D}/${x.A}</b><small>${Math.round(x.acs)} ACS</small></button>`}).join(''):'<p class="note" style="margin:0">No matches yet.</p>';
   return `<div class="phero" style="--ca:${T?tglow(T.id):'#5c4f94'}">${!(p.ag&&p.ag[0])?`<span class="pbig">${flag(p.flag)}</span>`:`<span class="pport">${agIcon(p.ag[0])}</span>`}
-    <div class="pwho"><small>${pfl(p)} ${esc(p.role)}${T?` · ${tLink(T.id,`${mini(T.id)}${esc(T.name)}`)}`:p.acad&&S.teams[p.acad]?` · ${tLink(p.acad,`${mini(p.acad)}${esc(S.teams[p.acad].short)} Academy`)}`:' · Free agent'}</small><h1>${esc(p.name)}</h1><p>${p.t1?(p.rookie?'Tier 1 player · academy graduate':'Tier 1 player · signed from the open qualifiers'):p.fa?'Open qualifier player':p.trial?'Trialist':p.acad?`Academy prospect since ${p.since||SYEAR()}`:p.rookie?'Academy graduate':'Partner team player'}</p><p class="pmeta">${p.age!=null?`<span>Age <b>${p.age}</b></span><span>Potential <b>${dpot(p)}</b></span><span title="Chance each offseason to boom (grow toward potential), develop normally, or bust">Boom / Avg / Bust <b>${devTxt(p)}</b></span>`:''}${p.con&&p.team?`<span>Contract <b>${money(p.con.sal)}</b> · ${p.con.yrs<=0?'expired':p.con.yrs+' yr'+(p.con.yrs>1?'s':'')+' left'}</span>`:p.team?'':p.acad?`<span>Academy prospect · promotes at <b>${money(rookieSal(eovr(p)))}</b></span>`:`<span>Free agent · asks <b>${money(fwOpen()?fwAsk('p:'+pid,salFor(eovr(p))):salFor(eovr(p)))}</b></span>`}</p></div>
+    <div class="pwho"><small>${pfl(p)} ${esc(p.role)}${T?` · ${tLink(T.id,`${mini(T.id)}${esc(T.name)}`)}`:p.acad&&S.teams[p.acad]?` · ${tLink(p.acad,`${mini(p.acad)}${esc(S.teams[p.acad].short)} Academy`)}`:' · Free agent'}</small><h1>${esc(p.name)}</h1><p>${p.t1?(p.rookie?'Tier 1 player · academy graduate':'Tier 1 player · signed from the open qualifiers'):p.fa?'Open qualifier player':p.trial?'Trialist':p.acad?`Academy prospect since ${p.since||SYEAR()}`:p.rookie?'Academy graduate':'Partner team player'}</p><p class="pmeta">${resOf(p).length?`<span title="Counts as a local in these regions and as an import everywhere else">Residency <b>${esc(rzTxt(resOf(p)))}</b></span>`:''}${p.age!=null?`<span>Age <b>${p.age}</b></span><span>Potential <b>${dpot(p)}</b></span><span title="Chance each offseason to boom (grow toward potential), develop normally, or bust">Boom / Avg / Bust <b>${devTxt(p)}</b></span>`:''}${p.con&&p.team?`<span>Contract <b>${money(p.con.sal)}</b> · ${p.con.yrs<=0?'expired':p.con.yrs+' yr'+(p.con.yrs>1?'s':'')+' left'}</span>`:p.team?'':p.acad?`<span>Academy prospect · promotes at <b>${money(rookieSal(eovr(p)))}</b></span>`:`<span>Free agent · asks <b>${money(fwOpen()?fwAsk('p:'+pid,salFor(eovr(p))):salFor(eovr(p)))}</b></span>`}</p></div>
     <div class="povr"><span>Overall</span><b>${dov(p)}</b></div></div>
   ${!T&&!p.acad&&fwOpen()&&fwCand('p:'+pid)?offPanel('p:'+pid,proAct(pid,1)):''}
   <div class="pgrid"><div><h3 class="mlbl">Attributes</h3><div class="panel">${ATTRS.map(([k,n])=>attr(n,dat(p,k))).join('')}<div class="pool"><span>Agent pool</span>${p.ag.map(agIcon).join('')}</div></div></div>
@@ -2765,7 +2775,7 @@ function proStats(p){const pk=(st,src)=>{const r=pstat({...p,st});return{m:r.m,r
 function proAct(pid,pg){const T=S.teams[S.user],p=S.players[pid];if(!T||!p)return'';const ask=salFor(eovr(p)),k='p:'+pid,full=T.players.length>=ROSTERMAX;
   if(fwOpen()){const A=acadOf(T),c=fwCand(k),cur=S.fw.bids[k];return `<div class="fwc">${pg?'':bidMini(k)}${bidMenu(k,ask,cur&&cur.t===S.user?'':fwBidWhy(T,c,ask),A.lvl&&c&&proAcOk(p)?fwAcWhy(T,c):undefined)}</div>`}
   // Same Sign menu as open qualifier players: main roster, or an academy slot for young, lower-rated pros.
-  const A=acadOf(T),why=full?'Roster full':capRoom(T)<ask?'Over budget':'',awhy=!A.lvl?'No academy':A.ids.length>=ACSZ?'Academy full':!proAcOk(p)?'Only 23 or younger and 74 OVR or lower':'';
+  const A=acadOf(T),why=full?'Roster full':isImport(p,T)&&importsOf(T)>=MAXIMP?'Import limit':capRoom(T)<ask?'Over budget':'',awhy=!A.lvl?'No academy':A.ids.length>=ACSZ?'Academy full':!proAcOk(p)?'Only 23 or younger and 74 OVR or lower':'';
   return `<details class="sdd"><summary class="${T.players.length<5&&!why?'pri':''}">Sign <span aria-hidden="true">▾</span></summary><div class="sddm">
       <button type="button" data-signp="${esc(pid)}" ${why?'disabled':''}><b>Main roster</b><small>${why||money(ask)+' · 2 yrs'}</small></button>
       <button type="button" data-acsignp="${esc(pid)}" ${awhy?'disabled':''}><b>Academy slot</b><small>${awhy||money(ACPP)+' slot · '+(ACSZ-A.ids.length)+' open'}</small></button></div></details>`}
@@ -2774,16 +2784,16 @@ function faAct(f,pg){const T=S.teams[S.user];if(!T)return'';const tm=faTeam(f.vi
   if(tm&&inA)return tm===S.user?'<span class="note">Your academy</span>':`<span class="note">${mini(tm)}${esc(S.teams[tm].short)} Academy</span>`;
   if(!tm&&fwOpen()){const ask=faMeta(f).ask,k='f:'+f.vid,cur=S.fw.bids[k];const awhy=!A.lvl?'No academy':A.ids.length>=ACSZ?'Academy full':'';
     if(cur&&cur.t===S.user)return `<div class="fwc">${pg?'':bidMini(k)}${bidMenu(k,ask,'')}</div>`;const aw=fwAcWhy(T,fwCand(k));return `<div class="fwc">${pg?'':bidMini(k)}${bidMenu(k,ask,fwBidWhy(T,fwCand(k),ask),A.lvl?aw:undefined)}</div>`}
-  if(!tm){const ask=faMeta(f).ask,why=full?'Roster full':f.reg!==T.reg&&impFull?'Import limit':capRoom(T)<ask?'Over budget':'',awhy=!A.lvl?'No academy':A.ids.length>=ACSZ?'Academy full':'';
+  if(!tm){const ask=faMeta(f).ask,why=full?'Roster full':fImp(f,T)&&impFull?'Import limit':capRoom(T)<ask?'Over budget':'',awhy=!A.lvl?'No academy':A.ids.length>=ACSZ?'Academy full':'';
     if(!why||!awhy)return `<details class="sdd"><summary class="${T.players.length<5&&!why?'pri':''}">Sign <span aria-hidden="true">▾</span></summary><div class="sddm">
       <button type="button" data-sign="${f.vid}" ${why?'disabled':''}><b>Main roster</b><small>${why||money(ask)+' · 2 yrs'}</small></button>
       <button type="button" data-acsign="${f.vid}" ${awhy?'disabled':''}><b>Academy slot</b><small>${awhy||money(ACPP)+' slot · '+(ACSZ-A.ids.length)+' open'}</small></button></div></details>`}
-  return tm?(tm===S.user?`<button class="edit" data-rel="${faId(f.vid)}">Release</button>`:`<span class="note">${mini(tm)}${esc(S.teams[tm].short)}</span>`):(f.reg!==T.reg&&impFull?'<span class="note">Import limit</span>':capRoom(T)<faMeta(f).ask?'<span class="note">Over budget</span>':`<button class="${T.players.length<5?'pri':''}" data-sign="${f.vid}" ${full?'disabled':''}>Sign</button>`)}
+  return tm?(tm===S.user?`<button class="edit" data-rel="${faId(f.vid)}">Release</button>`:`<span class="note">${mini(tm)}${esc(S.teams[tm].short)}</span>`):(fImp(f,T)&&impFull?'<span class="note">Import limit</span>':capRoom(T)<faMeta(f).ask?'<span class="note">Over budget</span>':`<button class="${T.players.length<5?'pri':''}" data-sign="${f.vid}" ${full?'disabled':''}>Sign</button>`)}
 function qualTable(f){return `<table class="mtab"><thead><tr><th class="pc">Event</th><th>Team</th><th class="n">Maps</th><th class="n">R</th><th class="n">ACS</th><th class="n">K:D</th></tr></thead><tbody><tr><td class="pc"><b>${esc(evName(f.ev))}</b></td><td>${esc(f.tag||'–')}</td><td class="n">${f.maps}</td><td class="n">${f.rt==null?'–':`<span class="cb hp" style="${heat(f.rt,...SRNG.rt)}">${f.rt.toFixed(2)}</span>`}</td><td class="n">${f.acs==null?'–':Math.round(f.acs)}</td><td class="n">${f.kd.toFixed(2)}</td></tr></tbody></table>`}
 function viewFAProf(vid){
   const f=FAMAP.get(String(vid));if(!f){VIEWP=null;return viewFA()}
   if(S.players[faId(f.vid)])return viewPlayerProf(faId(f.vid));
-  const T=S.teams[S.user];const imp=T&&f.reg!==T.reg;
+  const T=S.teams[S.user];const imp=T&&fImp(f,T);
   const attr=(n,v)=>`<div class="pat"><span>${n}</span><div class="bar"><i style="width:${clamp((v-20)/77*100,0,100)}%"></i></div><b>${v}</b></div>`;
   return `<div class="phero" style="--ca:#5c4f94">${f.ag&&f.ag[0]?`<span class="pport">${agIcon(f.ag[0])}</span>`:`<span class="pbig">${flag(f.flag)}</span>`}
     <div class="pwho"><small>${flag(f.flag)} ${esc(f.role)} · Free agent${f.tag?' · '+esc(f.tag):''}</small><h1>${esc(f.name)}</h1><p>${esc(evName(f.ev))}${' · '+tierTxt(f.ev)}${f.vct26?' · Played VCT 2026':''}${imp?' · Import for your team':''}</p><p class="pmeta">${(m=>`<span>Age <b>${m.age}</b></span><span>Potential <b>${dpot(f)}</b></span><span title="Chance each offseason to boom (grow toward potential), develop normally, or bust">Boom / Avg / Bust <b>${devTxt(f)}</b></span><span>Asks <b>${money(fwOpen()?fwAsk('f:'+f.vid,m.ask):m.ask)}</b></span>`)(faMeta(f))}</p></div>
@@ -3087,7 +3097,7 @@ function viewFA(){
   let list=FA.filter(f=>!((S.players[faId(f.vid)]||{}).t1&&!faTeam(f.vid)||faTeam(f.vid)==='pro')&&(FAV.reg==='all'||f.reg===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q)));
   list=list.filter(f=>!faTeam(f.vid));
   // Released pros sit in the same list as everyone else.
-  const proE=proFAs().map(p=>{const lt=p.lastTeam&&S.teams[p.lastTeam],sx=proStats(p);return{pro:p.id,vid:'pro-'+p.id,name:p.name,flag:p.flag,tag:lt?lt.short:'',reg:p.lastReg||(lt?lt.reg:p.from)||T.reg,role:p.role,ag:(p.ag||[]).slice(0,3),maps:sx.m,rt:sx.rt,acs:sx.acs,kd:sx.kd,src:sx.src,ovr:ovr(p),...Object.fromEntries(ATTRS.map(([k])=>[k,p[k]]))}});
+  const proE=proFAs().map(p=>{const lt=p.lastTeam&&S.teams[p.lastTeam],sx=proStats(p);return{pro:p.id,rz:resOf(p),vid:'pro-'+p.id,name:p.name,flag:p.flag,tag:lt?lt.short:'',reg:p.lastReg||(lt?lt.reg:p.from)||T.reg,role:p.role,ag:(p.ag||[]).slice(0,3),maps:sx.m,rt:sx.rt,acs:sx.acs,kd:sx.kd,src:sx.src,ovr:ovr(p),...Object.fromEntries(ATTRS.map(([k])=>[k,p[k]]))}});
   list=list.concat(proE.filter(f=>(FAV.reg==='all'||f.reg===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q))));
   const cc={};for(const f of list)cc[f.flag||'un']=(cc[f.flag||'un']||0)+1;if(FAV.ctry!=='all'&&!cc[FAV.ctry])cc[FAV.ctry]=0;
   const ctryOpts=Object.keys(cc).sort((a,b)=>CTRY(a).localeCompare(CTRY(b))).map(c=>[c,esc(CTRY(c))+' ('+cc[c]+')']);
@@ -3097,7 +3107,7 @@ function viewFA(){
   const per=40,pages=Math.max(1,Math.ceil(list.length/per));FAV.page=clamp(FAV.page,0,pages-1);
   const full=T.players.length>=ROSTERMAX,impFull=importsOf(T)>=MAXIMP;
   const rows=list.slice(FAV.page*per,FAV.page*per+per).map(f=>{const tm=f.pro?null:faTeam(f.vid),fm=faMeta(f);
-    const act=f.pro?proAct(f.pro):faAct(f);const who=`<span class="fpn">${flag(f.flag)}<span><b>${esc(f.name)}</b><small>${esc(f.tag||'No team')}${f.reg!==T.reg?' · <em>Import</em>':''}</small></span></span>`;
+    const act=f.pro?proAct(f.pro):faAct(f);const who=`<span class="fpn">${flag(f.flag)}<span><b>${esc(f.name)}</b><small>${esc(f.tag||'No team')}${fImp(f,T)?' · <em>Import</em>':''}</small></span></span>`;
     return `<tr class="${tm===S.user?'me':''}"><td class="pc fpc">${f.pro?pLink(f.pro,who):profLink('f',f.vid,who)}</td><td>${esc(f.role)}</td><td class="mag">${f.ag.map(agIcon).join('')}</td>
     <td class="n fhx"${f.src?` title="Stats: ${esc(f.src)}"`:''}>${f.maps}</td><td class="n">${f.rt==null?'–':`<span class="cb hp" style="${heat(f.rt,...SRNG.rt)}">${f.rt.toFixed(2)}</span>`}</td><td class="n">${f.acs!=null?Math.round(f.acs):'–'}</td><td class="n fhx">${f.kd?f.kd.toFixed(2):'–'}</td><td class="n"><span class="cb hp" style="${heat(dov(f),40,92)}">${dov(f)}</span></td><td class="n">${fm.age}</td><td class="n">${dpot(f)}</td><td class="n">${money(fm.ask)}</td>${ATTRS.map(([k])=>`<td class="n">${mbar(dat(f,k))}</td>`).join('')}<td class="ract">${act}</td></tr>`}).join('');
   const cur=FAV.page,nums=[...new Set([0,cur-2,cur-1,cur,cur+1,cur+2,pages-1])].filter(i=>i>=0&&i<pages).sort((a,b)=>a-b);
@@ -3336,7 +3346,7 @@ async function areReset(){ADMMSG='';try{const hasE=BASEROS&&BASEROS.edits&&Objec
 // ---------- admin player editor ----------
 // Edits are stored on the base scale (the game's starting rating curve, CV0): the admin types the overalls players see,
 // and they are turned back into raw attributes here. Saving writes only the edits, so unsaved roster changes stay pending.
-let AEDAG=[],AEDK=null,ADMTAB='people',AED=null;
+let AEDRZ0=[],AEDAG=[],AEDK=null,ADMTAB='people',AED=null;
 const edDisp=(p,C)=>{const e=eovr(p),o=cvI(C,e)-e;const a={};for(const [k] of ATTRS)a[k]=clamp(Math.round((p[k]??0)+o),1,99);return a};
 const edOvr=(p,C)=>clamp(Math.round(cvI(C,eovr(p))),1,99);
 const edTag=k=>BASEROS&&BASEROS.edits&&BASEROS.edits[k]?'<span class="note" style="color:var(--acc)">edited</span>':'';
@@ -3371,9 +3381,12 @@ function edTeamOf(key){const T=(BASEROS&&BASEROS.teams)||baseDefault().teams;for
 function edMove(B,key,tid){if(!B.teams)B.teams=JSON.parse(JSON.stringify(baseDefault().teams));for(const t in B.teams)B.teams[t]=B.teams[t].filter(x=>(x.n?'n:'+x.n:'f:'+x.f)!==key);
   if(tid&&B.teams[tid]&&B.teams[tid].length<ROSTERMAX)B.teams[tid].push(key.startsWith('n:')?{n:key.slice(2)}:{f:key.slice(2)})}
 function stBox(v){v=v||{};return `<div class="lbl" style="margin-top:14px">Stats shown in the free agent list</div><div class="aedG">${ST4.map(([k,l,lo,hi,stp])=>`<label class="aedF"><span>${l}</span><input id="aed_st_${k}" type="number" min="${lo}" max="${hi}" step="${stp}" inputmode="decimal" value="${v[k]!=null&&Number.isFinite(+v[k])?v[k]:''}"></label>`).join('')}</div><p class="note" style="margin:4px 0 0">Empty fields keep their current value (on a new player, an empty rating or ACS shows a dash).</p>`}
+// Residency checkboxes: a player is a local in every ticked region and an import everywhere else.
+function rzBox(sel){return `<div class="lbl" style="margin-top:14px">Residency</div><div class="row" style="gap:14px;flex-wrap:wrap;margin:8px 0 4px">${RK.map(r=>`<label class="note" style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" style="accent-color:var(--acc);width:16px;height:16px" id="aed_rz_${r}" ${sel.includes(r)?'checked':''}>${esc(REG[r])}</label>`).join('')}</div><p class="note" style="margin:0">He counts as a local in the ticked regions and as an import everywhere else. Pick one or more.</p>`}
+const rzRead=()=>RK.filter(r=>($('aed_rz_'+r)||{}).checked);
 function stRead(){const o={};for(const [k] of ST4){const el=$('aed_st_'+k);if(el)o[k]=el.value}return edStClean(o)}
 function edView(){const p=edProto(AED);if(!p)return `<div class="panel"><p class="note">That player could not be found.</p><button data-act="aedback">Back</button></div>`;
-  const ed=BASEROS&&BASEROS.edits&&BASEROS.edits[AED],D=ed&&ed.d?ed.d:p.D0,bb=ed&&ed.bb||p.bb0,dp=ed&&Number.isFinite(ed.dp)?ed.dp:p.dp0,o=ed&&ed.d?edOvr(edRaw(D,p.C),p.C):p.o0;AEDK={D:{...D},o,hasD:!!(ed&&ed.d)};AEDAG=(ed&&Array.isArray(ed.ag)?ed.ag:p.ag||[]).filter(x=>ALLAG.includes(x)).slice(0,5);const role=ed&&ROLES.includes(ed.role)?ed.role:p.role;const nm=ed&&ed.name||p.name,fl=ed&&FLAGS.has(ed.flag)?ed.flag:p.flag,tg=ed&&typeof ed.tag==='string'?ed.tag:(p.tag||''),tm=edTeamOf(AED);
+  const ed=BASEROS&&BASEROS.edits&&BASEROS.edits[AED],D=ed&&ed.d?ed.d:p.D0,bb=ed&&ed.bb||p.bb0,dp=ed&&Number.isFinite(ed.dp)?ed.dp:p.dp0,o=ed&&ed.d?edOvr(edRaw(D,p.C),p.C):p.o0;AEDK={D:{...D},o,hasD:!!(ed&&ed.d)};AEDAG=(ed&&Array.isArray(ed.ag)?ed.ag:p.ag||[]).filter(x=>ALLAG.includes(x)).slice(0,5);const role=ed&&ROLES.includes(ed.role)?ed.role:p.role;const nm=ed&&ed.name||p.name,fl=ed&&FLAGS.has(ed.flag)?ed.flag:p.flag,tg=ed&&typeof ed.tag==='string'?ed.tag:(p.tag||''),tm=edTeamOf(AED),rz0=AED.startsWith('n:')?[((TEAMS.find(t=>t[0]===tm)||TEAMS.find(t=>t[6].some(n=>(typeof n==='object'?n.trial:n)===AED.slice(2)))||[])[3])].filter(r=>REG[r]):faRz(p),rzS=ed&&rzClean(ed.rz).length?rzClean(ed.rz):rz0;AEDRZ0=rz0;
   const inp=(id,v,lbl)=>`<label class="aedF"><span>${lbl}</span><input id="${id}" type="number" min="0" max="99" value="${v}" inputmode="numeric"></label>`;
   return `<div class="panel"><div class="row" style="gap:10px;align-items:center">${flag(fl)}<h2 style="margin:0">${esc(nm)}</h2><span class="note">${esc(p.role||'')} · ${esc(p.src)} · age ${p.age??'?'}${ed?' · edited':''}</span></div>
     <p class="note">Overalls are the numbers players see when a new game starts. Changes apply to new games, solo and shared; games already running keep their players.</p>
@@ -3384,6 +3397,7 @@ function edView(){const p=edProto(AED);if(!p)return `<div class="panel"><p class
     <div class="lbl" style="margin-top:14px">Potential and development</div><div class="aedG">${inp('aed_dp',dp,'Potential')}${inp('aed_b',bb[0],'Boom %')}<label class="aedF"><span>Average %</span><b id="aed_avg">${bb[1]}%</b></label>${inp('aed_u',bb[2],'Bust %')}</div>
     <div class="lbl" style="margin-top:14px">Role and agents</div><div class="aedG" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))"><label class="aedF"><span>Role</span><select id="aed_role">${ROLES.map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')}</select></label></div>
     ${agPick()}
+    ${rzBox(rzS)}
     ${stBox(ed&&ed.st?Object.assign(edStOf(p),ed.st):edStOf(p))}
     <p class="note" id="aed_msg" style="color:#ff8a8a;min-height:18px"></p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="pri" data-act="aedsave">Save player</button>${ed?'<button data-act="aedreset">Reset to original</button>':''}${p.cu?'<button data-act="cudel">Delete player</button>':'<button data-act="pldel">Delete player</button>'}<button data-act="aedback">Back</button></div></div>`}
@@ -3452,6 +3466,7 @@ function cuView(){const ctrs=['un',...[...FLAGS].filter(c=>c!=='un'&&CTRY(c)&&CT
   <div class="aedO">OVR <b id="aed_o">70</b></div>
   <div class="lbl">Overalls</div><div class="aedG">${ATTRS.map(([k,l])=>inp('aed_'+k,70,l)).join('')}</div>
   <div class="lbl" style="margin-top:14px">Potential and development</div><div class="aedG">${inp('aed_dp',80,'Potential')}${inp('aed_b',15,'Boom %')}<label class="aedF"><span>Average %</span><b id="aed_avg">75%</b></label>${inp('aed_u',10,'Bust %')}</div>
+  ${rzBox([AFV.reg!=='all'?AFV.reg:'AM'])}
   <p class="note" id="aed_msg" style="color:#ff8a8a;min-height:18px"></p>
   ${stBox({maps:0,kd:0})}
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><button class="pri" data-act="cusave">Add player</button><button data-act="aedback">Cancel</button></div></div>`}
@@ -3646,6 +3661,7 @@ app.addEventListener('click',e=>{
     const ag0=+(($('aed_age')||{}).value);if(!Number.isFinite(ag0)||ag0<14||ag0>45){if(m)m.textContent='Age has to be from 14 to 45.';return}
     const tm0=edTeamOf(AED);if(tm&&tm!==tm0){const L=((BASEROS&&BASEROS.teams)||baseDefault().teams)[tm]||[];if(L.length>=ROSTERMAX){if(m)m.textContent=`That roster already has ${ROSTERMAX} players. Remove someone on Starting rosters first.`;return}}
     const e=Object.assign(r.d?{d:r.d}:{},{bb:r.bb,dp:r.dp,ag:AEDAG.slice(),...(ROLES.includes(ro)?{role:ro}:{})},p0&&nm!==p0.name?{name:nm}:{},p0&&FLAGS.has(fl)&&fl!==p0.flag?{flag:fl}:{},p0&&tg!=null&&tg!==(p0.tag||'')?{tag:tg}:{},p0&&(Math.round(ag0)!==p0.age||(BASEROS&&BASEROS.edits&&BASEROS.edits[AED]&&Number.isFinite(BASEROS.edits[AED].age)))?{age:Math.round(ag0)}:{});{const st=stRead(),o0=p0?edStOf(p0):{};if(st&&Object.keys(st).some(k=>st[k]!==o0[k]))e.st=st}
+    {const rz=rzRead();if(!rz.length){if(m)m.textContent='Tick at least one residency region.';return}if(rz.join()!==AEDRZ0.slice().sort((a,b)=>RK.indexOf(a)-RK.indexOf(b)).join())e.rz=rz}
     const key=AED;let fn=null;if(tm!==tm0){fn=B=>edMove(B,key,tm);fn.are=A=>edMove(A,key,tm);fn.msg='Saved '+nm+(tm?' on '+(TEAMS.find(t=>t[0]===tm)||[])[1]:' as a free agent')+'. New games use these changes.'}
     edSave(AED,e,fn);return}
   if(a==='aedreset'&&AED){edSave(AED,null);return}
@@ -3654,8 +3670,8 @@ app.addEventListener('click',e=>{
   if(a==='cusave'&&AED==='new'){AEDK=null;const r=edRead(),m=$('aed_msg'),nm=(($('cu_name')||{}).value||'').trim().slice(0,24),age=+(($('cu_age')||{}).value);
     const err=r.err||(!nm?'Give the player a name.':!Number.isFinite(age)||age<14||age>45?'Age has to be from 14 to 45.':FA.some(f=>!f.rk&&f.name.toLowerCase()===nm.toLowerCase())||TEAMS.some(t=>t[6].some(n=>(typeof n==='object'?n.trial:n).toLowerCase()===nm.toLowerCase()))?'There is already a player called '+nm+'.':'');
     if(err){if(m)m.textContent=err;return}
-    const fl=($('cu_flag')||{}).value,rg=($('cu_reg')||{}).value,ro=($('cu_role')||{}).value,tg=(($('cu_tag')||{}).value||'').trim().slice(0,8);
-    const fn=B=>{B.custom=B.custom||[];const vid=String(Math.max(90000000,...B.custom.map(c=>+c.vid||0))+1);B.custom.push({vid,name:nm,flag:FLAGS.has(fl)?fl:'un',reg:REG[rg]?rg:'AM',role:ROLES.includes(ro)?ro:'Duelist',tag:tg,age:Math.round(age),d:r.d,bb:r.bb,dp:r.dp,...(CUAG?{ag:CUAG.slice(0,5)}:{}),...(stRead()?{st:stRead()}:{})})};fn.msg='Added '+nm+' to the free agent pool.';
+    const fl=($('cu_flag')||{}).value,rg=($('cu_reg')||{}).value,ro=($('cu_role')||{}).value,tg=(($('cu_tag')||{}).value||'').trim().slice(0,8),rz=rzRead();if(!rz.length){if(m)m.textContent='Tick at least one residency region.';return}
+    const fn=B=>{B.custom=B.custom||[];const vid=String(Math.max(90000000,...B.custom.map(c=>+c.vid||0))+1);B.custom.push({vid,name:nm,flag:FLAGS.has(fl)?fl:'un',reg:REG[rg]?rg:'AM',role:ROLES.includes(ro)?ro:'Duelist',tag:tg,age:Math.round(age),d:r.d,bb:r.bb,dp:r.dp,rz,...(CUAG?{ag:CUAG.slice(0,5)}:{}),...(stRead()?{st:stRead()}:{})})};fn.msg='Added '+nm+' to the free agent pool.';
     AED=null;ADMTAB='fa';edSave('',null,fn);return}
   if(a==='pldel'&&AED){const key=AED,p0=edProto(key);const nm=(BASEROS&&BASEROS.edits&&BASEROS.edits[key]&&BASEROS.edits[key].name)||(p0&&p0.name)||'player';
     const fn=B=>{B.removed=[...new Set([...(B.removed||[]),key])];if(B.teams||edTeamOf(key))edMove(B,key,'')};fn.are=A=>edMove(A,key,'');fn.msg=`Deleted ${nm}. New games leave him out. You can bring him back under Deleted players on the Free agents tab.`;AED=null;edSave('',null,fn);return}
@@ -3709,7 +3725,7 @@ app.addEventListener('submit',e=>{
   if(e.target.id!=='renf')return;e.preventDefault();
   const v=$('renin').value.trim().slice(0,20);if(renId){const p=S.players[renId];if(v&&v!==p.name){p.name=v;p.trial=false}p.role=$('renrole').value;const ag=[0,1,2,3,4].map(i=>$('renag'+i).value).filter((x,i,arr)=>ALLAG.includes(x)&&arr.indexOf(x)===i);if(ag.length)p.ag=ag}renId=null;render();
 });
-app.addEventListener('change',e=>{const t=e.target;
+app.addEventListener('change',e=>{const t=e.target;if(t.id==='cu_reg'&&REG[t.value]){const on=rzRead();if(on.length<=1){for(const r of RK){const b=$('aed_rz_'+r);if(b)b.checked=r===t.value}}}
   if(t.id==='profimg'&&t.files&&t.files[0]){const nm=$('profname').value;readAvatar(t.files[0]).then(u=>{PENDAV=u;const keep=PROF.name;PROF.name=nm;render();PROF.name=keep}).catch(()=>{});return}
   if(t.id==='evsel'){S.evSel=t.value;MSEL=null;render();return}
   if(t.id==='myid'&&S&&S.user){S.myIdent=IDK.includes(t.value)?t.value:null;S.myMod=null;render();return}
