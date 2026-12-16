@@ -2749,7 +2749,11 @@ function proStats(p){const pk=(st,src)=>{const r=pstat({...p,st});return{m:r.m,r
   const f=p.vid&&FAMAP.get(String(p.vid));if(f)return{m:f.maps,rt:f.rt,acs:f.acs,kd:f.kd,src:evName(f.ev)};return{m:0,rt:null,acs:null,kd:0,src:''}}
 function proAct(pid,pg){const T=S.teams[S.user],p=S.players[pid];if(!T||!p)return'';const ask=salFor(eovr(p)),k='p:'+pid,full=T.players.length>=ROSTERMAX;
   if(fwOpen()){const A=acadOf(T),c=fwCand(k),cur=S.fw.bids[k];return `<div class="fwc">${pg?'':bidMini(k)}${bidMenu(k,ask,cur&&cur.t===S.user?'':fwBidWhy(T,c,ask),A.lvl&&c&&proAcOk(p)?fwAcWhy(T,c):undefined)}</div>`}
-  return capRoom(T)<ask?'<span class="note">Over budget</span>':`<button data-signp="${esc(pid)}" ${full?'disabled':''}>Sign</button>`}
+  // Same Sign menu as open qualifier players: main roster, or an academy slot for young, lower-rated pros.
+  const A=acadOf(T),why=full?'Roster full':capRoom(T)<ask?'Over budget':'',awhy=!A.lvl?'No academy':A.ids.length>=ACSZ?'Academy full':!proAcOk(p)?'Only 23 or younger and 74 OVR or lower':'';
+  return `<details class="sdd"><summary class="${T.players.length<5&&!why?'pri':''}">Sign <span aria-hidden="true">▾</span></summary><div class="sddm">
+      <button type="button" data-signp="${esc(pid)}" ${why?'disabled':''}><b>Main roster</b><small>${why||money(ask)+' · 2 yrs'}</small></button>
+      <button type="button" data-acsignp="${esc(pid)}" ${awhy?'disabled':''}><b>Academy slot</b><small>${awhy||money(ACPP)+' slot · '+(ACSZ-A.ids.length)+' open'}</small></button></div></details>`}
 function faAct(f,pg){const T=S.teams[S.user];if(!T)return'';const tm=faTeam(f.vid);if(tm==='pro')return '<span class="note">Tier 1 free agent</span>';const full=T.players.length>=ROSTERMAX,impFull=importsOf(T)>=MAXIMP;
   const A=acadOf(T),acOk=A.lvl&&A.ids.length<ACSZ,acB=acOk?`<button class="edit" data-acsign="${f.vid}">Academy</button>`:'';const inA=(S.players[faId(f.vid)]||{}).acad;
   if(tm&&inA)return tm===S.user?'<span class="note">Your academy</span>':`<span class="note">${mini(tm)}${esc(S.teams[tm].short)} Academy</span>`;
@@ -3583,6 +3587,7 @@ app.addEventListener('click',e=>{
   if(d.bid&&S&&S.user){const [k,m]=d.bid.split('|');const sel=b.closest('.sddm');const y=sel&&sel.querySelector('input[data-bidy]:checked');fwBid(k,+m,y?+y.value:2);save();render();return}
   if(d.bidac&&S&&S.user){fwBidAc(d.bidac);save();render();return}
   if(d.bidx&&S&&S.fw){delete S.fw.bids[d.bidx];const o=S.fw.off&&S.fw.off[d.bidx];if(o)delete o[S.user];save();render();return}
+  if(d.acsignp&&S&&S.user){signAcadPro(S.user,d.acsignp);save();render();return}
   if(d.signp&&S&&S.user){const q=S.players[d.signp];if(signPro(S.user,d.signp,2)&&q)logMove(S.user,'pro',q.name,null,null,q.id);save();render();return}
   if(d.msub){MSUB=['p','r'].includes(d.msub)?d.msub:'o';render();return}
   if(d.mrnd){MRND=String(d.mrnd);render();return}
