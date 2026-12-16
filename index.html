@@ -2386,11 +2386,15 @@ function series(a,b,bo,isU,veto){
   S.teams[w].form=clamp(S.teams[w].form*.8+.3,-1.5,1.5);S.teams[l].form=clamp(S.teams[l].form*.8-.3,-1.5,1.5);
   const res={w,l,sc:[x,y],maps};res.veto=V.steps;return res;
 }
+const agComfort=(pl,a)=>!pl||!a||(pl.ag||[]).includes(a)?0:pl.role==='Flex'||roleOf(a)===pl.role?-5:-10;
 function playMap(A,B,sa,sb,keep,map,ca,cb){
   S.mapPlays[map]=(S.mapPlays[map]||0)+1;for(const c of [ca,cb])for(const k in c)S.agentPicks[c[k]]=(S.agentPicks[c[k]]||0)+1;
   const p=1/(1+Math.exp(-(sa-sb)/22));let a=0,b=0;const seq=[];
   while(!((a>=13||b>=13)&&Math.abs(a-b)>=2)){if(Math.random()<p){a++;seq.push(0)}else{b++;seq.push(1)}}
-  const nA=A.starters.length,P=[...A.starters,...B.starters].map(id=>S.players[id]),AG=P.map((pl,i)=>(i<nA?ca:cb)[pl.id]||pl.ag[0]);
+  const nA=A.starters.length,P0=[...A.starters,...B.starters].map(id=>S.players[id]),AG=P0.map((pl,i)=>(i<nA?ca:cb)[pl.id]||pl.ag[0]);
+  // Agent comfort: a player on an agent outside his pool plays below his ratings (-5 on an agent of his own role, -10 off-role),
+  // on top of his form. The engine reads form (sf) for every skill, so the penalty rides on it.
+  const P=P0.map((pl,i)=>{const c=agComfort(pl,AG[i]);return c?{...pl,sf:(pl.sf||0)+c}:pl});
   const st=P.map(()=>({k:0,d:0,a:0,fk:0,fd:0,hs:0,cw:0,cn:0,ka:0}));const rd=[];
   seq.forEach((w,r)=>{const o=simRound(P,AG,w,atkSide(r),w===0?p:1-p,nA);rd.push(o.code);
     o.k.forEach((v,i)=>{const x=st[i];x.k+=v;x.d+=o.d[i];x.a+=o.a[i];x.hs+=o.hs[i];if(o.k[i]||o.a[i]||!o.d[i]||o.tr[i])x.ka++});
