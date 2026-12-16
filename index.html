@@ -1901,6 +1901,8 @@ function aiOffers(){if(MODE!=='solo'||!S||!S.user)return;const U=S.teams[S.user]
     const big=guard?(bigTry&&!(bigTry=false)):Math.random()<.07;let o=null;if(big)for(const p of tg.filter(p=>!(ux==='lockedin'&&U.starters.includes(p.id))).slice().sort((x,y)=>ovr(y)-ovr(x)).slice(0,3)){o=build(p,true);if(o)break}
     if(!o){if(!tgN.length)continue;o=build(tgN[Math.floor(Math.random()*tgN.length)],false)}if(!o)continue;const {give,p,m}=o;
     S.offers.push({id:'o'+Date.now().toString(36)+g,from:P.id,give,get:[p.id],m})}}
+// Drop AI offers that stopped working since they were made (a team's budget or roster changed), so you never see an offer that would put them over budget.
+function pruneOffers(){if(MODE!=='solo'||!S||!S.user||!S.offers||!S.offers.length)return;S.offers=S.offers.filter(o=>S.teams[o.from]&&tradeEval(o.from,S.user,o.give,o.get,o.m,o.mu||0,false).ok)}
 let TRV=null,TRMSG='';
 function trVal(ids){return ids.reduce((x,id)=>x+tval(S.players[id]),0)}
 function trSide(T,sel,key,other){const ids=T.players.slice().sort((a,b)=>eovr(S.players[b])-eovr(S.players[a])).concat(T.acad?T.acad.ids.filter(id=>S.players[id]).sort((a,b)=>eovr(S.players[b])-eovr(S.players[a])):[]);
@@ -1925,7 +1927,7 @@ function viewTrades(){const U=S.teams[S.user];if(!U)return viewHome();
   const ev=tradeEval(U.id,P.id,TRV.give,TRV.get,TRV.ma,TRV.mb,fair);
   const vg=trVal(TRV.give)+TRV.ma*CASHW,vr=trVal(TRV.get)+TRV.mb,tot=Math.max(1,vg+vr);
   const verdict=!TRV.give.length&&!TRV.get.length&&!TRV.ma&&!TRV.mb?'Pick players or money on either side.':ev.ok?(hum?'Valid trade. The other manager decides.':`${P.short} would accept this.`)+(ev.short?` You'd be left with ${5-ev.short} players: sign ${ev.short} before your next match${S.off?' or before the season starts':S.fw&&fwOpen()?' or before preseason ends':''}.`:''):ev.why;
-  const offers=MODE==='solo'?(S.offers||[]).filter(o=>S.teams[o.from]):leagueIncoming();
+  pruneOffers();const offers=MODE==='solo'?(S.offers||[]).filter(o=>S.teams[o.from]):leagueIncoming();
   const pend=MODE==='league'?(S.tq||[]).filter(t=>!(S.tdone||[]).some(x=>x[0]===t.id)):[];
   const hist=(S.tx||[]).filter(x=>x.k==='trade'&&x.d&&(x.t===U.id)).slice(-8).reverse();
   const res=(S.tdone||[]).filter(x=>(S.tq||[]).some(t=>t.id===x[0])||x[2]===U.id).slice(-5).reverse();
@@ -2375,7 +2377,7 @@ function record(){let w=0,l=0;for(const id of S.order){const ev=S.events[id];for
 function renderGame(){
   const T=S.teams[S.user],P=PH[S.phase];
   const L=MODE==='league';
-  const mine=[['home','Match day','home'],['roster','Team','roster'],['fa','Free agents','fa'],['trades',`Trades${MODE==='solo'&&(S.offers||[]).length?` <i class="nbc">${S.offers.length}</i>`:''}`,'trades'],['maps','Maps and agents','maps']];
+  const mine=[['home','Match day','home'],['roster','Team','roster'],['fa','Free agents','fa'],['trades',`Trades${MODE==='solo'&&(pruneOffers(),S.offers||[]).length?` <i class="nbc">${S.offers.length}</i>`:''}`,'trades'],['maps','Maps and agents','maps']];
   const circ=[['event','Event','event'],['season','Season','season'],['teams','Teams','teams'],['rosters','Roster','plist'],['transactions','Transactions','tx'],['stats','Stats','stats'],['history','History','history']];
   const all=(T?mine:[]).concat(circ,L?[['league','League','league']]:[]);
   if(!all.some(t=>t[0]===S.tab))S.tab=all[0][0];
