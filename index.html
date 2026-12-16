@@ -1558,7 +1558,7 @@ function stageCenter(){const pr=Object.values(S.teams).flatMap(T=>T.players.map(
 const parRt=o=>clamp(o<=85?.969+.0158*(o-76.9):1.097+.01*(o-85),.72,1.25);
 function beginOffseason(){
   if(S.off||!S.over)return;const dev=[],did=[];rollBudgets();
-  if(!S.cvRef)S.cvRef=S.cv;S.cv=S.cvRef;const rets=retirePlayers();
+  if(!S.cvRef)S.cvRef=S.cv;S.cv=S.cvRef;const rets=retirePlayers(),qret=retireQualifiers();
   for(const p of Object.values(S.players)){initMeta(p);if(p.ret||!p.team&&p.fa&&!p.acad&&!p.t1)continue;
     const o=ovr(p),od=dov(p),st=p.st&&p.st.m?pstat(p):null,aa=DAGE(p.age),xr=parRt(od),pf=st&&st.m>=8&&st.rt!=null?clamp((st.rt-xr)*15,-3,3):0;
     if(p.dp==null)p.dp=dpot(p);
@@ -1618,7 +1618,7 @@ function beginOffseason(){
       if(!p.trial&&ovr(p)>=avg-5&&payroll(T)-p.con.sal+ask<=budget(T))p.con={sal:ask,yrs:1+Math.floor(Math.random()*3)};else releaseAny(T.id,id)}}
   for(const T of Object.values(S.teams))for(const id of ((T.acad||{}).ids||[])){const p=S.players[id];if(p){p.acg=0}}
   for(const T of Object.values(S.teams))for(const m of MAPS)T.maps[m]=Math.round(T.maps[m]*.6*4)/4;
-  S.off={step:1,dev,ret:rets,v2:1,v3:1};S.off.patch=rotatePool();faDev();rookieClass();
+  S.off={step:1,dev,ret:rets,qret,v2:1,v3:1};S.off.patch=rotatePool();faDev();rookieClass();
 }
 function expiring(T){return T.players.filter(id=>{const c=S.players[id].con;return c&&c.yrs<=0})}
 function resign(tid,pid,yrs){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!p.con||p.con.yrs>0)return false;const ask=salFor(eovr(p));if(payroll(T)+ask>budget(T))return false;p.con={sal:ask,yrs:clamp(yrs,1,3)};return true}
@@ -1671,7 +1671,9 @@ function rookieClass(){S.seed=S.seed||String(Math.floor(Math.random()*1e9));S.ro
       S.rookies.push(row)}}
   injectRookies(S)}
 // Puts this save's rookies into the free agent pool. Rookies still unsigned three seasons after their class leave it.
-function injectRookies(s){metaApply();if(!FAREADY)return;FA=FA.concat(FAHID).filter(f=>!f.rk&&!f.cu);FAHID=[];faCustom(s);{const R=DELS();if(R.size){FAHID=FA.filter(f=>R.has('f:'+f.vid));FA=FA.filter(f=>!R.has('f:'+f.vid))}}if(s&&s.rookies){const yr=s.season||2027;
+function injectRookies(s){metaApply();if(!FAREADY)return;FA=FA.concat(FAHID).filter(f=>!f.rk&&!f.cu);FAHID=[];faCustom(s);{const R=DELS();if(R.size){FAHID=FA.filter(f=>R.has('f:'+f.vid));FA=FA.filter(f=>!R.has('f:'+f.vid))}}
+  // Qualifier players who retired (S.faRet) leave the pool for good.
+  if(s&&s.faRet&&s.faRet.length){const X=new Set(s.faRet);FAHID=FAHID.concat(FA.filter(f=>X.has(f.vid)));FA=FA.filter(f=>!X.has(f.vid))}if(s&&s.rookies){const yr=s.season||2027;
   for(const x of s.rookies){if(!s.players[faId(x.vid)]&&yr-x.rk>=3)continue;const f={...x,ag:x.ag.slice()};f.ovr=ovr(f);f._m={a:x.rkA-(x.rk-2027),pot:x.rkP};FA.push(f);if(!FAEV[x.ev])FAEV[x.ev]=`${x.rk} rookie class`}}
   faApplyEdits(s);faApplyDev(s);FAMAP=new Map(FA.map(f=>[f.vid,f]));FAREG={};for(const f of FA)(FAREG[f.reg]=FAREG[f.reg]||[]).push(f)}
 // Qualifier free agents develop too: each offseason the young ones grow toward their potential (a few boom, a few stall)
@@ -1701,6 +1703,13 @@ function retireChance(p){if(!p||p.ret||p.acad||p.trial||p.age==null)return 0;let
   // Nobody plays forever: at least 60% a year from 37, and 95% from 39.
   if(p.age>=39)c=Math.max(c,.95);else if(p.age>=37)c=Math.max(c,.6);
   return clamp(c,0,.95)}
+// Unsigned open qualifier players retire too, on the same odds as unsigned pros (from 27, rising each year; at least 60% from 37
+// and 95% from 39). They're listed in S.faRet and dropped from the free agent pool.
+function retireQualifiers(){const R=S.faRet=S.faRet||[],set=new Set(R);let n=0;
+  for(const f of FA){if(f.rk||set.has(f.vid))continue;const p=S.players[faId(f.vid)];if(p&&p.ret){R.push(f.vid);set.add(f.vid);continue}if(p&&(p.team||p.acad||p.t1))continue;
+    const a=faMeta(f).age;let c=RETA(a);if(!c)continue;c=Math.min(.95,c*2.2+.05);if(a>=39)c=.95;else if(a>=37)c=Math.max(c,.6);
+    if(seeded('qr'+f.vid+SYEAR())()>=c)continue;R.push(f.vid);set.add(f.vid);n++;if(p){p.ret=SYEAR();p.con=null}}
+  if(n)injectRookies(S);return n}
 function retirePlayers(){const out=[];for(const p of Object.values(S.players)){if(p.fa&&!p.t1&&!p.team)continue;const c=retireChance(p);if(!c||Math.random()>=c)continue;
     const tid=p.team,why=!tid?'Unsigned':'Contract ended';out.push({id:p.id,t:tid||p.lastTeam||null,age:p.age,o:dov(p),why,mine:tid&&tid===S.user});
     if(tid){releaseAny(tid,p.id);logMove(tid,'ret',p.name,null,null,p.id)}p.ret=SYEAR();p.con=null}
@@ -2601,7 +2610,7 @@ function viewOffseason(){
     const car=p=>{const c=(p.car||[]).filter(x=>x.st&&x.st.m);return{y:c.length,m:c.reduce((a,x)=>a+x.st.m,0)}};
     const rows=R.map(x=>{const p=S.players[x.id],c=car(p);return `<tr class="${x.mine?'me':''}"><td class="pc">${pLink(x.id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}</td><td>${x.t&&S.teams[x.t]?tLink(x.t,`<span class="mpn">${mini(x.t)}<b>${esc(S.teams[x.t].short)}</b></span>`):'–'}</td><td>${esc(p.role||'')}</td><td class="n">${x.age}</td><td class="n"><span class="cb hp" style="${heat(x.o,60,92)}">${x.o}</span></td><td class="n">${c.y||'–'}</td><td class="n">${c.m||'–'}</td><td class="note">${x.why==='Unsigned'?'Unsigned, no offers':'Contract ended'}</td></tr>`}).join('');
     const mine=R.filter(x=>x.mine);
-    body=`${mine.length?`<div class="banner" style="margin-bottom:10px">${mine.map(x=>`<b>${esc(S.players[x.id].name)}</b>`).join(', ')} retired from your team. ${mine.length>1?'Their spots are':'His spot is'} open for free agency.</div>`:''}<p class="note">${R.length?`${R.length} player${R.length>1?'s':''} retired this year.`:'Nobody retired this year.'} Players start thinking about retiring at 27, and the chance grows every year after. Unsigned players, weaker players, benched players and players whose overall is falling retire sooner, and stars hang on longer. A player under contract only retires once his contract runs out.</p>
+    body=`${mine.length?`<div class="banner" style="margin-bottom:10px">${mine.map(x=>`<b>${esc(S.players[x.id].name)}</b>`).join(', ')} retired from your team. ${mine.length>1?'Their spots are':'His spot is'} open for free agency.</div>`:''}<p class="note">${R.length?`${R.length} player${R.length>1?'s':''} retired this year.`:'Nobody retired this year.'}${o.qret?` ${o.qret} unsigned open qualifier player${o.qret>1?'s':''} also retired and left the free agent pool.`:''} Players start thinking about retiring at 27, and the chance grows every year after. Unsigned players, weaker players, benched players and players whose overall is falling retire sooner, and stars hang on longer. A player under contract only retires once his contract runs out.</p>
       ${R.length?`<div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th>Last team</th><th>Role</th><th class="n">Age</th><th class="n">OVR</th><th class="n">Seasons</th><th class="n">Maps</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div></div>`:''}
       <div class="actions"><button class="pri" data-offstep="2">Next: patch notes</button></div>`}
   else if(v===2){const P=o.patch,yr=SYEAR()+1;
