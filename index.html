@@ -1001,13 +1001,18 @@ function promoteProspect(tid,pid){const T=S.teams[tid],A=acadOf(T),p=S.players[p
 const ACGROW=1.0,ACB=15;
 const acRate=(o,gap,age)=>(ACGROW+(age<=18?.15:0))*Math.exp(-(o-60)/ACB)*(1-Math.exp(-gap/3));
 // Called at the end of every stage: each prospect grows toward potential, faster in a better academy.
+// Growth is set in displayed OVR: up to about +1 per stage (+5 a season) for a young prospect far from his potential,
+// less as he gets older or closer to it, scaled by his boom/average/bust odds. It's then turned into attribute points.
+const acAgeF=a=>a<=18?1.2:a<=20?1:a<=22?.8:a<=24?.5:.25;
 function growAcademies(){for(const T of Object.values(S.teams)){const A=T.acad;if(!A||!A.lvl)continue;fillAcad(T.id);const g=ACAD[A.lvl].g;
-  for(const id of A.ids){const p=S.players[id];if(!p)continue;const o=ovr(p),gap=p.pot-o;if(gap<=0)continue;
-    const d=g*acRate(o,gap,p.age)*(()=>{const [b,a,u]=devPct(p);return (b*1.1+a*.75+u*.2)/100})();
+  for(const id of A.ids){const p=S.players[id];if(!p)continue;const o=ovr(p),d0=dov(p),gap=dpot(p)-d0;if(gap<=0)continue;
+    const [b,a,u]=devPct(p),dev=(b*1.35+a*1+u*.4)/100;
+    const want=.8*g*ACGROW*acAgeF(p.age??20)*(1-Math.exp(-gap/6))*dev;
+    const e=eovr(p),slope=Math.max(.3,dO(e+1)-dO(e));const d=want/slope;
     // Each attribute grows by d on average (random rounding keeps small gains small instead of rounding them up).
-    for(const [k] of ATTRS){const x=Math.max(0,d+rnd(-.4,.4));p[k]=clamp(p[k]+Math.floor(x)+(Math.random()<x%1?1:0),20,97)}
-    while(ovr(p)>p.pot){const k=ATTRS[Math.floor(Math.random()*ATTRS.length)][0];p[k]--}
-    p.acg=(p.acg||0)+ovr(p)-o}}}
+    for(const [k] of ATTRS){const x=Math.max(0,d+rnd(-.5,.5));p[k]=clamp(p[k]+Math.floor(x)+(Math.random()<x%1?1:0),20,97)}
+    while(dov(p)>dpot(p)){const k=ATTRS[Math.floor(Math.random()*ATTRS.length)][0];p[k]--}
+    p.acg=(p.acg||0)+dov(p)-d0}}}
 const money=v=>v>=1e6?'$'+(v/1e6).toFixed(2).replace(/0$/,'')+'M':'$'+(v%1000&&v<1e5?(v/1000).toFixed(1):Math.round(v/1000))+'k';
 // Potential tops out at 92: anything above 87 is squeezed (each point above 87 counts half), so only the very best prospects reach 91-92.
 const potCap=v=>Math.round(Math.min(92,v<=87?v:87+(v-87)*.5));
