@@ -661,6 +661,25 @@ const BEATS={fast:'adapt',adapt:'retake',retake:'fast'};
 const FOCUS={aim:'Aim',util:'Utility',iq:'Game sense',rest:'Rest'};
 const FOCUSA={aim:['aim','hsr','ent'],util:['util','dmg'],iq:['iq','clu']};
 const LOC={kick:{PA:'Bangkok',AM:'São Paulo',EM:'Berlin',CN:'Hangzhou'},cup1:{PA:'Manila',AM:'Mexico City',EM:'Warsaw',CN:'Wuhan'},cup2:{PA:'Tokyo',AM:'Rio de Janeiro',EM:'Istanbul',CN:'Shanghai'}};
+// Host cities. 2027 uses the real schedule; from 2028 hosts rotate every season:
+// Masters 1, Masters 2 and Champions go to 3 different regions, Champions visits all 4 regions before repeating one,
+// no city hosts an international event two years running, and each region's Cups move to new cities every year.
+const INTLC={AM:['Los Angeles','New York','Austin','Las Vegas','Atlanta','Chicago','Toronto','Mexico City','São Paulo','Santiago','Buenos Aires'],EM:['Berlin','Paris','London','Madrid','Barcelona','Istanbul','Copenhagen','Stockholm','Amsterdam','Cologne','Warsaw','Riyadh'],PA:['Seoul','Busan','Tokyo','Osaka','Singapore','Bangkok','Jakarta','Manila','Taipei','Kuala Lumpur','Sydney'],CN:['Shanghai','Beijing','Shenzhen','Guangzhou','Chengdu','Hangzhou','Wuhan']};
+const CUPC={AM:['Rio de Janeiro','Buenos Aires','Santiago','Bogotá','Chicago','Atlanta','Miami','Monterrey','Lima','Dallas','Seattle','Montreal','Guadalajara','Curitiba'],EM:['Warsaw','Stockholm','Lisbon','Prague','Amsterdam','Milan','Barcelona','Cologne','Katowice','Vienna','Budapest','Dubai','Helsinki','Brussels'],PA:['Osaka','Busan','Kuala Lumpur','Ho Chi Minh City','Sydney','Taipei','Manila','Melbourne','Hanoi','Fukuoka','Ulsan','Cebu'],CN:['Wuhan','Guangzhou','Chongqing',"Xi'an",'Nanjing','Changsha','Tianjin','Suzhou','Qingdao','Xiamen','Kunming']};
+const LOC27={m1:['Seoul','PA'],m2:['València','EM'],ch:['Austin','AM'],c1:{PA:'Manila',AM:'Mexico City',EM:'Warsaw',CN:'Wuhan'},c2:{PA:'Tokyo',AM:'Rio de Janeiro',EM:'Istanbul',CN:'Shanghai'}};
+function genLocs(y){const L=S.locs||(S.locs={});if(y<=2027)return LOC27;if(L[y])return L[y];const prev=locsFor(y-1),rr=seeded('locs'+y+(S.seed||(S.seed=String(Math.floor(Math.random()*1e9)))));
+  const sh=a=>a.map(x=>[x,rr()]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);const RG=['AM','EM','PA','CN'];
+  // Champions: the regions it hasn't visited yet in the current 4-year cycle.
+  const past=[];for(let k=2027;k<y;k++)past.push(locsFor(k).ch[1]);const inCyc=past.slice(past.length-past.length%4);const chR=sh(RG.filter(g=>!inCyc.includes(g)&&(inCyc.length||g!==past[past.length-1])))[0];
+  const mR=sh(RG.filter(g=>g!==chR)).slice(0,2);const pI=new Set([prev.m1[0],prev.m2[0],prev.ch[0]]),used=new Set();
+  const city=g=>{const c=sh(INTLC[g]).find(x=>!pI.has(x)&&!used.has(x));used.add(c);return [c,g]};
+  const m1=city(mR[0]),m2=city(mR[1]),ch=city(chR);const c1={},c2={};
+  for(const g of RG){const q=sh(CUPC[g]).filter(x=>!used.has(x)&&x!==prev.c1[g]&&x!==prev.c2[g]);c1[g]=q[0];c2[g]=q[1]}
+  return L[y]={m1,m2,ch,c1,c2}}
+const locsFor=y=>y<=2027?LOC27:((S.locs||{})[y]||genLocs(y));
+// Point the phase names, info text and Cup cities at this season's hosts.
+function applyLocs(){if(!S)return;const L=locsFor(SYEAR());PH[1].n='Masters '+L.m1[0];PH[1].where=L.m1[0];PH[3].n='Masters '+L.m2[0];PH[3].where=L.m2[0];PH[5].n='Champions '+L.ch[0];PH[5].where=L.ch[0];
+  PH[0].info=`Regional double elimination. Top 3 go to ${PH[1].n}.`;PH[2].info=`Round robin into a top-4 double-elimination playoff. Top 3 go to ${PH[3].n}.`;LOC.cup1=L.c1;LOC.cup2=L.c2}
 const PH=[
 {k:'kick',n:'Kickoff',kind:'reg',f:'de8',when:'Jan 11 – Feb 7',info:'Regional double elimination. Top 3 go to Masters Seoul.'},
 {k:'m1',n:'Masters Seoul',kind:'intl',f:'masters',when:'Feb 20 – Mar 7',where:'Seoul',info:'12 teams. Eight play a Swiss stage and four advance to a double-elimination playoff with the four regional winners.'},
@@ -1289,7 +1308,7 @@ const PGL=['KO','M1','S1','M2','S2','CH'];
 function progSnap(lbl){for(const p of Object.values(S.players)){if(p.ret||!p.ag)continue;const r=[lbl,dov(p),...ATTRS.map(([k])=>dat(p,k))];
   const g=p.pg||(p.pg=[]);if(g.length&&g[g.length-1][0]===lbl)g[g.length-1]=r;else g.push(r);if(g.length>40)g.splice(0,g.length-40)}}
 function startPhase(i){
-  S.phase=i;const P=PH[i];try{progSnap(PGL[i]+" '"+String(SYEAR()).slice(2))}catch(e){}
+  S.phase=i;try{applyLocs()}catch(e){}const P=PH[i];try{progSnap(PGL[i]+" '"+String(SYEAR()).slice(2))}catch(e){}
   if(P.kind==='reg'){
     for(const r of RK){
       let ts=regionTeams(r);
@@ -2309,7 +2328,7 @@ function afterHumanMatch(id,m){
 // ---------- views ----------
 const app=$('app');
 function render(){try{render0()}catch(e){console.error(e);if(S&&S.tab!=='home'){S.tab='home';try{render0();return}catch(e2){console.error(e2)}}app.innerHTML='<p style="padding:24px">Something went wrong showing this page. Reload to try again.</p>'}}
-function render0(){if(SHOWADMIN&&typeof SBADMIN!=='undefined'&&SBADMIN){renderAdmin();return}if(MODE==='league'){if(!S)renderLeagueShell();else{renderGame();scheduleSave()}return}if(SHOWSAVES){renderSaves();return}if(!S){renderPick();return}renderGame();save()}
+function render0(){try{applyLocs()}catch(e){}if(SHOWADMIN&&typeof SBADMIN!=='undefined'&&SBADMIN){renderAdmin();return}if(MODE==='league'){if(!S)renderLeagueShell();else{renderGame();scheduleSave()}return}if(SHOWSAVES){renderSaves();return}if(!S){renderPick();return}renderGame();save()}
 
 
 let pickReg='all';
@@ -2993,7 +3012,7 @@ function viewSeason(){
   return `<div class="shead"><div><h2 style="margin:0">${SYEAR()} circuit · Season ${SNUM()}</h2><p class="note" style="margin:2px 0 0">${S.over?'Season complete.':`Event ${S.phase+1} of ${PH.length} · ${esc(PH[S.phase].n)}`}</p></div>
   <div class="prog" aria-label="Season progress">${PH.map((p,i)=>`<i class="${i<cur?'d':i===S.phase&&!S.over?'n':''}"></i>`).join('')}</div></div>
   <div class="phs">${steps}</div>
-  <h2 style="margin:28px 0 4px">Championship points</h2><p class="note" style="margin:0 0 14px">Kickoff pays 3, 2, 1. Cups pay 1 for every win in the round robin, then 4, 3, 2, 1 for the top four. Masters pay 6 to the winner down to 1 for Swiss exits. Each region sends its Stage 2 Cup winner and runner-up to Champions, plus the next 2 teams on points. Tags under each team show where its points came from: Kickoff, M1 Masters Seoul, S1 Stage 1 Cup, M2 Masters Valencia, S2 Stage 2 Cup.</p>
+  <h2 style="margin:28px 0 4px">Championship points</h2><p class="note" style="margin:0 0 14px">Kickoff pays 3, 2, 1. Cups pay 1 for every win in the round robin, then 4, 3, 2, 1 for the top four. Masters pay 6 to the winner down to 1 for Swiss exits. Each region sends its Stage 2 Cup winner and runner-up to Champions, plus the next 2 teams on points. Tags under each team show where its points came from: Kickoff, M1 ${PH[1].n}, S1 Stage 1 Cup, M2 ${PH[3].n}, S2 Stage 2 Cup.</p>
   <div class="rgrid">${regions}</div>
   <p class="note" style="margin-top:14px">Simplified: open qualifiers and the Opens tournaments are not simulated, so each regional event features the 8 partner teams.</p>`;
 }
