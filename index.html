@@ -1361,7 +1361,12 @@ const ageAdj=a=>a<=19?3:a<=21?2:a<=23?1:a<=26?0:a<=28?-1:a<=30?-2:-3;
 // season's rating and this year's boom / average / bust roll (booms close the gap to their potential), plus a little noise.
 // The league is then re-graded on the curve, so players who improved more than the field rise and the rest slip a little,
 // and the raw ratings behind the scenes are reset to the same scale every offseason (no drift for the match engine).
-const DAGE=a=>a<=19?2:a<=21?1.5:a<=23?1:a<=25?.5:a<=27?-.5:a<=29?-1.5:a<=31?-2.5:-3.5;
+// Age brackets: Prospect 16-17, Young 18-20, Prime 21-25, Veteran 26-28, Old 29+.
+const ABR=a=>a<=17?0:a<=20?1:a<=25?2:a<=28?3:4;
+// Development comes mostly from the season's stats. Age sets a small drift (for players with few maps) and how strongly
+// a good or bad season turns into overall points: young players gain more from a good year and lose less from a bad one.
+const DAGE=a=>[1,.75,a<=23?.25:0,-.25,a<=30?-.75:-1.25][ABR(a)];
+const AGEUP=[1.5,1.35,1,.8,.65],AGEDN=[.5,.6,.8,1,1.15];
 function setDisp(p,y){const ref=S.cvRef||S.cv||CV0;const c=S.cv;S.cv=ref;const tgt=invO(y);S.cv=c;const e=eovr(p),dl=tgt-e;
   const base=Math.floor(dl);let rem=dl-base;for(const [k] of ATTRS)if(p[k]!=null)p[k]=clamp(p[k]+base,20,99);
   for(const [k] of ATTRS)if(p[k]!=null&&Math.random()<rem)p[k]=clamp(p[k]+1,20,99)}
@@ -1386,7 +1391,8 @@ function beginOffseason(){
     const dt=p.sr||'avg',rt=st&&st.m>=8&&st.rt!=null?st.rt:null,gap=Math.max(0,p.dp-od);
     // The season roll already showed up in how the player performed; the overall now follows age and that performance
     // (every 0.01 of rating above or below 0.97, the league's usual mark, is worth about a quarter point), plus a small nudge from the roll itself.
-    let d=aa+(rt!=null?clamp((rt-.97)*25,-4,4)*Math.min(1,st.m/20):0)+rnd(-.75,.75)+(dt==='boom'?1+gap*(p.age<=25?.3:.15):dt==='bust'?-.5:0);
+    const sp=rt!=null?clamp((rt-.97)*30,-5,5)*Math.min(1,st.m/20):0,ab=ABR(p.age);
+    let d=aa*(rt!=null?1-.6*Math.min(1,st.m/20):1)+sp*(sp>=0?AGEUP[ab]:AGEDN[ab])+rnd(-.6,.6)+(dt==='boom'?1+gap*(p.age<=25?.3:.15):dt==='bust'?-.5:0);
     // A boom year also closes part of the gap to potential (about 30% of it at 25 and under, 15% after), so high-potential
     // players who boom reach their peak sooner.
     if(dt==='bust')p.dp=Math.max(od,p.dp-2);
@@ -1403,13 +1409,14 @@ function beginOffseason(){
   // Keep the league on the curve: if the rostered pros' average rose above where the league started, the excess is taken
   // back mostly from the veterans (who decline as the young rise), only lightly from the young, so a young player's boom
   // or average year still shows as growth.
-  const AW=a=>a>=31?3:a>=28?2.2:a>=26?1.5:a>=24?.9:a>=22?.4:.15,ex=a=>cvI(S.cv,eovr(a));
+  const AW=a=>[.2,.4,.8,1.3,1.8][ABR(a)],ex=a=>cvI(S.cv,eovr(a));
   const pr=Object.values(S.teams).flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);
   if(S.dRef==null)S.dRef=74.1;
-  // Protected years: a player who played well (1.00+ rating) never goes down before 30, and a young player (25 and under)
+  // Protected years: a player who played well (1.00+ rating) never goes down at any age, and a Prospect or Young player
   // who held his own (0.85+) still keeps some growth. The rebalance comes mostly from veterans and from poor seasons, and takes at most 4 points from anyone.
-  const fl=p=>{if(p._od==null)return -1e9;if(p._rt==null)return p._od+p._d-4;const a=p.age-1;if(p._rt>=.85&&a<=25)return p._od+Math.max(a<=21?1:.6,Math.min(1,p._d));
-    return p._rt>=1&&a<30?p._od+Math.min(1,Math.max(0,p._d)):p._od+p._d-4};
+  const fl=p=>{if(p._od==null)return -1e9;if(p._rt==null)return p._od+p._d-4;const a=p.age-1;if(p._rt>=.85&&a<=20)return p._od+Math.max(a<=17?1:.6,Math.min(1,p._d));
+    // A player performing well holds his rating at any age: 1.00+ never drops, 0.97+ drops at most half a point.
+    return p._rt>=1?p._od+Math.min(1,Math.max(0,p._d)):p._rt>=.97?p._od+Math.min(1,Math.max(-.5,p._d)):p._od+p._d-4};
   for(const p of did)setDisp(p,Math.max(p._od+p._d,fl(p)));
   const BW=p=>AW(p.age)*(p._rt!=null?clamp(1+(1-p._rt)*6,.3,2.5):1);
   // Keep the middle dense: if the rostered pros have spread out further than at the start of the game, pull everyone
