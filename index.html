@@ -459,6 +459,7 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .mteam{padding:4px 6px 8px}
 .mtab th.c,.mtab td.c{text-align:center}
 .pmeta{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px!important;font-size:13px;color:#cdcdd1}.pmeta b{color:var(--ink)}
+.pngrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media(max-width:700px){.pngrid{grid-template-columns:minmax(0,1fr)}}.pnm{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px;border-left:3px solid #ff6b7d}.pnm.in{border-left-color:var(--acc)}.pnh{display:flex;align-items:center;justify-content:space-between;gap:8px}.pnh b{font:800 20px Archivo,sans-serif}.pnm small{color:var(--mute);font-size:12px}.pnc{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}.pnc .agi{margin-left:2px}
 .offsteps{display:flex;gap:8px;margin:12px 0 14px;flex-wrap:wrap}.offsteps button{flex:1;min-width:140px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}.offsteps button small{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}.offsteps button.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}.offsteps button.on small{color:var(--accink)}
 .aclvs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.aclv{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px}.aclv small{color:var(--mute);font-size:11.5px}.aclv.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.aclv:disabled{opacity:.55}.aclv.on:disabled{opacity:1}.aclv.on small{color:var(--accink);opacity:.75}.up{color:#5fd69a;font-weight:700}@media(max-width:640px){.aclvs{grid-template-columns:repeat(2,1fr)}}
 .capbar{display:flex;align-items:center;gap:12px;margin:6px 0 12px;font-size:13px;color:#cdcdd1;flex-wrap:wrap}.capbar .bar{flex:1;min-width:120px;height:8px}.capbar b{color:var(--ink)}
@@ -709,7 +710,13 @@ const GWP=1;
 const PTS={de8:[3,2,1],cup:[4,3,2,1],masters:[6,5,4,4,2,2,2,2,1,1,1,1],champs:[]};
 const MAPS=['Abyss','Bind','Corrode','Haven','Lotus','Summit','Sunset'];
 // Backup maps: in the data with their own meta comps (editable in Admin > Maps & comps) but not in the map pool yet.
-const MAPBK=['Ascent','Breeze','Fracture','Icebox','Pearl','Split'];const ALLMAPS=[...MAPS,...MAPBK];
+const MAPBK=['Ascent','Breeze','Fracture','Icebox','Pearl','Split'];const ALLMAPS=[...MAPS,...MAPBK];const MAP0=MAPS.slice();
+// Map rotation. Each offseason's patch notes swap 2 maps out of the pool and 2 in. MAPW is how many of the 22 real competitive
+// map pools (patch 5.0, when rotation began, to 13.08) each map was part of: high-weight maps are more likely to come in and
+// less likely to leave. MAPS is the current season's pool (S.pool) and is changed in place so every view follows it.
+const MAPW={Haven:21,Ascent:17,Lotus:17,Bind:16,Split:16,Sunset:12,Pearl:11,Breeze:9,Icebox:9,Fracture:8,Abyss:8,Corrode:5,Summit:3},MAPWN=22;
+const MAPLAST0={in:['Bind','Corrode'],out:['Ascent','Split']};
+function poolSet(p){if(Array.isArray(p)&&p.length>=5&&p.every(m=>ALLMAPS.includes(m)))MAPS.splice(0,MAPS.length,...p)}
 const AG={Duelist:['Jett','Raze','Phoenix','Reyna','Yoru','Neon','Iso','Waylay','Hush'],Initiator:['Sova','Breach','Skye','KAY/O','Fade','Gekko','Tejo'],Controller:['Brimstone','Viper','Omen','Astra','Harbor','Clove','Miks'],Sentinel:['Cypher','Sage','Killjoy','Chamber','Deadlock','Vyse','Veto']};
 const ROLES=['Duelist','Initiator','Controller','Sentinel','Flex'];
 const ALLAG=Object.values(AG).flat();
@@ -845,6 +852,7 @@ const ROLEFIX=['canezerra','turkish','oroni','TenZ','raised','phc','sunfloweR','
 function extAg(s){if(!FAREADY||!s||!s.players)return;for(const p of Object.values(s.players)){if(!p.fa||!Array.isArray(p.ag)||p.ag.length>=5)continue;const f=FAMAP.get(String(p.vid));if(f)for(const a of f.ag){if(p.ag.length>=5)break;if(!p.ag.includes(a))p.ag.push(a)}}}
 function migrate(s){if(s.players)for(const p of Object.values(s.players))if(p.name==='Alvinboy')p.name='alvin';if(!s.gwp&&s.events&&s.pts){for(const id of s.order||[]){const ev=s.events[id];if(!ev||ev.f!=='cup')continue;for(const k of ev.ord||[]){const m=ev.m[k];if(m&&m.g&&m.res&&m.res.w)s.pts[m.res.w]=(s.pts[m.res.w]||0)+GWP}}}s.gwp=1;if((s.rfix||0)<3){for(const p of Object.values(s.players||{})){if(p.fa||!Array.isArray(p.ag))continue;const pr=!p.trial&&PROLE[p.name];if(pr)for(const a of pr[1]){if(p.ag.length>=5)break;if(ALLAG.includes(a)&&!p.ag.includes(a))p.ag.push(a)}if(p.ag.length<5)p.ag.push(...pickN(ALLAG.filter(a=>!p.ag.includes(a)&&(p.role==='Flex'||roleOf(a)===p.role)),5-p.ag.length,seeded(p.id+'ag5')))}}extAg(s);if((s.rfix||0)<2){for(const p of Object.values(s.players||{})){if(p.fa||p.trial)continue;if(ROLEFIX.includes(p.name)&&PROLE[p.name]){p.role=PROLE[p.name][0];p.ag=PROLE[p.name][1].slice()}
   if(RATEFIX.includes(p.name)&&PSTAT[p.name]){const q=PSTAT[p.name];p.aim=q[0];p.util=q[1];p.iq=q[2];p.vct={maps:q[3],rt:q[4],acs:q[5],kd:q[6]};p.hsr=null;p.clu=null;p.ent=q[8];p.dmg=q[9];fillAttrs(p)}if(p.name==='sunfloweR')p.flag='ua'}}if((s.rfix||0)<3)s.rfix=3;{const keep=S;S=s;for(const p of Object.values(s.players||{}))initMeta(p);S=keep}for(const p of Object.values(s.players||{})){if(!p.flag||(p.flag==='un'&&!p.fa&&!p.trial))p.flag=p.fa?'un':(PFLAG[p.name]||'un');if(p.hsr==null){const ps=!p.fa&&!p.trial&&PSTAT[p.name];if(ps&&ps.length>=11)Object.assign(p,{hsr:ps[7],ent:ps[8],dmg:ps[9],clu:ps[10]});fillAttrs(p)}}for(const t of Object.values(s.teams)){if(!t.maps)giveMaps(t)}for(const p of Object.values(s.players)){if(!p.ag){const i=s.teams[p.team]?s.teams[p.team].players.indexOf(p.id):-1;giveAgents(p,i<0?4:i)}}
+  if(!Array.isArray(s.pool)||s.pool.length<5||!s.pool.every(m=>ALLMAPS.includes(m)))s.pool=MAP0.slice();if(!s.lastPatch)s.lastPatch=MAPLAST0;poolSet(s.pool);
   s.practice=s.practice||MAPS[0];s.agentPicks=s.agentPicks||{};s.mapPlays=s.mapPlays||{};
   if(!s.logBy){s.logBy={};if(s.user&&s.log)s.logBy[s.user]=s.log}if(!s.lastBy){s.lastBy={};if(s.user&&s.last)s.lastBy[s.user]=s.last}for(const p of Object.values(s.players||{}))if(p.fa&&p.team&&!p.t1)p.t1=true;
   if((s.agev||0)<2&&s.players){s.agev=2;for(const p of Object.values(s.players)){const a=realAge(p,s.season||2027);if(a==null||p.age==null)continue;p.age=a;const o=ovr(p);const r=seeded('meta'+(p.vid||p.id||p.name));r();r();r();r();p.pot=Math.max(o,potFor(o,a,r))}}
@@ -1237,7 +1245,8 @@ function newGame(uid){
     });
     teams[id]={id,name,short,reg,status:st,style,players:ids,starters:ids.slice(0,5),form:0,chem:1,base};giveMaps(teams[id]);
   }
-  S={cvv:2,gwp:1,v:2,rfix:4,capv:1,agev:7,practice:MAPS[0],agentPicks:{},mapPlays:{},logBy:{},lastBy:{},veto:null,user:uid,teams,players,phase:0,events:{},order:[],pts:{},tactic:'adapt',focus:'aim',last:null,tab:'home',evSel:null,ptsReg:uid?teams[uid].reg:'AM',log:[],over:false,season:2027};
+  poolSet(MAP0);
+  S={pool:MAP0.slice(),lastPatch:MAPLAST0,cvv:2,gwp:1,v:2,rfix:4,capv:1,agev:7,practice:MAPS[0],agentPicks:{},mapPlays:{},logBy:{},lastBy:{},veto:null,user:uid,teams,players,phase:0,events:{},order:[],pts:{},tactic:'adapt',focus:'aim',last:null,tab:'home',evSel:null,ptsReg:uid?teams[uid].reg:'AM',log:[],over:false,season:2027};
   for(const id in teams)S.pts[id]=0;
   // Drop any rookie classes left in the free agent pool by a previous save.
   injectRookies(S);
@@ -1598,7 +1607,7 @@ function beginOffseason(){
       if(!p.trial&&ovr(p)>=avg-5&&payroll(T)-p.con.sal+ask<=budget(T))p.con={sal:ask,yrs:1+Math.floor(Math.random()*3)};else releaseAny(T.id,id)}}
   for(const T of Object.values(S.teams))for(const id of ((T.acad||{}).ids||[])){const p=S.players[id];if(p){p.acg=0}}
   for(const T of Object.values(S.teams))for(const m of MAPS)T.maps[m]=Math.round(T.maps[m]*.6*4)/4;
-  S.off={step:1,dev,ret:rets,v2:1};faDev();rookieClass();
+  S.off={step:1,dev,ret:rets,v2:1,v3:1};S.off.patch=rotatePool();faDev();rookieClass();
 }
 function expiring(T){return T.players.filter(id=>{const c=S.players[id].con;return c&&c.yrs<=0})}
 function resign(tid,pid,yrs){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!p.con||p.con.yrs>0)return false;const ask=salFor(eovr(p));if(payroll(T)+ask>budget(T))return false;p.con={sal:ask,yrs:clamp(yrs,1,3)};return true}
@@ -2224,13 +2233,28 @@ function aiRetool(){for(const T of Object.values(S.teams)){if(isHuman(T.id))cont
   if(n<cap&&rk>=.6&&Math.random()<.6){const w=T.players.map(id=>S.players[id]).filter(p=>p&&!isLocked(p)).sort((a,b)=>eovr(a)-eovr(b))[0];
     if(w){releaseAny(T.id,w.id);logMove(T.id,'rel',w.name,null,null,w.id)}}}}
 // Saves from before the Retirements step had 3 steps: shift them to the new numbering.
-function offMig(){const o=S&&S.off;if(o&&!o.v2){o.v2=1;o.step=(o.step||1)+1;if(o.view)o.view++;o.ret=o.ret||[]}}
+function offMig(){const o=S&&S.off;if(o&&!o.v2){o.v2=1;o.step=(o.step||1)+1;if(o.view)o.view++;o.ret=o.ret||[]}
+  // v3: Patch notes became step 2 (Development 3, Contracts 4, Free agency 5).
+  if(o&&!o.v3){o.v3=1;if(o.step>=2)o.step++;if(o.view>=2)o.view++;if(!o.patch)o.patch=rotatePool()}}
+const patchNo=()=>`${(SYEAR()+1-2027)*2+14}.00`;
+function rotatePool(){const P=MAPS.slice(),last=S.lastPatch||MAPLAST0,W=m=>MAPW[m]||8;
+  const pick=(L,wf)=>{const ws=L.map(wf);let t=ws.reduce((a,b)=>a+b,0)*Math.random();for(let i=0;i<L.length;i++){t-=ws[i];if(t<=0)return L[i]}return L[L.length-1]};
+  const out=[],inn=[];
+  // Maps that only just came in are much less likely to leave again; maps that just left are much less likely to come straight back.
+  for(let i=0;i<2;i++)out.push(pick(P.filter(m=>!out.includes(m)),m=>(MAPWN+1-W(m))*(last.in.includes(m)?.25:1)));
+  const O=ALLMAPS.filter(m=>!P.includes(m));for(let i=0;i<2;i++)inn.push(pick(O.filter(m=>!inn.includes(m)),m=>W(m)*(last.out.includes(m)?.25:1)));
+  const np=ALLMAPS.filter(m=>P.includes(m)&&!out.includes(m)||inn.includes(m)).sort();S.pool=np;poolSet(np);S.lastPatch={in:inn.slice(),out:out.slice()};
+  // Teams come back to a returning map rusty: their map rating is halved.
+  for(const T of Object.values(S.teams)){T.maps=T.maps||{};for(const m of inn)T.maps[m]=Math.round((T.maps[m]||0)*.5*4)/4}
+  if(!MAPS.includes(S.practice))S.practice=MAPS[0];if(S.ban&&!MAPS.includes(S.ban))S.ban=null;if(S.pick&&!MAPS.includes(S.pick))S.pick=null;
+  for(const T of Object.values(S.teams))if(T.set){if(T.set.practice&&!MAPS.includes(T.set.practice))T.set.practice=MAPS[0];if(T.set.ban&&!MAPS.includes(T.set.ban))T.set.ban=null;if(T.set.pick&&!MAPS.includes(T.set.pick))T.set.pick=null}
+  return {v:patchNo(),out,in:inn,pool:np.slice()}}
 function offFA(){if(MODE==='league'){aiFreeAgency();return}endExpired();aiRetool();aiTrades(10+Math.floor(Math.random()*6));aiPromoteAcad();aiOffers();openFW('off')}
-function offStep(n){if(!S.off)return;offMig();if(n===4&&S.off.step<4)offFA();S.off.step=Math.max(S.off.step,n);S.off.view=n}
+function offStep(n){if(!S.off)return;offMig();if(n===5&&S.off.step<5)offFA();S.off.step=Math.max(S.off.step,n);S.off.view=n}
 function finishOffseason(auto){
   if(!S.off)beginOffseason();
   for(const T of Object.values(S.teams))for(const id of expiring(T)){if(auto&&resign(T.id,id,2))continue;releaseAny(T.id,id)}
-  offMig();if(S.off.step<4)offFA();finishFW();
+  offMig();if(S.off.step<5)offFA();finishFW();
   aiFillShort();for(const T of Object.values(S.teams)){if(T.players.length<5&&FA.length)autoFill(T.id);while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id)}
   if(S.cvRef)S.cv=S.cvRef;S.eBase=starterAvg();if(!S.pcv)S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;nextSeason();
 }
@@ -2537,7 +2561,7 @@ function bidMenu(key,ask,why,acWhy){const cur=S.fw.bids[key];
     <small class="note fmn">Custom amount: at least ${money(ask)}</small>${acRow}`}</div></details>`}
 function viewOffseason(){
   offMig();const T=S.teams[S.user],o=S.off,v=o.view||o.step;
-  const steps=[[1,'Retirements'],[2,'Development'],[3,'Contracts'],[4,'Free agency']].map(([n,l])=>`<button type="button" data-offstep="${n}" class="${v===n?'on':''}" ${n>o.step+1?'disabled':''}><small>Step ${n}</small>${l}</button>`).join('');
+  const steps=[[1,'Retirements'],[2,'Patch notes'],[3,'Development'],[4,'Contracts'],[5,'Free agency']].map(([n,l])=>`<button type="button" data-offstep="${n}" class="${v===n?'on':''}" ${n>o.step+1?'disabled':''}><small>Step ${n}</small>${l}</button>`).join('');
   const cap=`<div class="capbar"><span>Payroll <b>${money(payroll(T))}</b> of your <b>${money(budget(T))}</b> budget${budget(T)>CAP?` (${money(CAP)} + ${money(budget(T)-CAP)} saved)`:''}</span><div class="bar"><i style="width:${clamp(payroll(T)/budget(T)*100,0,100)}%"></i></div><span>${money(Math.max(0,capRoom(T)))} room</span></div>`;
   let body='';
   if(v===1){const R=(o.ret||[]).filter(x=>S.players[x.id]).sort((a,b)=>(b.mine?1:0)-(a.mine?1:0)||b.o-a.o);
@@ -2546,18 +2570,27 @@ function viewOffseason(){
     const mine=R.filter(x=>x.mine);
     body=`${mine.length?`<div class="banner" style="margin-bottom:10px">${mine.map(x=>`<b>${esc(S.players[x.id].name)}</b>`).join(', ')} retired from your team. ${mine.length>1?'Their spots are':'His spot is'} open for free agency.</div>`:''}<p class="note">${R.length?`${R.length} player${R.length>1?'s':''} retired this year.`:'Nobody retired this year.'} Players start thinking about retiring at 27, and the chance grows every year after. Unsigned players, weaker players, benched players and players whose overall is falling retire sooner, and stars hang on longer. A player under contract only retires once his contract runs out.</p>
       ${R.length?`<div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th>Last team</th><th>Role</th><th class="n">Age</th><th class="n">OVR</th><th class="n">Seasons</th><th class="n">Maps</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div></div>`:''}
-      <div class="actions"><button class="pri" data-offstep="2">Next: development</button></div>`}
-  else if(v===2){const rows=o.dev.filter(x=>S.players[x.id]).sort((a,b)=>((b.nd??0)-(b.od??0))-((a.nd??0)-(a.od??0))).map(x=>{const p=S.players[x.id],xo=x.od??dovN(x.o),xn=x.nd??dovN(x.n),d=xn-xo;
+      <div class="actions"><button class="pri" data-offstep="2">Next: patch notes</button></div>`}
+  else if(v===2){const P=o.patch,yr=SYEAR()+1,W=m=>MAPW[m]||0;
+    const card=(m,kind)=>{const top=(META[m]||[])[0];return `<div class="pnm ${kind}"><div class="pnh"><b>${m}</b><span class="badge ${kind==='in'?'c':'i'}">${kind==='in'?'In':'Out'}</span></div><small>In ${W(m)} of ${MAPWN} real map pools</small>${kind==='in'&&top?`<div class="pnc"><span class="note">Top pro comp</span><span>${top[0].map(agIcon).join('')}</span></div>`:''}</div>`};
+    const rows=MAPS.map(m=>{const r=T.maps[m]||0,nw=P&&P.in.includes(m);return `<tr><td><b>${m}</b></td><td>${nw?'<span class="badge c">New this patch</span>':'<span class="note">Staying</span>'}</td><td class="n">${W(m)} of ${MAPWN}</td><td style="width:34%"><div class="bar"><i style="width:${W(m)/MAPWN*100}%;background:var(--acc)"></i></div></td><td class="n"><b class="${r>=0?'w':'l'}">${r>=0?'+':''}${r.toFixed(1)}</b></td></tr>`}).join('');
+    body=P?`<div class="banner" style="margin-bottom:12px">Patch <b>${P.v}</b> is live. <b>${P.out.join('</b> and <b>')}</b> leave the map pool and <b>${P.in.join('</b> and <b>')}</b> ${P.in.length>1?'come':'comes'} in for ${yr}.</div>
+      <div class="pngrid"><div><h3 class="mlbl">Rotating out</h3>${P.out.map(m=>card(m,'out')).join('')}</div><div><h3 class="mlbl">Rotating in</h3>${P.in.map(m=>card(m,'in')).join('')}</div></div>
+      <h3 class="mlbl" style="margin-top:16px">Map pool for ${yr}</h3><div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th>Map</th><th></th><th class="n">Real pools</th><th>Weight</th><th class="n">Your form</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+      <p class="note">Each map's weight is how many of the ${MAPWN} real competitive map pools it was part of, from patch 5.0 to 13.08. Heavier maps are more likely to rotate in and less likely to rotate out. A map that just came in rarely leaves the next patch, and a map that just left rarely comes straight back. Teams come back to a returning map rusty, so their rating on it is halved.</p>`
+      :`<p class="note">No map changes this patch. The map pool stays ${MAPS.join(', ')}.</p>`;
+    body+=`<div class="actions"><button class="pri" data-offstep="3">Next: development</button></div>`}
+  else if(v===3){const rows=o.dev.filter(x=>S.players[x.id]).sort((a,b)=>((b.nd??0)-(b.od??0))-((a.nd??0)-(a.od??0))).map(x=>{const p=S.players[x.id],xo=x.od??dovN(x.o),xn=x.nd??dovN(x.n),d=xn-xo;
       return `<tr><td class="pc">${pLink(x.id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}</td><td class="n">${x.age}</td><td class="n">${x.m?`<span class="cb hp" style="${heat(x.rt,...SRNG.rt)}">${x.rt.toFixed(2)}</span>`:'–'}</td><td class="n">${xo}</td><td class="n"><b>${xn}</b></td><td class="n"><span class="pmv ${d>0?'up':d<0?'dn':''}">${d>0?'+':''}${d}</span></td><td class="n">${x.pd??dovN(x.pot)}</td><td class="note">${[x.aa>0?'Young, still growing':x.aa<0?'Past their peak':'',x.pf>0?'Strong season':x.pf<0?'Weak season':'',x.bbd?`Boom odds ${x.bbd>0?'+':''}${x.bbd}%`:'',x.dt==='boom'?'Boom year':x.dt==='bust'?'Bust year':'',x.pd!=null&&xn>=x.pd?'Reached potential':''].filter(Boolean).join(' · ')||'Steady'}</td></tr>`}).join('');
     body=`<div class="banner" style="margin-bottom:10px">${T.lastSaved>=0?`You saved <b>${money(T.lastSaved)}</b> last season. Your budget for ${SYEAR()+1} is <b>${money(budget(T))}</b>: the ${money(CAP)} yearly allowance plus your savings.`:`You overspent by <b>${money(-T.lastSaved)}</b> last season, so your ${SYEAR()+1} budget is <b>${money(budget(T))}</b>.`}</div><p class="note">Every player aged a year. Each change comes from age (young players grow, players past 27 decline), and last season's rating. The boom, average or bust roll happened before the season: it changed how well the player played, and that shows up in his rating. Players who rated 1.00+ don't drop before 30. Overalls are graded on a curve against the whole league, so a player has to improve more than the field to climb.</p><div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th class="n">Age</th><th class="n">Last R</th><th class="n">Old OVR</th><th class="n">New OVR</th><th class="n">Change</th><th class="n">POT</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-      <div class="actions"><button class="pri" data-offstep="3">Next: contracts</button></div>`}
-  else if(v===3){const ex=expiring(T);
+      <div class="actions"><button class="pri" data-offstep="4">Next: contracts</button></div>`}
+  else if(v===4){const ex=expiring(T);
     const rows=ex.map(id=>{const p=S.players[id],ask=salFor(eovr(p)),fits=payroll(T)-p.con.sal+ask<=budget(T);
       return `<tr><td class="pc">${pLink(id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}</td><td>${esc(p.role)}</td><td class="n">${p.age}</td><td class="n">${dov(p)}</td><td class="n">${dpot(p)}</td><td class="n">${money(p.con.sal)}</td><td class="n"><b>${money(ask)}</b></td><td class="ract">${[1,2,3].map(y=>`<button class="edit" data-resign="${id}:${y}" ${fits?'':'disabled'}>${y} yr</button>`).join('')}<button class="edit" data-rel="${id}">Release</button></td></tr>`}).join('');
     const signed=T.players.filter(id=>!ex.includes(id)).map(id=>{const p=S.players[id];return `<span class="tag">${esc(p.name)} · ${money(p.con.sal)} · ${p.con.yrs} yr${p.con.yrs>1?'s':''} left</span>`}).join('');
     body=`${cap}<p class="note">${ex.length?`${ex.length} contract${ex.length>1?'s':''} expired. Re-sign at the player's new asking salary, based on their new overall, or release them to free agency. Anyone left unsigned leaves when the season starts.`:'No contracts expired this year.'}</p>
       ${ex.length?`<div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th>Role</th><th class="n">Age</th><th class="n">OVR</th><th class="n">POT</th><th class="n">Old salary</th><th class="n">Asks</th><th>Re-sign</th></tr></thead><tbody>${rows}</tbody></table></div></div>`:''}
-      <div class="tags" style="margin:10px 0">${signed}</div><div class="actions"><button class="pri" data-offstep="4">Next: free agency</button></div>`}
+      <div class="tags" style="margin:10px 0">${signed}</div><div class="actions"><button class="pri" data-offstep="5">Next: free agency</button></div>`}
   else{const pro=proFAs().sort((a,b)=>eovr(b)-eovr(a)).slice(0,12);
     body=`${cap}${fwShow()?fwPanel('off'):`<p class="note">Free agency is closed. You can still sign players on the <button class="linkb" data-tab="fa">Free agents</button> page at their asking salary. You need at least 5 players to start the season.</p>`}
       ${pro.length?`<h3 class="mlbl">Top released pros</h3><div class="tags">${pro.map(p=>`<span class="tag">${esc(p.name)} · ${dov(p)} OVR · asks ${money(salFor(eovr(p)))}</span>`).join('')}</div>`:''}
@@ -3481,7 +3514,7 @@ function amLoad(){AMW=JSON.parse(JSON.stringify(META[AMM]||[]))}
 function amRead(){if(!AMW)return;AMW.forEach((x,i)=>{for(let j=0;j<5;j++){const el=$('am_a_'+i+'_'+j);if(el)x[0][j]=el.value}const w=$('am_w_'+i);if(w)x[1]=Math.round(+w.value)||0})}
 function amView(){if(!ALLMAPS.includes(AMM))AMM=MAPS[0];if(!AMW)amLoad();
   const opt=m=>`<option value="${m}" ${m===AMM?'selected':''}>${m}</option>`;
-  const msel=`<select id="ammap" class="dd"><optgroup label="Map pool">${MAPS.map(opt).join('')}</optgroup><optgroup label="Backups (not in the game yet)">${MAPBK.map(opt).join('')}</optgroup></select>`;
+  const msel=`<select id="ammap" class="dd"><optgroup label="Starting map pool">${MAP0.map(opt).join('')}</optgroup><optgroup label="Backups (rotate in through patch notes)">${MAPBK.map(opt).join('')}</optgroup></select>`;
   const agOpts=v=>Object.entries(AG).map(([r,L])=>`<optgroup label="${r}s">${L.map(a=>`<option ${a===v?'selected':''}>${esc(a)}</option>`).join('')}</optgroup>`).join('');
   const custom=!!(BASEROS&&BASEROS.meta&&BASEROS.meta[AMM]),dirty=!amSame(AMW,META[AMM]||[]),isDef=amSame(AMW,META0[AMM]||[]);
   const tot=AMW.reduce((x,c)=>x+(+c[1]>0?+c[1]:0),0)||1;
@@ -3489,9 +3522,9 @@ function amView(){if(!ALLMAPS.includes(AMM))AMM=MAPS[0];if(!AMW)amLoad();
     <td style="padding:6px 4px"><input id="am_w_${i}" type="number" min="1" max="999" value="${w}" style="width:78px;min-height:38px;height:38px;font-size:13px"></td><td class="n note">${Math.round((+w>0?+w:0)/tot*100)}%</td>
     <td><button data-act="amdel" data-i="${i}" style="min-height:34px;padding:4px 10px" ${AMW.length<2?'disabled':''}>Remove</button>${dup?' <span class="badge i">Same agent twice</span>':''}</td></tr>`}).join('');
   return `<div class="panel"><div class="row" style="justify-content:space-between;gap:12px"><div class="row" style="gap:10px"><span class="mlbl" style="margin:0">Map</span>${msel}
-    <span class="badge ${MAPS.includes(AMM)?'c':''}">${MAPS.includes(AMM)?'In the map pool':'Backup'}</span><span class="badge">${custom?'Admin comps':'Default pro comps'}</span>${dirty?'<span class="badge r">Unsaved changes</span>':''}</div>
+    <span class="badge ${MAP0.includes(AMM)?'c':''}">${MAP0.includes(AMM)?'Starting map pool':'Backup'}</span><span class="badge">${custom?'Admin comps':'Default pro comps'}</span>${dirty?'<span class="badge r">Unsaved changes</span>':''}</div>
     <div class="row" style="gap:8px"><button data-act="amadd">Add comp</button><button data-act="amdef" ${isDef?'disabled':''}>Back to defaults</button><button class="pri" data-act="amsave" ${dirty||custom&&isDef?'':'disabled'}>Save comps</button></div></div>
-    <p class="note" style="margin:10px 0 4px">Usage is how often pros played the comp. AI teams lean toward high-usage comps that fit their players, a team running one of these comps gets the meta bonus, and the agents used most on a map are its favourites. ${MAPS.includes(AMM)?'':'Backup maps are not played yet, so changes here only matter once the map joins the pool.'} New and current games use saved comps.</p>
+    <p class="note" style="margin:10px 0 4px">Usage is how often pros played the comp. AI teams lean toward high-usage comps that fit their players, a team running one of these comps gets the meta bonus, and the agents used most on a map are its favourites. ${MAP0.includes(AMM)?'':'Backup maps start outside the pool and come in through the offseason patch notes.'} New and current games use saved comps.</p>
     <div class="scroll"><table class="mtab"><thead><tr><th class="n">#</th><th colspan="5">Agents</th><th>Usage</th><th class="n">Share</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`}
 function afView(){const C=baseCurve(),q=AFV.q.trim().toLowerCase();const s0=S;S={players:{},season:2027,cv:C};try{
   let L=FA.filter(f=>!f.rk&&(AFV.reg==='all'||f.reg===AFV.reg)&&(AFV.role==='all'||f.role===AFV.role)&&(!q||f.name.toLowerCase().includes(q)||(f.tag||'').toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q)));
@@ -3862,7 +3895,7 @@ function start(data){
   const saved=(data&&data.v)?data:load();
   if(saved&&saved.v&&saved.teams)S=migrate(saved);
   // Saves made before expired contracts ended at offseason free agency: end them now.
-  if(S&&S.off&&(offMig(),S.off.step>=4)&&S.teams[S.user]&&expiring(S.teams[S.user]).length)endExpired();
+  if(S&&S.off&&(offMig(),S.off.step>=5)&&S.teams[S.user]&&expiring(S.teams[S.user]).length)endExpired();
   if(S&&MODE==='solo')slotSync(true);
   render();
   if(SBCFG){let back=false;try{back=sessionStorage.getItem('vdm-league')==='1';sessionStorage.removeItem('vdm-league')}catch(e){}if(back||/[?&]code=/.test(location.search))openLeague();else sbInit().then(()=>{if(MODE==='solo')render()})}
