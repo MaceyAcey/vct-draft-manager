@@ -711,10 +711,12 @@ const PTS={de8:[3,2,1],cup:[4,3,2,1],masters:[6,5,4,4,2,2,2,2,1,1,1,1],champs:[]
 const MAPS=['Abyss','Bind','Corrode','Haven','Lotus','Summit','Sunset'];
 // Backup maps: in the data with their own meta comps (editable in Admin > Maps & comps) but not in the map pool yet.
 const MAPBK=['Ascent','Breeze','Fracture','Icebox','Pearl','Split'];const ALLMAPS=[...MAPS,...MAPBK];const MAP0=MAPS.slice();
-// Map rotation. Each offseason's patch notes swap 2 maps out of the pool and 2 in. MAPW is how many of the 22 real competitive
-// map pools (patch 5.0, when rotation began, to 13.08) each map was part of: high-weight maps are more likely to come in and
-// less likely to leave. MAPS is the current season's pool (S.pool) and is changed in place so every view follows it.
-const MAPW={Haven:21,Ascent:17,Lotus:17,Bind:16,Split:16,Sunset:12,Pearl:11,Breeze:9,Icebox:9,Fracture:8,Abyss:8,Corrode:5,Summit:3},MAPWN=22;
+// Map rotation. Each offseason's patch notes swap 2 maps out of the pool and 2 in. MAPW (0-100) is the share of real competitive
+// map pools each map was part of, counting only the pools since it came out (22 pools from patch 5.0, when rotation began, to 13.08;
+// e.g. Lotus 17 of its 20, Summit 3 of 3). High-weight maps are more likely to come in and less likely to leave. Admins can change
+// them (BASEROS.mapw). MAPS is the current season's pool (S.pool) and is changed in place so every view follows it.
+const MAPW0={Haven:95,Ascent:77,Lotus:85,Bind:73,Split:73,Sunset:71,Pearl:52,Breeze:41,Icebox:41,Fracture:36,Abyss:57,Corrode:50,Summit:100},MAPW={...MAPW0};
+const MAPWHIST={Haven:[21,22],Ascent:[17,22],Lotus:[17,20],Bind:[16,22],Split:[16,22],Sunset:[12,17],Pearl:[11,21],Breeze:[9,22],Icebox:[9,22],Fracture:[8,22],Abyss:[8,14],Corrode:[5,10],Summit:[3,3]};
 const MAPLAST0={in:['Bind','Corrode'],out:['Ascent','Split']};
 function poolSet(p){if(Array.isArray(p)&&p.length>=5&&p.every(m=>ALLMAPS.includes(m)))MAPS.splice(0,MAPS.length,...p)}
 const AG={Duelist:['Jett','Raze','Phoenix','Reyna','Yoru','Neon','Iso','Waylay','Hush'],Initiator:['Sova','Breach','Skye','KAY/O','Fade','Gekko','Tejo'],Controller:['Brimstone','Viper','Omen','Astra','Harbor','Clove','Miks'],Sentinel:['Cypher','Sage','Killjoy','Chamber','Deadlock','Vyse','Veto']};
@@ -1169,15 +1171,15 @@ function load(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):nul
 // ---------- base rosters (set by admins on the hosted site) ----------
 // BASEROS = {teams:{teamId:[{n:proName} | {f:freeAgentVid}, ...]}} for all 32 teams. A new game builds the usual rosters,
 // then moves players to match it: pros left out of every list start as free agents, and free agents listed are signed.
-let BASEROS=(()=>{try{const v=JSON.parse(localStorage.getItem('vdm-base')||'null');return v&&(v.teams||v.edits||v.custom||v.removed||v.meta)?v:null}catch(e){return null}})();
+let BASEROS=(()=>{try{const v=JSON.parse(localStorage.getItem('vdm-base')||'null');return v&&(v.teams||v.edits||v.custom||v.removed||v.meta||v.mapw)?v:null}catch(e){return null}})();
 // The Claude version can't reach the website's database, so the admin's edits are carried over by hand: the website's admin
 // panel copies them, and the artifact's owner pastes them here. They're kept in the artifact's own storage (league/base) for everyone who opens it.
-let ARTDB=null,ARTED=false,ARTBOX=false,ARTMSG='';const baseOk=v=>!!(v&&typeof v==='object'&&(v.teams||v.edits||v.custom||v.removed||v.meta));
+let ARTDB=null,ARTED=false,ARTBOX=false,ARTMSG='';const baseOk=v=>!!(v&&typeof v==='object'&&(v.teams||v.edits||v.custom||v.removed||v.meta||v.mapw));
 async function artBaseInit(){if(typeof SBCFG!=='undefined'&&SBCFG||!(window.claude&&window.claude.use))return;try{ARTDB=await window.claude.use('db');const u=await window.claude.use('user');try{ARTED=!!(await u.canEdit())}catch(x){}
   const d=await ARTDB.doc('league/base').get();if(d.exists){const v=JSON.parse(d.data().json||'null');BASEROS=baseOk(v)?v:null;try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(x){}if(FAREADY)injectRookies(S)}}catch(x){}render()}
 async function artBaseSave(txt){ARTMSG='';try{const t=(txt||'').trim();if(!t){await ARTDB.doc('league/base').set({json:'null',at:Date.now()});BASEROS=null;try{localStorage.removeItem('vdm-base')}catch(x){}ARTMSG='Cleared. New games use the default rosters.'}
   else{const v=JSON.parse(t);if(!baseOk(v))throw new Error('That is not admin edit data. Use the copy button in the website admin panel.');await ARTDB.doc('league/base').set({json:JSON.stringify(v),at:Date.now()});BASEROS=v;try{localStorage.setItem('vdm-base',t)}catch(x){}
-    ARTMSG=`Loaded: ${Object.keys(v.edits||{}).length} edited players, ${(v.custom||[]).length} added players${v.teams?', custom starting rosters':''}${(v.removed||[]).length?`, ${v.removed.length} deleted`:''}${v.meta?`, meta comps for ${Object.keys(v.meta).length} map${Object.keys(v.meta).length===1?'':'s'}`:''}. New games use them.`}
+    ARTMSG=`Loaded: ${Object.keys(v.edits||{}).length} edited players, ${(v.custom||[]).length} added players${v.teams?', custom starting rosters':''}${(v.removed||[]).length?`, ${v.removed.length} deleted`:''}${v.mapw?', map rotation weights':''}${v.meta?`, meta comps for ${Object.keys(v.meta).length} map${Object.keys(v.meta).length===1?'':'s'}`:''}. New games use them.`}
   if(FAREADY)injectRookies(S)}catch(x){ARTMSG='That did not work: '+((x&&x.message)||'unknown error')}render()}
 function artModal(){if(!ARTBOX)return'';const n=BASEROS?Object.keys(BASEROS.edits||{}).length:0;return `<div class="modal"><div class="box" style="width:min(560px,100%)"><h2 style="margin:0">Admin edits</h2>
   <p class="note" style="margin:0">The Claude version can't reach the website's database. On the website, open Admin and press <b>Copy edits for the Claude version</b>, then paste here and press Load. Everyone who opens this version gets them in new games.</p>
@@ -1629,7 +1631,8 @@ const AGPOP=(()=>{const n={};for(const m of MAPS)for(const [c,w] of META[m]||[])
 // Admin meta comps (BASEROS.meta: {map:[[5 agents],usage],...}) replace that map's defaults; everything derived from META is rebuilt.
 let METAK='';
 function metaOkList(L){return Array.isArray(L)?L.filter(x=>Array.isArray(x)&&Array.isArray(x[0])&&x[0].length===5&&new Set(x[0]).size===5&&x[0].every(a=>ALLAG.includes(a))&&+x[1]>0).map(x=>[x[0].slice().sort(),Math.round(+x[1])]).sort((a,b)=>b[1]-a[1]):[]}
-function metaApply(){const M=(BASEROS&&BASEROS.meta)||{};const k=JSON.stringify(M);if(k===METAK)return;METAK=k;
+function metaApply(){const M=(BASEROS&&BASEROS.meta)||{},MW=(BASEROS&&BASEROS.mapw)||{};const k=JSON.stringify([M,MW]);if(k===METAK)return;METAK=k;
+  for(const m of ALLMAPS){const v=+MW[m];MAPW[m]=Number.isFinite(v)&&v>=0&&v<=100&&MW[m]!=null?Math.round(v):MAPW0[m]}
   for(const m of ALLMAPS){const L=metaOkList(M[m]);META[m]=L.length?L:JSON.parse(JSON.stringify(META0[m]||[]))}
   for(const m of ALLMAPS){METATOT[m]=(META[m]||[]).reduce((s,x)=>s+x[1],0)||1;const n={};for(const [c,w] of META[m]||[])for(const a of c)n[a]=(n[a]||0)+w;MAPFAV[m]=Object.keys(n).sort((a,b)=>n[b]-n[a]).slice(0,5)}
   for(const a in AGPOP)delete AGPOP[a];for(const m of MAPS)for(const [c,w] of META[m]||[])for(const a of c)AGPOP[a]=(AGPOP[a]||0)+w;if(typeof ACC!=='undefined')ACC.clear()}
@@ -2237,11 +2240,11 @@ function offMig(){const o=S&&S.off;if(o&&!o.v2){o.v2=1;o.step=(o.step||1)+1;if(o
   // v3: Patch notes became step 2 (Development 3, Contracts 4, Free agency 5).
   if(o&&!o.v3){o.v3=1;if(o.step>=2)o.step++;if(o.view>=2)o.view++;if(!o.patch)o.patch=rotatePool()}}
 const patchNo=()=>`${(SYEAR()+1-2027)*2+14}.00`;
-function rotatePool(){const P=MAPS.slice(),last=S.lastPatch||MAPLAST0,W=m=>MAPW[m]||8;
+function rotatePool(){const P=MAPS.slice(),last=S.lastPatch||MAPLAST0,W=m=>Math.max(1,MAPW[m]??50);
   const pick=(L,wf)=>{const ws=L.map(wf);let t=ws.reduce((a,b)=>a+b,0)*Math.random();for(let i=0;i<L.length;i++){t-=ws[i];if(t<=0)return L[i]}return L[L.length-1]};
   const out=[],inn=[];
   // Maps that only just came in are much less likely to leave again; maps that just left are much less likely to come straight back.
-  for(let i=0;i<2;i++)out.push(pick(P.filter(m=>!out.includes(m)),m=>(MAPWN+1-W(m))*(last.in.includes(m)?.25:1)));
+  for(let i=0;i<2;i++)out.push(pick(P.filter(m=>!out.includes(m)),m=>Math.max(1,101-W(m))*(last.in.includes(m)?.25:1)));
   const O=ALLMAPS.filter(m=>!P.includes(m));for(let i=0;i<2;i++)inn.push(pick(O.filter(m=>!inn.includes(m)),m=>W(m)*(last.out.includes(m)?.25:1)));
   const np=ALLMAPS.filter(m=>P.includes(m)&&!out.includes(m)||inn.includes(m)).sort();S.pool=np;poolSet(np);S.lastPatch={in:inn.slice(),out:out.slice()};
   // Teams come back to a returning map rusty: their map rating is halved.
@@ -2571,13 +2574,13 @@ function viewOffseason(){
     body=`${mine.length?`<div class="banner" style="margin-bottom:10px">${mine.map(x=>`<b>${esc(S.players[x.id].name)}</b>`).join(', ')} retired from your team. ${mine.length>1?'Their spots are':'His spot is'} open for free agency.</div>`:''}<p class="note">${R.length?`${R.length} player${R.length>1?'s':''} retired this year.`:'Nobody retired this year.'} Players start thinking about retiring at 27, and the chance grows every year after. Unsigned players, weaker players, benched players and players whose overall is falling retire sooner, and stars hang on longer. A player under contract only retires once his contract runs out.</p>
       ${R.length?`<div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th>Last team</th><th>Role</th><th class="n">Age</th><th class="n">OVR</th><th class="n">Seasons</th><th class="n">Maps</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div></div>`:''}
       <div class="actions"><button class="pri" data-offstep="2">Next: patch notes</button></div>`}
-  else if(v===2){const P=o.patch,yr=SYEAR()+1,W=m=>MAPW[m]||0;
-    const card=(m,kind)=>{const top=(META[m]||[])[0];return `<div class="pnm ${kind}"><div class="pnh"><b>${m}</b><span class="badge ${kind==='in'?'c':'i'}">${kind==='in'?'In':'Out'}</span></div><small>In ${W(m)} of ${MAPWN} real map pools</small>${kind==='in'&&top?`<div class="pnc"><span class="note">Top pro comp</span><span>${top[0].map(agIcon).join('')}</span></div>`:''}</div>`};
-    const rows=MAPS.map(m=>{const r=T.maps[m]||0,nw=P&&P.in.includes(m);return `<tr><td><b>${m}</b></td><td>${nw?'<span class="badge c">New this patch</span>':'<span class="note">Staying</span>'}</td><td class="n">${W(m)} of ${MAPWN}</td><td style="width:34%"><div class="bar"><i style="width:${W(m)/MAPWN*100}%;background:var(--acc)"></i></div></td><td class="n"><b class="${r>=0?'w':'l'}">${r>=0?'+':''}${r.toFixed(1)}</b></td></tr>`}).join('');
+  else if(v===2){const P=o.patch,yr=SYEAR()+1;
+    const card=(m,kind)=>{const top=(META[m]||[])[0];return `<div class="pnm ${kind}"><div class="pnh"><b>${m}</b><span class="badge ${kind==='in'?'c':'i'}">${kind==='in'?'In':'Out'}</span></div>${kind==='in'&&top?`<div class="pnc"><span class="note">Top pro comp</span><span>${top[0].map(agIcon).join('')}</span></div>`:''}</div>`};
+    const rows=MAPS.map(m=>{const r=T.maps[m]||0,nw=P&&P.in.includes(m);return `<tr><td><b>${m}</b></td><td>${nw?'<span class="badge c">New this patch</span>':'<span class="note">Staying</span>'}</td><td style="width:40%"><div class="bar"><i style="width:${clamp((r+3)/7*100,0,100)}%;background:${r>=0?'var(--acc)':'var(--loss)'}"></i></div></td><td class="n"><b class="${r>=0?'w':'l'}">${r>=0?'+':''}${r.toFixed(1)}</b></td></tr>`}).join('');
     body=P?`<div class="banner" style="margin-bottom:12px">Patch <b>${P.v}</b> is live. <b>${P.out.join('</b> and <b>')}</b> leave the map pool and <b>${P.in.join('</b> and <b>')}</b> ${P.in.length>1?'come':'comes'} in for ${yr}.</div>
       <div class="pngrid"><div><h3 class="mlbl">Rotating out</h3>${P.out.map(m=>card(m,'out')).join('')}</div><div><h3 class="mlbl">Rotating in</h3>${P.in.map(m=>card(m,'in')).join('')}</div></div>
-      <h3 class="mlbl" style="margin-top:16px">Map pool for ${yr}</h3><div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th>Map</th><th></th><th class="n">Real pools</th><th>Weight</th><th class="n">Your form</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-      <p class="note">Each map's weight is how many of the ${MAPWN} real competitive map pools it was part of, from patch 5.0 to 13.08. Heavier maps are more likely to rotate in and less likely to rotate out. A map that just came in rarely leaves the next patch, and a map that just left rarely comes straight back. Teams come back to a returning map rusty, so their rating on it is halved.</p>`
+      <h3 class="mlbl" style="margin-top:16px">Map pool for ${yr}</h3><div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th>Map</th><th></th><th>Your form</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
+      <p class="note">Teams come back to a returning map rusty, so their rating on it is halved.</p>`
       :`<p class="note">No map changes this patch. The map pool stays ${MAPS.join(', ')}.</p>`;
     body+=`<div class="actions"><button class="pri" data-offstep="3">Next: development</button></div>`}
   else if(v===3){const rows=o.dev.filter(x=>S.players[x.id]).sort((a,b)=>((b.nd??0)-(b.od??0))-((a.nd??0)-(a.od??0))).map(x=>{const p=S.players[x.id],xo=x.od??dovN(x.o),xn=x.nd??dovN(x.n),d=xn-xo;
@@ -3389,7 +3392,7 @@ function sbInit(){if(!SBCFG)return Promise.resolve(null);if(SBP)return SBP;
     SB.auth.onAuthStateChange((ev,ses)=>{const was=SBUSER&&SBUSER.id;SBUSER=ses?ses.user:null;if((SBUSER&&SBUSER.id)!==was){if(SBUSER)setTimeout(sbProfileSync,0);if(MODE==='league')openLeague()}});
     baseFetch();if(SBUSER)await sbProfileSync();return SB})().catch(e=>{console.error(e);SBP=null;return null});return SBP}
 async function baseFetch(){if(!SB)return;try{const {data,error}=await SB.from('base_roster').select('data').eq('id','base').maybeSingle();if(error)return;
-  BASEROS=data&&data.data&&(data.data.teams||data.data.edits||data.data.custom||data.data.removed||data.data.meta)?data.data:null;if(FAREADY)injectRookies(S);try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(e){}}catch(e){}}
+  BASEROS=data&&data.data&&(data.data.teams||data.data.edits||data.data.custom||data.data.removed||data.data.meta||data.data.mapw)?data.data:null;if(FAREADY)injectRookies(S);try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(e){}}catch(e){}}
 const sbName=u=>{const m=(u&&u.user_metadata)||{};return String((m.custom_claims&&m.custom_claims.global_name)||m.full_name||m.name||m.user_name||'Player').slice(0,32)};
 async function sbProfileSync(){const u=SBUSER;if(!u)return;const name=sbName(u),av=(u.user_metadata||{}).avatar_url||'';
   try{await SB.from('profiles').upsert({id:u.id,name,avatar:av})}catch(e){}try{const r=await SB.rpc('claim_admin');const was=SBADMIN;SBADMIN=!!(r&&r.data);if(was!==SBADMIN)render()}catch(e){}
@@ -3444,7 +3447,7 @@ function areView(){if(!ARE)areInit();const L=ARE.teams[ARTEAM]||[];const T=TEAMS
   ${BASEROS&&BASEROS.teams?'<p class="note" style="margin-top:10px">Custom base rosters are in use.</p>':'<p class="note" style="margin-top:10px">Using the default rosters.</p>'}</div>`}
 async function areSave(){ADMMSG='';try{const {error}=await SB.from('base_roster').upsert({id:'base',data:ARE,updated_at:new Date().toISOString()});if(error)throw error;BASEROS=JSON.parse(JSON.stringify(ARE));try{localStorage.setItem('vdm-base',JSON.stringify(BASEROS))}catch(e){}ADMMSG='Base rosters saved. New games start with them.'}
   catch(e){ADMMSG='Saving did not work: '+((e&&e.message)||'unknown error')}render();window.scrollTo(0,0)}
-async function areReset(){ADMMSG='';try{const hasE=BASEROS&&BASEROS.edits&&Object.keys(BASEROS.edits).length,hasC=CUSTOM().length,hasR=DELS().size,hasM=BASEROS&&BASEROS.meta,ed=hasE||hasC||hasR||hasM?Object.assign({},hasE?{edits:BASEROS.edits}:{},hasC?{custom:BASEROS.custom}:{},hasR?{removed:BASEROS.removed}:{},hasM?{meta:BASEROS.meta}:{}):null;
+async function areReset(){ADMMSG='';try{const hasE=BASEROS&&BASEROS.edits&&Object.keys(BASEROS.edits).length,hasC=CUSTOM().length,hasR=DELS().size,hasM=BASEROS&&BASEROS.meta,hasW=BASEROS&&BASEROS.mapw,ed=hasE||hasC||hasR||hasM||hasW?Object.assign({},hasE?{edits:BASEROS.edits}:{},hasC?{custom:BASEROS.custom}:{},hasR?{removed:BASEROS.removed}:{},hasM?{meta:BASEROS.meta}:{},hasW?{mapw:BASEROS.mapw}:{}):null;
   const {error}=ed?await SB.from('base_roster').upsert({id:'base',data:ed,updated_at:new Date().toISOString()}):await SB.from('base_roster').delete().eq('id','base');if(error)throw error;
   BASEROS=ed;try{if(ed)localStorage.setItem('vdm-base',JSON.stringify(ed));else localStorage.removeItem('vdm-base')}catch(e){}areInit();ADMMSG='Back to the default rosters.'+(ed?' Your player edits and added players are kept.':'')}
   catch(e){ADMMSG='That did not work: '+((e&&e.message)||'unknown error')}render();window.scrollTo(0,0)}
@@ -3468,10 +3471,10 @@ function edRead(){const D={};for(const [k] of ATTRS){const v=+(($('aed_'+k)||{})
   const C=baseCurve(),same=AEDK&&ATTRS.every(([k])=>D[k]===AEDK.D[k]),a=edRaw(D,C),o=same?AEDK.o:edOvr(a,C);if(!Number.isFinite(dp)||dp<1||dp>99)return{err:'Potential has to be a number from 1 to 99.'};
   return{d:same&&!AEDK.hasD?null:D,bb:[Math.round(b),100-Math.round(b)-Math.round(u),Math.round(u)],dp:Math.max(o,Math.round(dp)),o}}
 function edLive(){const r=edRead(),o=$('aed_o'),av=$('aed_avg'),m=$('aed_msg');if(!o)return;if(r.err){if(m)m.textContent=r.err;return}if(m)m.textContent='';o.textContent=r.o;if(av)av.textContent=r.bb[1]+'%'}
-async function edSave(key,e,fn){ADMMSG='';try{const B=JSON.parse(JSON.stringify(BASEROS||{}));B.edits=B.edits||{};if(e)B.edits[key]=e;else delete B.edits[key];if(fn)fn(B);if(!Object.keys(B.edits).length)delete B.edits;if(B.custom&&!B.custom.length)delete B.custom;if(B.removed&&!B.removed.length)delete B.removed;if(B.meta&&!Object.keys(B.meta).length)delete B.meta;
-    const empty=!B.teams&&!B.edits&&!B.custom&&!B.removed&&!B.meta;const {error}=empty?await SB.from('base_roster').delete().eq('id','base'):await SB.from('base_roster').upsert({id:'base',data:B,updated_at:new Date().toISOString()});if(error)throw error;
+async function edSave(key,e,fn){ADMMSG='';try{const B=JSON.parse(JSON.stringify(BASEROS||{}));B.edits=B.edits||{};if(e)B.edits[key]=e;else delete B.edits[key];if(fn)fn(B);if(!Object.keys(B.edits).length)delete B.edits;if(B.custom&&!B.custom.length)delete B.custom;if(B.removed&&!B.removed.length)delete B.removed;if(B.meta&&!Object.keys(B.meta).length)delete B.meta;if(B.mapw&&!Object.keys(B.mapw).length)delete B.mapw;
+    const empty=!B.teams&&!B.edits&&!B.custom&&!B.removed&&!B.meta&&!B.mapw;const {error}=empty?await SB.from('base_roster').delete().eq('id','base'):await SB.from('base_roster').upsert({id:'base',data:B,updated_at:new Date().toISOString()});if(error)throw error;
     BASEROS=empty?null:B;try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(x){}
-    if(ARE){for(const x of ['edits','custom','meta'])if(B[x])ARE[x]=JSON.parse(JSON.stringify(B[x]));else delete ARE[x];if(fn&&fn.del)for(const t in ARE.teams)ARE.teams[t]=ARE.teams[t].filter(z=>z.f!==fn.del);if(B.removed)ARE.removed=B.removed.slice();else delete ARE.removed;if(fn&&fn.are)fn.are(ARE)}
+    if(ARE){for(const x of ['edits','custom','meta','mapw'])if(B[x])ARE[x]=JSON.parse(JSON.stringify(B[x]));else delete ARE[x];if(fn&&fn.del)for(const t in ARE.teams)ARE.teams[t]=ARE.teams[t].filter(z=>z.f!==fn.del);if(B.removed)ARE.removed=B.removed.slice();else delete ARE.removed;if(fn&&fn.are)fn.are(ARE)}
     if(FAREADY)injectRookies(S);
     if(fn){ADMMSG=typeof fn.msg==='string'?fn.msg:'Saved.'}else{const p=edProto(key);ADMMSG=(e?'Saved ':'Reset ')+(p?p.name:'player')+'. New games use '+(e?'these ratings.':'the original ratings.')}}
   catch(x){ADMMSG='Saving did not work: '+((x&&x.message)||'unknown error')}render();window.scrollTo(0,0)}
@@ -3525,7 +3528,13 @@ function amView(){if(!ALLMAPS.includes(AMM))AMM=MAPS[0];if(!AMW)amLoad();
     <span class="badge ${MAP0.includes(AMM)?'c':''}">${MAP0.includes(AMM)?'Starting map pool':'Backup'}</span><span class="badge">${custom?'Admin comps':'Default pro comps'}</span>${dirty?'<span class="badge r">Unsaved changes</span>':''}</div>
     <div class="row" style="gap:8px"><button data-act="amadd">Add comp</button><button data-act="amdef" ${isDef?'disabled':''}>Back to defaults</button><button class="pri" data-act="amsave" ${dirty||custom&&isDef?'':'disabled'}>Save comps</button></div></div>
     <p class="note" style="margin:10px 0 4px">Usage is how often pros played the comp. AI teams lean toward high-usage comps that fit their players, a team running one of these comps gets the meta bonus, and the agents used most on a map are its favourites. ${MAP0.includes(AMM)?'':'Backup maps start outside the pool and come in through the offseason patch notes.'} New and current games use saved comps.</p>
-    <div class="scroll"><table class="mtab"><thead><tr><th class="n">#</th><th colspan="5">Agents</th><th>Usage</th><th class="n">Share</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`}
+    <div class="scroll"><table class="mtab"><thead><tr><th class="n">#</th><th colspan="5">Agents</th><th>Usage</th><th class="n">Share</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>${amwView()}`}
+function amwView(){const cw=!!(BASEROS&&BASEROS.mapw),L=ALLMAPS.slice().sort((a,b)=>(MAPW[b]-MAPW[a])||a.localeCompare(b));
+  const rows=L.map(m=>{const h=MAPWHIST[m],w=MAPW[m];return `<tr><td><b>${m}</b></td><td>${MAP0.includes(m)?'<span class="badge c">Starting pool</span>':'<span class="badge">Backup</span>'}</td><td class="note">${h?`In ${h[0]} of the ${h[1]} real pools since release`:'Not in the real game'}</td><td style="width:26%"><div class="bar"><i style="width:${w}%;background:var(--acc)"></i></div></td><td style="padding:6px 4px"><input id="amw_${m}" type="number" min="0" max="100" value="${w}" style="width:78px;min-height:38px;height:38px;font-size:13px"></td><td class="note">${w===MAPW0[m]?'':'default '+MAPW0[m]}</td></tr>`}).join('');
+  return `<div class="panel" style="margin-top:16px"><div class="row" style="justify-content:space-between;gap:12px"><div class="row" style="gap:10px"><h3 style="margin:0">Map rotation weights</h3><span class="badge">${cw?'Admin weights':'Real-game weights'}</span></div>
+    <div class="row" style="gap:8px"><button data-act="amwdef" ${cw?'':'disabled'}>Back to defaults</button><button class="pri" data-act="amwsave">Save weights</button></div></div>
+    <p class="note" style="margin:10px 0 4px">Each offseason's patch notes take 2 maps out of the pool and bring 2 in. A weight from 0 to 100 sets how likely a map is to be in the pool: higher weights rotate in more often and out less often. The defaults are the share of real competitive map pools each map was in since its release, so newer maps are judged only on the time they've been in the game. Players never see these numbers.</p>
+    <div class="scroll"><table class="mtab"><thead><tr><th>Map</th><th></th><th>Real game</th><th>Weight</th><th></th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`}
 function afView(){const C=baseCurve(),q=AFV.q.trim().toLowerCase();const s0=S;S={players:{},season:2027,cv:C};try{
   let L=FA.filter(f=>!f.rk&&(AFV.reg==='all'||f.reg===AFV.reg)&&(AFV.role==='all'||f.role===AFV.role)&&(!q||f.name.toLowerCase().includes(q)||(f.tag||'').toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q)));
   const cc={};for(const f of L)cc[f.flag||'un']=(cc[f.flag||'un']||0)+1;if(AFV.ctry!=='all'&&!cc[AFV.ctry])cc[AFV.ctry]=0;
@@ -3784,6 +3793,8 @@ app.addEventListener('click',e=>{
   if(a==='admcopy'){const t=JSON.stringify(BASEROS||{});const ok=()=>{ADMMSG='Copied. In the Claude version, open Admin edits in the sidebar, paste, and press Load edits.';render()};
     if(!BASEROS){ADMMSG='There are no edits to copy yet.';render();return}
     (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(ok,()=>{ADMMSG='Copying was blocked by the browser. Select and copy the text below instead.';ADMCOPY=t;render()});return}
+  if(a==='amwsave'||a==='amwdef'){const W={};if(a==='amwsave')for(const m of ALLMAPS){const el=$('amw_'+m);const v=el?Math.round(+el.value):MAPW[m];if(!Number.isFinite(v)||v<0||v>100){ADMMSG=`${m} needs a weight from 0 to 100.`;render();return}if(v!==MAPW0[m])W[m]=v}
+    const fn=B=>{if(Object.keys(W).length)B.mapw=W;else delete B.mapw};fn.msg=Object.keys(W).length?'Saved map rotation weights. New patches use them.':'Map rotation weights are back to the real-game defaults.';edSave('',null,fn).then(()=>{metaApply();render()});return}
   if(a==='amadd'){amRead();AMW.push([(META0[AMM]&&META0[AMM][0]?META0[AMM][0][0]:['Omen','Sova','Killjoy','Jett','Fade']).slice(),1]);render();return}
   if(a==='amdel'){amRead();AMW.splice(+d.i,1);render();return}
   if(a==='amdef'){AMW=JSON.parse(JSON.stringify(META0[AMM]||[]));render();return}
