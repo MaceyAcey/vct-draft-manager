@@ -713,9 +713,9 @@ const MAPS=['Abyss','Bind','Corrode','Haven','Lotus','Summit','Sunset'];
 const MAPBK=['Ascent','Breeze','Fracture','Icebox','Pearl','Split'];const ALLMAPS=[...MAPS,...MAPBK];const MAP0=MAPS.slice();
 // Map rotation. Each offseason's patch notes swap 2 maps out of the pool and 2 in. MAPW (0-100) is the share of real competitive
 // map pools each map was part of, counting only the pools since it came out (22 pools from patch 5.0, when rotation began, to 13.08;
-// e.g. Lotus 17 of its 20, Summit 3 of 3). High-weight maps are more likely to come in and less likely to leave. Admins can change
+// e.g. Lotus 17 of its 20). Summit made all 3 of its pools but is set to Bind's 73, since 3 pools is too few to judge. High-weight maps are more likely to come in and less likely to leave. Admins can change
 // them (BASEROS.mapw). MAPS is the current season's pool (S.pool) and is changed in place so every view follows it.
-const MAPW0={Haven:95,Ascent:77,Lotus:85,Bind:73,Split:73,Sunset:71,Pearl:52,Breeze:41,Icebox:41,Fracture:36,Abyss:57,Corrode:50,Summit:100},MAPW={...MAPW0};
+const MAPW0={Haven:95,Ascent:77,Lotus:85,Bind:73,Split:73,Sunset:71,Pearl:52,Breeze:41,Icebox:41,Fracture:36,Abyss:57,Corrode:50,Summit:73},MAPW={...MAPW0};
 const MAPWHIST={Haven:[21,22],Ascent:[17,22],Lotus:[17,20],Bind:[16,22],Split:[16,22],Sunset:[12,17],Pearl:[11,21],Breeze:[9,22],Icebox:[9,22],Fracture:[8,22],Abyss:[8,14],Corrode:[5,10],Summit:[3,3]};
 const MAPLAST0={in:['Bind','Corrode'],out:['Ascent','Split']};
 function poolSet(p){if(Array.isArray(p)&&p.length>=5&&p.every(m=>ALLMAPS.includes(m)))MAPS.splice(0,MAPS.length,...p)}
