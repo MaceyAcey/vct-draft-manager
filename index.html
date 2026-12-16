@@ -2292,8 +2292,8 @@ function rotatePool(){const P=MAPS.slice(),last=S.lastPatch||MAPLAST0,W=m=>Math.
   if(!MAPS.includes(S.practice))S.practice=MAPS[0];if(S.ban&&!MAPS.includes(S.ban))S.ban=null;if(S.pick&&!MAPS.includes(S.pick))S.pick=null;
   for(const T of Object.values(S.teams))if(T.set){if(T.set.practice&&!MAPS.includes(T.set.practice))T.set.practice=MAPS[0];if(T.set.ban&&!MAPS.includes(T.set.ban))T.set.ban=null;if(T.set.pick&&!MAPS.includes(T.set.pick))T.set.pick=null}
   return {v:patchNo(),out,in:inn,pool:np.slice()}}
-function offFA(){if(MODE==='league'){aiAcadAge();aiFreeAgency();return}endExpired();aiRetool();aiTrades(10+Math.floor(Math.random()*6));aiPromoteAcad();aiAcadAge();aiOffers();openFW('off')}
-function offStep(n){if(!S.off)return;offMig();if(n===5&&S.off.step<5)offFA();S.off.step=Math.max(S.off.step,n);S.off.view=n}
+function offFA(){aiAgentCamp();if(MODE==='league'){aiAcadAge();aiFreeAgency();return}endExpired();aiRetool();aiTrades(10+Math.floor(Math.random()*6));aiPromoteAcad();aiAcadAge();aiOffers();openFW('off')}
+function offStep(n){if(!S.off)return;offMig();if(n>=5&&S.off.step<5)offFA();S.off.step=Math.max(S.off.step,n);S.off.view=n}
 function finishOffseason(auto){
   if(!S.off)beginOffseason();
   for(const T of Object.values(S.teams))for(const id of expiring(T)){if(auto&&resign(T.id,id,2))continue;releaseAny(T.id,id)}
@@ -2386,6 +2386,17 @@ function series(a,b,bo,isU,veto){
   S.teams[w].form=clamp(S.teams[w].form*.8+.3,-1.5,1.5);S.teams[l].form=clamp(S.teams[l].form*.8-.3,-1.5,1.5);
   const res={w,l,sc:[x,y],maps};res.veto=V.steps;return res;
 }
+// New agents (camp or in-season training) carry no penalty, just a random swing that fades over ~2 matches (AGN maps).
+const AGN=5;
+function agSwing(pl,a){const n=pl&&pl.agN&&pl.agN[a];return n>0?(Math.random()*2-1)*7*n/AGN:0}
+function agUse(pl,a){if(pl&&pl.agN&&pl.agN[a]>0){pl.agN[a]--;if(!pl.agN[a])delete pl.agN[a]}}
+function agRoleFix(p){if(p.role==='Flex')return;const c={};for(const a of p.ag.slice(0,5)){const r=roleOf(a);c[r]=(c[r]||0)+1}const top=Object.keys(c).sort((x,y)=>c[y]-c[x])[0];if(top&&top!==p.role&&c[top]>=3)p.role=top}
+function agSwap(p,out,inn){const i=p.ag.indexOf(out);if(i<0||!inn||p.ag.includes(inn))return false;p.ag[i]=inn;p.agN=p.agN||{};p.agN[inn]=AGN;agRoleFix(p);return true}
+function agNeed(p,inn){return p.role==='Flex'||roleOf(inn)===p.role?8:12}
+function aiAgentCamp(){for(const T of Object.values(S.teams)){if(isHuman(T.id))continue;for(const id of T.players){const p=S.players[id];if(!p||!p.ag||!p.ag.length||Math.random()>.08)continue;
+  const pop=a=>MAPS.reduce((x,m)=>x+(META[m]||[]).reduce((y,[ags,w])=>y+(ags.includes(a)?w:0),0),0);
+  const role=p.role==='Flex'?roleOf(p.ag[0]):p.role;const cand=(AG[role]||[]).filter(a=>!p.ag.includes(a)).sort((a,b)=>pop(b)-pop(a));
+  const out=p.ag[p.ag.length-1];if(cand.length&&pop(cand[0])>pop(out))agSwap(p,out,cand[0])}}}
 const agComfort=(pl,a)=>!pl||!a||(pl.ag||[]).includes(a)?0:pl.role==='Flex'||roleOf(a)===pl.role?-5:-10;
 function playMap(A,B,sa,sb,keep,map,ca,cb){
   S.mapPlays[map]=(S.mapPlays[map]||0)+1;for(const c of [ca,cb])for(const k in c)S.agentPicks[c[k]]=(S.agentPicks[c[k]]||0)+1;
@@ -2394,7 +2405,7 @@ function playMap(A,B,sa,sb,keep,map,ca,cb){
   const nA=A.starters.length,P0=[...A.starters,...B.starters].map(id=>S.players[id]),AG=P0.map((pl,i)=>(i<nA?ca:cb)[pl.id]||pl.ag[0]);
   // Agent comfort: a player on an agent outside his pool plays below his ratings (-5 on an agent of his own role, -10 off-role),
   // on top of his form. The engine reads form (sf) for every skill, so the penalty rides on it.
-  const P=P0.map((pl,i)=>{const c=agComfort(pl,AG[i]);return c?{...pl,sf:(pl.sf||0)+c}:pl});
+  const P=P0.map((pl,i)=>{const c=agComfort(pl,AG[i])+agSwing(pl,AG[i]);agUse(pl,AG[i]);return c?{...pl,sf:(pl.sf||0)+c}:pl});
   const st=P.map(()=>({k:0,d:0,a:0,fk:0,fd:0,hs:0,cw:0,cn:0,ka:0}));const rd=[];
   seq.forEach((w,r)=>{const o=simRound(P,AG,w,atkSide(r),w===0?p:1-p,nA);rd.push(o.code);
     o.k.forEach((v,i)=>{const x=st[i];x.k+=v;x.d+=o.d[i];x.a+=o.a[i];x.hs+=o.hs[i];if(o.k[i]||o.a[i]||!o.d[i]||o.tr[i])x.ka++});
@@ -2482,8 +2493,9 @@ function afterHumanMatch(id,m){
   const T=S.teams[id];const won=m.res.w===id;const st=setOf(id)||{};const focus=FOCUS[st.focus]?st.focus:'aim',practice=MAPS.includes(st.practice)?st.practice:MAPS[0];
   T.chem=clamp(T.chem+.1,0,2.5);
   if(focus==="rest")T.form=clamp(T.form+.4,-1.5,1.5);
-  else for(const pid of T.starters){const p=S.players[pid];for(const k of FOCUSA[focus]||[focus])p[k]=clamp(Math.round(((p[k]??70)+(Math.random()<.12?1:0))),20,97)}
+  else for(const pid of T.starters){if(S.agTrain&&S.agTrain.pid===pid&&T.id===S.user)continue;const p=S.players[pid];for(const k of FOCUSA[focus]||[focus])p[k]=clamp(Math.round(((p[k]??70)+(Math.random()<.12?1:0))),20,97)}
   T.maps[practice]=clamp(T.maps[practice]+.25,-3,4);mapFade(T,practice);
+  if(id===S.user&&S.agTrain){const g=S.agTrain,p=S.players[g.pid];if(!p||!T.players.includes(g.pid)||!p.ag.includes(g.out)||p.ag.includes(g.in))S.agTrain=null;else if(++g.prog>=g.need){const r0=p.role;agSwap(p,g.out,g.in);teamLog(id,`${p.name} finished training ${g.in}, replacing ${g.out}.${p.role!==r0?` He's now a ${p.role}.`:''}`);S.agDone={pid:g.pid,in:g.in,out:g.out,role:p.role!==r0?p.role:null};S.agTrain=null}}
   const opp=S.teams[won?m.res.l:m.res.w];
   teamLog(id,`${won?'Win':'Loss'} vs ${opp.name}, ${m.res.sc[m.ta===id?0:1]}–${m.res.sc[m.ta===id?1:0]}.`);
 }
@@ -2495,7 +2507,7 @@ function render0(){try{applyLocs()}catch(e){}rzAll();if(SHOWADMIN&&typeof SBADMI
 
 
 let pickReg='all';
-let PREVOVR=null,PREVFA=-1;
+let PREVOVR=null,PREVFA=-1,AGTP=null;
 const teamOvr=T=>{const ids=T.starters.length?T.starters:T.players.slice(0,5);return ids.length?Math.round(ids.reduce((x,id)=>x+ovr(S.players[id]),0)/ids.length):0};
 function previewOvr(){if(PREVOVR&&PREVFA===FA.length)return PREVOVR;const keep=S;try{newGame(null);PREVOVR=Object.fromEntries(Object.values(S.teams).map(t=>[t.id,dTeam(t)]))}catch(e){PREVOVR={}}S=keep;PREVFA=FA.length;return PREVOVR}
 function renderPick(){
@@ -2608,7 +2620,7 @@ function bidMenu(key,ask,why,acWhy){const cur=S.fw.bids[key];
     <small class="note fmn">Custom amount: at least ${money(ask)}</small>${acRow}`}</div></details>`}
 function viewOffseason(){
   offMig();const T=S.teams[S.user],o=S.off,v=o.view||o.step;
-  const steps=[[1,'Retirements'],[2,'Patch notes'],[3,'Development'],[4,'Contracts'],[5,'Free agency']].map(([n,l])=>`<button type="button" data-offstep="${n}" class="${v===n?'on':''}" ${n>o.step+1?'disabled':''}><small>Step ${n}</small>${l}</button>`).join('');
+  const steps=[[1,'Retirements'],[2,'Patch notes'],[3,'Development'],[4,'Contracts'],[5,'Free agency'],[6,'Agent camp']].map(([n,l])=>`<button type="button" data-offstep="${n}" class="${v===n?'on':''}" ${n>o.step+1?'disabled':''}><small>Step ${n}</small>${l}</button>`).join('');
   const cap=`<div class="capbar"><span>Payroll <b>${money(payroll(T))}</b> of your <b>${money(budget(T))}</b> budget${budget(T)>CAP?` (${money(CAP)} + ${money(budget(T)-CAP)} saved)`:''}</span><div class="bar"><i style="width:${clamp(payroll(T)/budget(T)*100,0,100)}%"></i></div><span>${money(Math.max(0,capRoom(T)))} room</span></div>`;
   let body='';
   if(v===1){const R=(o.ret||[]).filter(x=>S.players[x.id]).sort((a,b)=>(b.mine?1:0)-(a.mine?1:0)||b.o-a.o);
@@ -2638,11 +2650,21 @@ function viewOffseason(){
     body=`${cap}<p class="note">${ex.length?`${ex.length} contract${ex.length>1?'s':''} expired. Re-sign at the player's new asking salary, based on their new overall, or release them to free agency. Anyone left unsigned leaves when the season starts.`:'No contracts expired this year.'}</p>
       ${ex.length?`<div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th>Role</th><th class="n">Age</th><th class="n">OVR</th><th class="n">POT</th><th class="n">Old salary</th><th class="n">Asks</th><th>Re-sign</th></tr></thead><tbody>${rows}</tbody></table></div></div>`:''}
       <div class="tags" style="margin:10px 0">${signed}</div><div class="actions"><button class="pri" data-offstep="5">Next: free agency</button></div>`}
-  else{const pro=proFAs().sort((a,b)=>eovr(b)-eovr(a)).slice(0,12);
+  else if(v!==6){const pro=proFAs().sort((a,b)=>eovr(b)-eovr(a)).slice(0,12);
     body=`${cap}${fwShow()?fwPanel('off'):`<p class="note">Free agency is closed. You can still sign players on the <button class="linkb" data-tab="fa">Free agents</button> page at their asking salary. You need at least 5 players to start the season.</p>`}
       ${pro.length?`<h3 class="mlbl">Top released pros</h3><div class="tags">${pro.map(p=>`<span class="tag">${esc(p.name)} · ${dov(p)} OVR · asks ${money(salFor(eovr(p)))}</span>`).join('')}</div>`:''}
       <p class="note">Your academy (${acadOf(T).lvl?'open, '+money(acadCost(T)):'closed'}) can be opened or closed on the <button class="linkb" data-tab="roster">Roster</button> page while free agency is open.</p>
-      <div class="actions"><button data-tab="fa">Open free agents</button><button data-tab="roster">Review roster and academy</button><button class="${fwOpen()?'':'pri'}" data-act="startseason">${fwOpen()?'Finish free agency and start':'Start'} Season ${SNUM()+1} (${SYEAR()+1})</button></div>
+      <div class="actions"><button data-tab="fa">Open free agents</button><button data-tab="roster">Review roster and academy</button><button class="${fwOpen()?'':'pri'}" data-act="startseason">${fwOpen()?'Finish free agency and start':'Start'} Season ${SNUM()+1} (${SYEAR()+1})</button><button class="pri" data-offstep="6">Next: agent camp</button></div>
+      ${(()=>{const ex=expiring(T),n=T.players.filter(id=>!ex.includes(id)).length;return n<5?`<div class="banner"${OFFWARN?' style="border-color:#f87171"':''}>You have ${n} signed player${n===1?'':'s'}. Sign ${5-n} more before you can start the season${ex.length?', or re-sign an expiring contract':''}.</div>`:''})()}`}
+    else if(v===6){const C=o.camp=o.camp||{};
+    const rows=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>eovr(b)-eovr(a)).map(p=>{const done=C[p.id];
+      const outSel=`<select id="camp_out_${p.id}" class="dd" aria-label="Agent to replace">${p.ag.map(a=>`<option>${esc(a)}</option>`).join('')}</select>`;
+      const inSel=`<select id="camp_in_${p.id}" class="dd" aria-label="Agent to learn">${Object.keys(AG).map(r=>`<optgroup label="${r}">${AG[r].filter(a=>!p.ag.includes(a)).map(a=>`<option>${esc(a)}</option>`).join('')}</optgroup>`).join('')}</select>`;
+      return `<tr><td class="pc">${pLink(p.id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}</td><td>${esc(p.role)}</td><td class="mag">${p.ag.map(agIcon).join('')}</td>
+      <td>${done?`<span class="note">Learned <b>${esc(done.in)}</b> for ${esc(done.out)}${done.r0!==p.role?`, now a ${esc(p.role)}`:''}</span> <button class="edit" data-act="campundo" data-pid="${p.id}">Undo</button>`:`<span class="row" style="gap:6px;flex-wrap:nowrap">Replace ${outSel} with ${inSel}<button class="edit" data-act="campswap" data-pid="${p.id}">Learn</button></span>`}</td></tr>`}).join('');
+    body=`<p class="note">The offseason is long, so each player can learn one new agent here and swap it into his pool in place of an old one. New agents carry no penalty, but they play a little unpredictably for the first couple of matches. If 3 of a player's 5 agents end up in a new role, he switches roles, the way TenZ moved to controller in 2024. AI teams retool agent pools too.</p>
+      <div class="mteam"><div class="scroll"><table class="mtab rtab"><thead><tr><th class="pc">Player</th><th>Role</th><th>Agent pool</th><th>Camp</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+      <div class="actions"><button class="${fwOpen()?'':'pri'}" data-act="startseason">${fwOpen()?'Finish free agency and start':'Start'} Season ${SNUM()+1} (${SYEAR()+1})</button></div>
       ${(()=>{const ex=expiring(T),n=T.players.filter(id=>!ex.includes(id)).length;return n<5?`<div class="banner"${OFFWARN?' style="border-color:#f87171"':''}>You have ${n} signed player${n===1?'':'s'}. Sign ${5-n} more before you can start the season${ex.length?', or re-sign an expiring contract':''}.</div>`:''})()}`}
   return `<div class="panel"><h2>Offseason · ${SYEAR()} to ${SYEAR()+1}</h2><div class="offsteps">${steps}</div>${body}</div>`;
 }
@@ -3304,9 +3326,15 @@ function viewMaps(){
     ${MAPS.map(m=>{const a=on&&comps[m][id];return `<td class="n mpa">${a?`<span class="${p.ag.includes(a)?'':'offp'}">${agIcon(a)}</span>`:'<span class="note">–</span>'}</td>`}).join('')}</tr>`}).join('');
   const ptab=`<h3 class="mlbl" style="margin-top:4px">Your players</h3><div class="mteam"><div class="scroll"><table class="mtab rtab"><thead><tr><th class="pc">Player</th><th>Role</th><th title="Agent pool, most comfortable first">Agent pool</th><th title="Maps played on each agent this season">Played this season</th>${MAPS.map(m=>`<th class="n">${m}</th>`).join('')}</tr></thead><tbody>${prow}</tbody></table></div></div>
   <p class="note" style="margin:-4px 0 18px">The map columns show the agent each starter is set to play in your comps below. A faded icon is outside the player's pool.</p>`;
+  const tr=S.agTrain,trp=tr&&S.players[tr.pid];let agt='';
+  if(tr&&trp){agt=`<div class="prbar"><span class="rlab">Agent training</span><span><b>${esc(trp.name)}</b> is learning <b>${esc(tr.in)}</b> to replace ${esc(tr.out)}: ${tr.prog} of ${tr.need} matches. He skips your training focus until he's done. <button class="edit" data-act="agtstop">Stop</button></span></div><div class="bar" style="margin:-10px 0 18px"><i style="width:${tr.prog/tr.need*100}%"></i></div>`}
+  else if(MODE!=='league'&&!S.over){const pl=T.players.map(id=>S.players[id]).filter(Boolean),sel=pl.find(p=>p.id===AGTP)||pl[0];
+    if(sel)agt=`<div class="prbar"><span class="rlab">Agent training</span><span class="row" style="gap:6px;flex-wrap:wrap">Train <select id="agt_p" class="dd" aria-label="Player">${pl.map(p=>`<option value="${p.id}" ${p===sel?'selected':''}>${esc(p.name)}</option>`).join('')}</select> on <select id="agt_in" class="dd" aria-label="Agent to learn">${Object.keys(AG).map(r=>`<optgroup label="${r}">${AG[r].filter(a=>!sel.ag.includes(a)).map(a=>`<option>${esc(a)}</option>`).join('')}</optgroup>`).join('')}</select> replacing <select id="agt_out" class="dd" aria-label="Agent to replace">${sel.ag.map(a=>`<option>${esc(a)}</option>`).join('')}</select><button class="edit" data-act="agtstart">Start training</button></span></div>
+    <p class="note" style="margin:-10px 0 18px">One player trains at a time. It takes 8 of your matches for an agent in his role and 12 for one outside it, and he skips your training focus meanwhile. The new agent then joins his pool and plays a little unpredictably for a couple of matches. 3 of 5 agents in a new role switches his role.</p>`}
+  if(S.agDone){const g=S.agDone,p=S.players[g.pid];if(p)agt=`<div class="banner" style="margin-bottom:12px"><b>${esc(p.name)}</b> learned <b>${esc(g.in)}</b> and dropped ${esc(g.out)}.${g.role?` He's now a <b>${esc(g.role)}</b>.`:''} <button class="edit" data-act="agtok">OK</button></div>`+agt}
   const prBar=`<div class="prbar"><span class="rlab">Map practice</span><span>Practicing <b>${esc(S.practice)}</b> between matches. Your rating there rises by 0.25 after each match you play (up to +4). Other maps above +2 slip back 0.1 per match, and every map fades 40% toward 0 in the offseason. AI teams practice the same way. Pick a map with the Practice button on its card.</span></div>`;
   return `<h2>Maps and agents</h2><p class="note" style="margin-top:-6px">Current competitive pool of 7 maps. Map ratings run from -3 to +4 and grow with map practice. Comps that match one of the top comps from the 2027 open qualifiers get a bonus. Other comps need a controller, an initiator and a sentinel. Agents outside a player's pool cost a little; the map's most picked agents add a little.</p>
-  ${ptab}${prBar}<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(290px,1fr))">${cards}</div>
+  ${ptab}${agt}${prBar}<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(290px,1fr))">${cards}</div>
   ${picks.length?`<h3 style="margin-top:24px">Most picked agents this season</h3>${picks.map(([a,n])=>`<div style="display:grid;grid-template-columns:7em minmax(0,1fr) 3em;gap:10px;align-items:center;margin:6px 0"><span>${esc(a)}</span><div class="bar"><i style="width:${n/mx*100}%"></i></div><span class="n" style="text-align:right">${n}</span></div>`).join('')}`:''}`;
 }
 function agentOptsFor(p,sel){return `<optgroup label="Agent pool">${p.ag.map(a=>`<option ${a===sel?'selected':''} value="${esc(a)}">${esc(a)}</option>`).join('')}</optgroup>`+Object.keys(AG).map(r=>`<optgroup label="${r}">${AG[r].filter(a=>!p.ag.includes(a)).map(a=>`<option ${a===sel?'selected':''}>${a}</option>`).join('')}</optgroup>`).join('')}
@@ -3896,6 +3924,11 @@ app.addEventListener('click',e=>{
   }
   if(a==='cren'){$('renf').hidden=true;return}
   if(a==='vreset'){S.veto=null;render();return}
+  if(a==='campswap'&&S&&S.off){const p=S.players[d.pid],o=$('camp_out_'+d.pid),n=$('camp_in_'+d.pid);if(p&&o&&n){const C=S.off.camp=S.off.camp||{},ag0=p.ag.slice(),r0=p.role;if(agSwap(p,o.value,n.value)){C[p.id]={out:o.value,in:n.value,ag0,r0};save();render()}}return}
+  if(a==='campundo'&&S&&S.off){const p=S.players[d.pid],C=(S.off.camp||{})[d.pid];if(p&&C){p.ag=C.ag0;p.role=C.r0;if(p.agN)delete p.agN[C.in];delete S.off.camp[d.pid];save();render()}return}
+  if(a==='agtstart'){const p=S.players[($('agt_p')||{}).value],o=$('agt_out'),n=$('agt_in');if(p&&o&&n&&p.ag.includes(o.value)&&!p.ag.includes(n.value)){S.agTrain={pid:p.id,out:o.value,in:n.value,prog:0,need:agNeed(p,n.value)};S.agDone=null;save();render()}return}
+  if(a==='agtstop'){S.agTrain=null;save();render();return}
+  if(a==='agtok'){S.agDone=null;save();render();return}
   if(a==='metacomp'){const T=S.teams[S.user],x=(META[d.map]||[])[+d.mi];const st=T.starters.map(id=>S.players[id]);if(x&&st.length===5){const f=fitComp(st,x[0]);const c={};st.forEach((p,i)=>c[p.id]=x[0][f.pm[i]]);T.comps[d.map]=c;save();render()}return}
   if(a==='autocomp'){const T=S.teams[S.user];T.comps[d.map]=autoComp(T,d.map);render();return}
   if(a==='reset'){svNew();return}
@@ -3919,7 +3952,7 @@ app.addEventListener('submit',e=>{
   if(e.target.id!=='renf')return;e.preventDefault();
   const v=$('renin').value.trim().slice(0,20);if(renId){const p=S.players[renId];if(v&&v!==p.name){p.name=v;p.trial=false}p.role=$('renrole').value;const ag=[0,1,2,3,4].map(i=>$('renag'+i).value).filter((x,i,arr)=>ALLAG.includes(x)&&arr.indexOf(x)===i);if(ag.length)p.ag=ag}renId=null;render();
 });
-app.addEventListener('change',e=>{const t=e.target;if(t.id==='ammap'){amRead();AMM=t.value;amLoad();ADMMSG='';render();return}if(t.id&&(t.id.startsWith('am_a_')||t.id.startsWith('am_w_'))){amRead();render();return}if(t.id==='hyear'){HSEL=+t.value;render();return}if(t.id==='cu_reg'&&REG[t.value]){const on=rzRead();if(on.length<=1){for(const r of RK){const b=$('aed_rz_'+r);if(b)b.checked=r===t.value}}}
+app.addEventListener('change',e=>{const t=e.target;if(t.id==='agt_p'){AGTP=t.value;render();return}if(t.id==='ammap'){amRead();AMM=t.value;amLoad();ADMMSG='';render();return}if(t.id&&(t.id.startsWith('am_a_')||t.id.startsWith('am_w_'))){amRead();render();return}if(t.id==='hyear'){HSEL=+t.value;render();return}if(t.id==='cu_reg'&&REG[t.value]){const on=rzRead();if(on.length<=1){for(const r of RK){const b=$('aed_rz_'+r);if(b)b.checked=r===t.value}}}
   if(t.id==='profimg'&&t.files&&t.files[0]){const nm=$('profname').value;readAvatar(t.files[0]).then(u=>{PENDAV=u;const keep=PROF.name;PROF.name=nm;render();PROF.name=keep}).catch(()=>{});return}
   if(t.id==='evsel'){S.evSel=t.value;MSEL=null;render();return}
   if(t.id==='myid'&&S&&S.user){S.myIdent=IDK.includes(t.value)?t.value:null;S.myMod=null;render();return}
