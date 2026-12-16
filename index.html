@@ -296,6 +296,19 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .prr .res{display:grid;place-items:center;width:24px;height:22px;border-radius:6px;font-weight:700;font-size:11px}.prr .res.w{background:rgba(87,214,141,.16);color:var(--win)}.prr .res.l{background:rgba(255,107,107,.14);color:#ff8a8a}
 .prr .pvs{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prr .pvs img.mini{margin:0;width:18px;height:18px}.prr small{color:var(--mute);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .prr:has(.pla){grid-template-columns:26px minmax(0,1fr) auto 5.5em 4.5em}.prr .pla{display:flex}.prr .pla .agi{width:22px;height:22px;margin-right:2px}
+.hfeat{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:8px}
+.hfc{--p1:color-mix(in srgb,var(--tc) 68%,#26262a);--p2:color-mix(in srgb,var(--tc) 14%,#1c1c1f);display:grid;gap:14px;padding:16px;border-radius:18px;background:linear-gradient(180deg,var(--p1),var(--p2));color:#fff;text-shadow:0 2px 14px rgba(8,6,18,.3);box-shadow:0 22px 44px -22px rgba(0,0,0,.55);overflow:hidden;position:relative}
+.hfc.ch{outline:1px solid rgba(242,193,78,.55)}.hfc.ch .hfl small{color:#ffcf6b}
+.hfl{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.hfl span{font:700 13px Archivo,sans-serif;letter-spacing:.06em;text-transform:uppercase}.hfl small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.75);font-weight:700;white-space:nowrap}
+.hfw{display:flex;align-items:center;gap:12px;min-width:0}.hfw>div{display:grid;gap:4px;min-width:0}.hfn{font:800 22px Archivo,sans-serif;text-transform:uppercase;line-height:1.05}.hfr{font-size:12.5px;color:rgba(255,255,255,.8)}.hfr .mpn{display:inline-flex;gap:5px}.hfr img.mini{width:16px;height:16px;margin:0}
+.hmvp{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;background:rgba(0,0,0,.22);border-radius:11px;padding:8px 10px;font-size:13px;text-shadow:none}.hmvp>small{font-size:10px;font-weight:700;letter-spacing:.08em;color:var(--acc)}.hmvp em{font-style:normal;font-size:11.5px;color:rgba(255,255,255,.7);flex-basis:100%}
+.hregs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:8px}
+.hrc{display:grid;gap:10px;align-content:start;background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 16%,var(--card)),var(--card));border:1px solid var(--line);border-top:3px solid var(--tc);border-radius:14px;padding:12px}
+.hrg{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.hrw{display:flex;align-items:center;gap:10px;min-width:0}.hrw>div{display:grid;gap:2px;min-width:0}.hrw b{font:700 15px Archivo,sans-serif}.hrw small{font-size:12px;color:var(--mute)}
+.hrc .hmvp{background:rgba(0,0,0,.25)}.hrc .hmvp em{color:var(--mute)}
+.hcabp{display:grid;gap:0;padding:6px 14px}.hcr{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.hcr:last-child{border:0}.hcn{width:18px;color:var(--mute);font-size:12px;font-weight:700;text-align:right}.hct{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.htr{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--card2);color:#cfd4e3;white-space:nowrap}.htr.c{background:rgba(242,193,78,.16);color:#ffcf6b}.htr.m{background:rgba(215,243,74,.12);color:var(--acc)}
 .mtab .tg{vertical-align:middle}.pnr{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}.impm{font-style:normal;font-size:9px;font-weight:700;letter-spacing:.04em;color:#ffcf6b;background:rgba(242,193,78,.14);border-radius:4px;padding:1px 4px;margin-left:4px;vertical-align:1px}.pcard .impm{background:rgba(0,0,0,.4)}.pcard .tag.imp{color:#ffcf6b;border-color:rgba(242,193,78,.35);background:rgba(242,193,78,.1)}
 .ptm{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid rgba(36,43,64,.55);font-size:13px}.ptm:last-child{border:0}.ptm .plink,.ptm>b{display:flex;align-items:center;gap:8px}.ptm img.mini{margin:0;width:20px;height:20px}.ptm small{color:var(--mute);font-size:12px}
 .ptm{grid-template-columns:auto minmax(0,1fr) auto}.ptm .plink{grid-column:1/3}.nol{display:grid;place-items:center;width:20px;height:20px;border-radius:5px;background:var(--card2);font-size:9px;font-weight:700;color:var(--mute)}
@@ -1440,33 +1453,42 @@ function histEntry(ev){const P=PH[ev.ph]||{};return{y:SYEAR(),id:ev.id,n:ev.name
 function recordEvent(ev){S.hist=S.hist||[];if(S.hist.some(h=>h.y===SYEAR()&&h.id===ev.id))return;S.hist.push(histEntry(ev))}
 // Fills in finished events of the current season that were played before history existed.
 function backfillHist(){S.hist=S.hist||[];for(const h of S.hist){const ev=h.y===SYEAR()&&S.events[h.id];if(ev&&ev.done&&(!h.mvp||h.mvp.v!==2))h.mvp=evMVP(ev)}for(const id of S.order||[]){const ev=S.events[id];if(ev&&ev.done&&ev.place&&!S.hist.some(h=>h.y===SYEAR()&&h.id===id))S.hist.push(histEntry(ev))}}
+let HSEL=null;
 function viewHistory(){backfillHist();const H=S.hist.slice();
   const years=[...new Set(H.map(h=>h.y).concat((S.past||[]).map(p=>p.y)))].sort((a,b)=>b-a);
-  const tm=id=>id&&S.teams[id]?`${tLink(id,`<span class="mpn">${mini(id)}<b>${esc(S.teams[id].name)}</b></span>`)}`:'<span class="note">–</span>';
-  const kind=h=>h.f==='champs'?'World championship':h.k==='intl'?'International':'Regional';
-  const lab=t=>`<small class="hlab">${t}</small>`;
-  const row=h=>`<div class="hrow ${h.k==='intl'?'intl':''}">
-    <span class="hev"><b>${esc(h.n)}</b><small>${kind(h)}</small></span>
-    <span class="hch">${h.w&&S.teams[h.w]?chip(S.teams[h.w]):''}<span style="min-width:0">${lab('Champion')}${h.w&&S.teams[h.w]?tLink(h.w,`<span class="mpn"><b>${esc(S.teams[h.w].name)}</b></span>`):'<span class="note">–</span>'}</span></span>
-    <span class="hru">${lab('Runner-up')}${h.ru&&S.teams[h.ru]?tLink(h.ru,`<span class="mpn">${mini(h.ru)}<b>${esc(S.teams[h.ru].name)}</b></span>`):'<span class="note">–</span>'}</span>
-    ${h.mvp?`<span class="hmw">${lab('MVP')}<span class="hmv mpn">${flag(h.mvp.f)}${S.players[h.mvp.pid]?pLink(h.mvp.pid,`<b>${esc(h.mvp.n)}</b>`):`<b>${esc(h.mvp.n)}</b>`}<span class="note">${h.mvp.t&&S.teams[h.mvp.t]?esc(S.teams[h.mvp.t].short):''}</span></span></span>
-    <span class="hrt">${lab('Rating')}<span class="cb hp" style="${heat(h.mvp.rt,...SRNG.rt)}">${h.mvp.rt.toFixed(2)}</span></span>
-    <span class="hst">${lab('Stats')}${h.mvp.acs} ACS · ${h.mvp.kd.toFixed(2)} K:D<br>${h.mvp.m} maps</span>`:`<span class="hmw"><span class="note">MVP not recorded</span></span><span class="hrt"></span><span class="hst"></span>`}
-  </div>`;
-  const head='<div class="hrow hhead"><span>Event</span><span>Champion</span><span>Runner-up</span><span>Event MVP</span><span style="text-align:center">Rating</span><span>MVP stats</span></div>';
-  const sec=years.map(y=>{const hs=H.filter(h=>h.y===y);const order=PH.map(p=>p.k);hs.sort((a,b)=>order.indexOf(a.id.split('_')[0])-order.indexOf(b.id.split('_')[0])||RK.indexOf(a.reg)-RK.indexOf(b.reg));
-    const pst=(S.past||[]).find(p=>p.y===y);
-    const body=hs.length?head+hs.map(row).join(''):pst?`<p class="note" style="margin:10px 0 0;padding:12px 14px;border-bottom:1px solid var(--line)">Detailed history was not recorded for this season. Champions: ${tm(pst.champ)} · Masters: ${tm(pst.m1)}, ${tm(pst.m2)}</p>`:'';
-    return `<section class="hsea"><div class="hyr"><b>${SLBL(y)}</b><i></i>${y===SYEAR()&&!S.over?'<small>In progress</small>':''}</div>${body}</section>`}).join('');
+  const tn=id=>id&&S.teams[id]?S.teams[id]:null;
+  const tm=id=>tn(id)?tLink(id,`<span class="mpn">${mini(id)}<b>${esc(S.teams[id].name)}</b></span>`):'<span class="note">–</span>';
+  const rt=v=>`<span class="cb hp" style="${heat(v,...SRNG.rt)}">${v.toFixed(2)}</span>`;
+  const mvp=h=>h.mvp?`<div class="hmvp"><small>MVP</small><span class="mpn">${flag(h.mvp.f)}${S.players[h.mvp.pid]?pLink(h.mvp.pid,`<b>${esc(h.mvp.n)}</b>`):`<b>${esc(h.mvp.n)}</b>`}</span>${rt(h.mvp.rt)}<em>${h.mvp.acs} ACS · ${h.mvp.kd.toFixed(2)} K:D · ${h.mvp.m} maps</em></div>`:'';
+  const stage=h=>String(h.n||'').split(' · ')[0];
+  // Big cards for the international events, in the team colours like the Teams page.
+  const big=h=>{const W=tn(h.w);return `<div class="hfc ${h.f==='champs'?'ch':''}" style="--tc:${W?tglow(W.id):'#5c4f94'}">
+    <div class="hfl"><span>${esc(h.n)}</span><small>${h.f==='champs'?'World champions':'Masters champions'}</small></div>
+    <div class="hfw">${W?`<span class="lgw">${chip(W,'lg')}</span>`:''}<div>${W?tLink(W.id,`<b class="hfn">${esc(W.name)}</b>`):'<b class="hfn">–</b>'}${tn(h.ru)?`<small class="hfr">def. ${tLink(h.ru,`<span class="mpn">${mini(h.ru)}${esc(S.teams[h.ru].name)}</span>`)}</small>`:''}</div></div>
+    ${mvp(h)}</div>`};
+  const small=h=>{const W=tn(h.w);return `<div class="hrc" style="--tc:${W?tglow(W.id):'#5c4f94'}"><small class="hrg">${esc(REG[h.reg]||String(h.n||'').split(' · ')[1]||'')}</small>
+    <div class="hrw">${W?chip(W):''}<div>${W?tLink(W.id,`<b>${esc(W.name)}</b>`):'<b>–</b>'}${tn(h.ru)?`<small>def. ${esc(S.teams[h.ru].short)}</small>`:''}</div></div>${mvp(h)}</div>`};
+  const order=PH.map(p=>p.k);
+  if(!years.includes(HSEL))HSEL=years[0];const y=HSEL;
+  const hs=H.filter(h=>h.y===y).sort((a,b)=>order.indexOf(a.id.split('_')[0])-order.indexOf(b.id.split('_')[0])||RK.indexOf(a.reg)-RK.indexOf(b.reg));
+  const pst=(S.past||[]).find(p=>p.y===y);
+  const intl=hs.filter(h=>h.k==='intl'),reg=hs.filter(h=>h.k!=='intl');const stages=[...new Set(reg.map(stage))];
+  const season=hs.length?`${intl.length?`<h3 class="mlbl">International</h3><div class="hfeat">${intl.map(big).join('')}</div>`:''}
+    ${stages.map(st=>`<h3 class="mlbl">${esc(st)}</h3><div class="hregs">${reg.filter(h=>stage(h)===st).map(small).join('')}</div>`).join('')}`
+    :pst?`<div class="panel"><p class="note" style="margin:0">Detailed history was not recorded for this season. Champions: ${tm(pst.champ)} · Masters: ${tm(pst.m1)}, ${tm(pst.m2)}</p></div>`:'<div class="panel"><p class="note" style="margin:0">No events finished yet this season.</p></div>';
   // Trophy cabinet and MVP leaders across all seasons
-  const tro={},mv={};for(const h of H){if(h.w){const t=tro[h.w]=tro[h.w]||{c:0,m:0,r:0};h.f==='champs'?t.c++:h.k==='intl'?t.m++:t.r++}if(h.mvp){const x=mv[h.mvp.pid]=mv[h.mvp.pid]||{n:h.mvp.n,f:h.mvp.f,c:0};x.c++}}
+  const tro={},mv={};for(const h of H){if(h.w){const t=tro[h.w]=tro[h.w]||{c:0,m:0,r:0};h.f==='champs'?t.c++:h.k==='intl'?t.m++:t.r++}if(h.mvp){const x=mv[h.mvp.pid]=mv[h.mvp.pid]||{n:h.mvp.n,f:h.mvp.f,t:h.mvp.t,c:0};x.c++}}
   for(const p of S.past||[])if(!H.some(h=>h.y===p.y)){for(const [k,id] of [['c',p.champ],['m',p.m1],['m',p.m2]])if(id){const t=tro[id]=tro[id]||{c:0,m:0,r:0};t[k]++}}
-  const tl=Object.entries(tro).sort((a,b)=>b[1].c-a[1].c||b[1].m-a[1].m||b[1].r-a[1].r).slice(0,10);
-  const ml=Object.entries(mv).sort((a,b)=>b[1].c-a[1].c).slice(0,10);
-  const cab=tl.length?`<div class="hcab"><div><h3 class="mlbl">Trophy cabinet</h3><table class="mtab"><thead><tr><th class="pc">Team</th><th class="n" title="Champions titles">Champs</th><th class="n" title="Masters titles">Masters</th><th class="n" title="Regional titles">Regional</th></tr></thead><tbody>${tl.map(([id,t])=>`<tr><td class="pc">${tm(id)}</td><td class="n">${t.c||'–'}</td><td class="n">${t.m||'–'}</td><td class="n">${t.r||'–'}</td></tr>`).join('')}</tbody></table></div>
-    <div><h3 class="mlbl">Most MVP awards</h3><table class="mtab"><thead><tr><th class="pc">Player</th><th class="n">MVPs</th></tr></thead><tbody>${ml.map(([pid,x])=>`<tr><td class="pc"><span class="mpn">${flag(x.f)}${S.players[pid]?pLink(pid,`<b>${esc(x.n)}</b>`):`<b>${esc(x.n)}</b>`}</span></td><td class="n">${x.c}</td></tr>`).join('')||'<tr><td class="note" colspan="2">None yet</td></tr>'}</tbody></table></div></div>`:'';
-  return `<div class="phero" style="--ca:#5c4f94"><div class="pwho"><small>All seasons</small><h1>History</h1><p>Every finished event, its champion and runner-up, and the event MVP: the best-rated player on the winning team, among those who played most of its maps.</p></div></div>
-  ${H.length||(S.past||[]).length?cab+sec:'<div class="panel"><p class="note" style="margin:0">No events finished yet. Winners and MVPs show up here as soon as the first event ends.</p></div>'}`}
+  const tl=Object.entries(tro).filter(([id])=>tn(id)).sort((a,b)=>b[1].c-a[1].c||b[1].m-a[1].m||b[1].r-a[1].r).slice(0,8);
+  const ml=Object.entries(mv).sort((a,b)=>b[1].c-a[1].c).slice(0,8);
+  const tro1=(n,cls,l)=>n?`<span class="htr ${cls}" title="${l}">${n}× ${l}</span>`:'';
+  const cab=tl.length?`<div class="pgrid"><div><h3 class="mlbl">Trophy cabinet</h3><div class="panel hcabp">${tl.map(([id,t],i)=>`<div class="hcr"><span class="hcn">${i+1}</span>${tm(id)}<span class="hct">${tro1(t.c,'c','Champions')}${tro1(t.m,'m','Masters')}${tro1(t.r,'r','Regional')}</span></div>`).join('')}</div></div>
+    <div><h3 class="mlbl">Most MVP awards</h3><div class="panel hcabp">${ml.map(([pid,x],i)=>`<div class="hcr"><span class="hcn">${i+1}</span><span class="mpn">${flag(x.f)}${S.players[pid]?pLink(pid,`<b>${esc(x.n)}</b>`):`<b>${esc(x.n)}</b>`}</span><span class="hct"><span class="htr m">${x.c} MVP${x.c>1?'s':''}</span></span></div>`).join('')||'<p class="note" style="margin:0">None yet</p>'}</div></div></div>`:'';
+  const top=tl[0],topM=ml[0];
+  const tiles=[['Seasons',years.length],['Events played',H.length],['Most titles',top?`${esc(S.teams[top[0]].short)}<small> · ${top[1].c+top[1].m+top[1].r}</small>`:'–'],['Most MVPs',topM?`${esc(topM[1].n)}<small> · ${topM[1].c}</small>`:'–']].map(([n,v])=>`<div><span>${n}</span><b>${v}</b></div>`).join('');
+  const pills=years.length>1?`<div class="pills" style="margin:18px 0 4px">${years.map(x=>`<button data-hyear="${x}" class="${x===y?'on':''}">${SLBL(x)}</button>`).join('')}</div>`:'';
+  return `<div class="phero" style="--ca:#5c4f94"><div class="pwho"><small>All seasons</small><h1>History</h1><p>Every finished event with its champion, the team it beat in the final, and the event MVP: the best-rated player on the winning team among those who played most of its maps.</p></div></div>
+  ${H.length||(S.past||[]).length?`<div class="ptiles" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${tiles}</div>${pills}<div class="hyr" style="margin-top:14px"><h2 style="margin:0">${SLBL(y)}</h2>${y===SYEAR()&&!S.over?'<span class="tag">In progress</span>':''}</div>${season}${cab}`:'<div class="panel"><p class="note" style="margin:0">No events finished yet. Winners and MVPs show up here as soon as the first event ends.</p></div>'}`}
 const ordinal=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
 function phaseDone(){return curEvents().every(e=>e.done)}
 function advanceDay(){
@@ -3675,6 +3697,7 @@ app.addEventListener('click',e=>{
   if(d.schc!=null&&S){SCHC[d.schc]=!SCHC[d.schc];render();return}
   if(d.evopen&&S&&S.events[d.evopen]){S.evSel=d.evopen;S.tab='event';MSEL=null;MRET=null;VIEWP=null;render();window.scrollTo(0,0);return}
   if(d.txk){TXV.k=d.txk;render();return}
+  if(d.hyear){HSEL=+d.hyear;render();return}
   if(d.txr){TXV.reg=d.txr;render();return}
   if(d.fasort&&FAV){if(!FAV.us||FAV.sort!==d.fasort){FAV.sort=d.fasort;FAV.dir=1;FAV.us=true}else if(FAV.dir>0)FAV.dir=-1;else{FAV.sort='ovr';FAV.dir=1;FAV.us=false}FAV.page=0;render();return}
   if(d.tvreg){TVW.reg=d.tvreg;render();return}
