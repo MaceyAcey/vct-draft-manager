@@ -1469,7 +1469,7 @@ function viewHistory(){backfillHist();const H=S.hist.slice();
   </div>`;
   const head='<div class="hrow hhead"><span>Event</span><span>Champion</span><span>Runner-up</span><span>Event MVP</span><span style="text-align:center">Rating</span><span>MVP stats</span></div>';
   if(!years.includes(HSEL))HSEL=years[0];
-  const pills=years.length>1?`<div class="pills" style="margin:22px 0 0">${years.map(x=>`<button data-hyear="${x}" class="${x===HSEL?'on':''}">${SLBL(x)}</button>`).join('')}</div>`:'';
+  const pills=years.length>1?`<label class="row" style="margin:22px 0 0;gap:10px;align-items:center"><span class="mlbl" style="margin:0">Season</span><select id="hyear">${years.map(x=>`<option value="${x}" ${x===HSEL?'selected':''}>${SLBL(x)}${x===SYEAR()&&!S.over?' (in progress)':''}</option>`).join('')}</select></label>`:'';
   const sec=years.filter(y=>y===HSEL).map(y=>{const hs=H.filter(h=>h.y===y);const order=PH.map(p=>p.k);hs.sort((a,b)=>order.indexOf(a.id.split('_')[0])-order.indexOf(b.id.split('_')[0])||RK.indexOf(a.reg)-RK.indexOf(b.reg));
     const pst=(S.past||[]).find(p=>p.y===y);
     const body=hs.length?head+hs.map(row).join(''):pst?`<p class="note" style="margin:10px 0 0;padding:12px 14px;border-bottom:1px solid var(--line)">Detailed history was not recorded for this season. Champions: ${tm(pst.champ)} · Masters: ${tm(pst.m1)}, ${tm(pst.m2)}</p>`:'';
@@ -3791,7 +3791,7 @@ app.addEventListener('submit',e=>{
   if(e.target.id!=='renf')return;e.preventDefault();
   const v=$('renin').value.trim().slice(0,20);if(renId){const p=S.players[renId];if(v&&v!==p.name){p.name=v;p.trial=false}p.role=$('renrole').value;const ag=[0,1,2,3,4].map(i=>$('renag'+i).value).filter((x,i,arr)=>ALLAG.includes(x)&&arr.indexOf(x)===i);if(ag.length)p.ag=ag}renId=null;render();
 });
-app.addEventListener('change',e=>{const t=e.target;if(t.id==='cu_reg'&&REG[t.value]){const on=rzRead();if(on.length<=1){for(const r of RK){const b=$('aed_rz_'+r);if(b)b.checked=r===t.value}}}
+app.addEventListener('change',e=>{const t=e.target;if(t.id==='hyear'){HSEL=+t.value;render();return}if(t.id==='cu_reg'&&REG[t.value]){const on=rzRead();if(on.length<=1){for(const r of RK){const b=$('aed_rz_'+r);if(b)b.checked=r===t.value}}}
   if(t.id==='profimg'&&t.files&&t.files[0]){const nm=$('profname').value;readAvatar(t.files[0]).then(u=>{PENDAV=u;const keep=PROF.name;PROF.name=nm;render();PROF.name=keep}).catch(()=>{});return}
   if(t.id==='evsel'){S.evSel=t.value;MSEL=null;render();return}
   if(t.id==='myid'&&S&&S.user){S.myIdent=IDK.includes(t.value)?t.value:null;S.myMod=null;render();return}
