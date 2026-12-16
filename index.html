@@ -2661,7 +2661,7 @@ function viewOffseason(){
     body=`${cap}${fwShow()?fwPanel('off'):`<p class="note">Free agency is closed. You can still sign players on the <button class="linkb" data-tab="fa">Free agents</button> page at their asking salary. You need at least 5 players to start the season.</p>`}
       ${pro.length?`<h3 class="mlbl">Top released pros</h3><div class="tags">${pro.map(p=>`<span class="tag">${esc(p.name)} · ${dov(p)} OVR · asks ${money(salFor(eovr(p)))}</span>`).join('')}</div>`:''}
       <p class="note">Your academy (${acadOf(T).lvl?'open, '+money(acadCost(T)):'closed'}) can be opened or closed on the <button class="linkb" data-tab="roster">Roster</button> page while free agency is open.</p>
-      <div class="actions"><button data-tab="fa">Open free agents</button><button data-tab="roster">Review roster and academy</button><button class="${fwOpen()?'':'pri'}" data-act="startseason">${fwOpen()?'Finish free agency and start':'Start'} Season ${SNUM()+1} (${SYEAR()+1})</button><button class="pri" data-offstep="6">Next: agent camp</button></div>
+      <div class="actions"><button data-tab="fa">Open free agents</button><button data-tab="roster">Review roster and academy</button><button class="pri" data-offstep="6">Next: agent camp</button></div>
       ${(()=>{const ex=expiring(T),n=T.players.filter(id=>!ex.includes(id)).length;return n<5?`<div class="banner"${OFFWARN?' style="border-color:#f87171"':''}>You have ${n} signed player${n===1?'':'s'}. Sign ${5-n} more before you can start the season${ex.length?', or re-sign an expiring contract':''}.</div>`:''})()}`}
     else if(v===6){const C=o.camp=o.camp||{};
     const rows=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>eovr(b)-eovr(a)).map(p=>{const done=C[p.id];
