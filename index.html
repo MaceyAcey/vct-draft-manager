@@ -2342,7 +2342,7 @@ function renderGame(){
   if(VIEWP)body=viewProfile();else if(S.tab==='league')body=viewLeague();else if(S.tab==='home')body=viewHome();else if(S.tab==='roster')body=viewRoster();else if(S.tab==='rosters')body=viewRosters();else if(S.tab==='fa')body=viewFA();else if(S.tab==='trades')body=viewTrades();else if(S.tab==='history')body=viewHistory();else if(S.tab==='transactions')body=viewTx();else if(S.tab==='maps')body=viewMaps();else if(S.tab==='event')body=viewEvent();else if(S.tab==='season')body=viewSeason();else if(S.tab==='teams')body=viewTeams();else body=viewStats();
   const nb=([k,n,ic])=>NB(k,n,ic,S.tab===k);
   const side=`${BRAND(L?'Shared league · '+SYEAR():SLBL())}
-  ${T?`<div class="sideteam" style="--tc:${tglow(T.id)}">${chip(T,'')}<div><b>${esc(T.name)}</b><small>${S.off?'Offseason':S.over?'Season complete':esc(P.n)}</small></div></div>`:''}
+  ${T?`<div class="sideteam" style="--tc:${tglow(T.id)}">${chip(T,'')}<div><b>${esc(T.name)}</b><small>${S.off?'Offseason':S.over?'Season complete':esc(P.n)} · ${SYEAR()}</small></div></div>`:''}
   <nav class="navs">${T?`<h4>My team</h4>${mine.map(nb).join('')}`:''}<h4>Circuit</h4>${circ.map(nb).join('')}${L?`<h4>Friends</h4>${nb(['league','League','league'])}`:''}</nav>
   <div class="sidefoot">${L?NB('','Leave league','exit',false,'reset'):`${NB('','Shared league','league',false,'league')}${NB('','Solo league','plus',false,'saves')}`}${profBtn()}</div>`;
   let top='';
