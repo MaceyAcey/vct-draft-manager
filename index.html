@@ -933,9 +933,19 @@ const faTeam=v=>{if(S&&S.rkUsed&&S.rkUsed[v])return'pro';const p=S.players[faId(
 function signFA(tid,v,starter=true){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid)||T.players.length>=ROSTERMAX)return false;if(f.reg!==T.reg&&importsOf(T)>=MAXIMP)return false;const fm=faMeta(f);if(capRoom(T)<fm.ask)return false;
   const id=faId(f.vid);const old=S.players[id];
   if(old){old.team=tid;old.from=f.reg}else S.players[id]={id,team:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.dp!=null?{dp:f.dp}:{})};
-  {const q=S.players[id];if(q.age==null){q.age=fm.age;q.pot=fm.pot}q.con={sal:fm.ask,yrs:2};q.t1=true;lockNew(q);charge(T,fm.ask);(q.hist=q.hist||[]).push([tid,phLbl(),null,SYEAR()])}
+  {const q=S.players[id];if(q.age==null){q.age=fm.age;q.pot=fm.pot}q.con={sal:fm.ask,yrs:2};q.t1=true;lockNew(q);charge(T,fm.ask);(q.hist=q.hist||[]).push([tid,hiL(),null,hiY()])}
   T.players.push(id);if(starter&&T.starters.length<5)T.starters.push(id);return true}
 const SYEAR=()=>(S&&S.season)||2027,SNUM=y=>(y||SYEAR())-2026,SLBL=y=>`Season ${SNUM(y)} · ${y||SYEAR()}`;
+// Team history stamps: the season a move counts toward (offseason moves count toward next season), a stage label that doesn't depend on host cities, and the last season of a stint.
+const hiY=()=>SYEAR()+(S&&(S.off||S.over)?1:0),hiPre=()=>!!S&&!S.off&&!S.over&&S.phase===0&&!(S.order||[]).length,hiL=()=>S&&(S.off||S.over)?'Offseason':hiPre()?'Preseason':'Midseason',hiE=()=>SYEAR()-(hiPre()?1:0);
+function careerStints(p){const cur=p.team&&S.teams[p.team]?p.team:null,nowY=SYEAR()+(S.off||S.over?1:0),car=(p.car||[]).filter(c=>c.t&&S.teams[c.t]),H=[];
+  for(const h of p.hist||[]){if(!S.teams[h[0]])continue;let a=h[3]||2027;if(h[4]==null&&/^(Champions|Offseason|Season over)/.test(h[1]||''))a++;
+    let b=h[4]!=null?h[4]:!h[2]&&h[0]===cur?nowY:Math.max(a,...car.filter(c=>c.t===h[0]&&c.y>=a).map(c=>c.y));H.push({t:h[0],a,b:Math.max(a,b)})}
+  const ys=[...car.map(c=>c.y),...H.flatMap(h=>[h.a,h.b]),...(cur?[nowY]:[])];if(!ys.length)return[];
+  const out=[];for(let y=Math.min(...ys);y<=Math.max(...ys);y++){const L=H.filter(h=>h.a<=y&&h.b>=y).map(h=>h.t);
+    for(const c of car)if(c.y===y&&!L.includes(c.t))L.unshift(c.t);if(cur&&y===nowY&&!L.includes(cur))L.push(cur);
+    for(const t of L){const o=out[out.length-1];if(o&&o.t===t&&o.b>=y-1){o.b=y;continue}out.push({t,a:y,b:y})}}
+  const o=out[out.length-1];if(o&&o.t===cur)o.now=true;return out}
 const phLbl=()=>S&&PH[S.phase]?(S.phase===0&&!(S.order||[]).length?'Preseason':PH[S.phase].n):'Preseason';
 // New signings and trade arrivals must stay for one full stage: signed in the offseason or preseason, they stay through Kickoff;
 // signed during the season, they stay through the next regional event (Kickoff, Stage 1 Cup or Stage 2 Cup) that is still to be played.
@@ -985,7 +995,7 @@ function setAcad(tid,lvl){const T=S.teams[tid],A=acadOf(T);lvl=clamp(+lvl||0,0,1
 const sendDownWhy=(T,pid)=>{const A=acadOf(T);if(!A.lvl)return'No academy';if(A.ids.length>=ACSZ)return'Academy is full';if(T.players.length<=5)return'Need 5 on the main roster';if(T.starters.includes(pid))return'Bench him first';return''};
 function sendDown(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!T.players.includes(pid)||sendDownWhy(T,pid))return false;const A=acadOf(T);
   T.players=T.players.filter(x=>x!==pid);T.starters=T.starters.filter(x=>x!==pid);p.team=null;p.acad=tid;p.dem=true;p.acg=0;p.since=SYEAR();
-  const h=(p.hist||[]).filter(x=>x[0]===tid&&!x[2]).pop();if(h)h[2]=phLbl();A.ids.push(pid);return true}
+  const h=(p.hist||[]).filter(x=>x[0]===tid&&!x[2]).pop();if(h){h[2]=hiL();h[4]=hiE()};A.ids.push(pid);return true}
 // A sent-down player whose contract ran out becomes a normal prospect (promotes on a rookie deal).
 const demCon=p=>p&&p.dem&&p.con&&p.con.yrs>0?p.con:null;
 function cutProspect(tid,pid){const A=acadOf(S.teams[tid]);if(!A.ids.includes(pid))return false;A.ids=A.ids.filter(x=>x!==pid);const p=S.players[pid];
@@ -994,7 +1004,7 @@ function promoteProspect(tid,pid){const T=S.teams[tid],A=acadOf(T),p=S.players[p
   if(isImport(p,T)&&importsOf(T)>=MAXIMP)return false;
   const dc=demCon(p);if(dc){A.ids=A.ids.filter(x=>x!==pid);delete p.acad;delete p.dem;p.team=tid;}else{
   const sal=rookieSal(eovr(p));if(capRoom(T)<sal)return false;A.ids=A.ids.filter(x=>x!==pid);delete p.acad;delete p.dem;p.team=tid;p.con={sal,yrs:2};p.rookie=true;p.t1=true;charge(T,sal)}
-  (p.hist=p.hist||[]).push([tid,phLbl(),null,SYEAR()]);lockNew(p);T.players.push(pid);if(T.starters.length<5)T.starters.push(pid);return true}
+  (p.hist=p.hist||[]).push([tid,hiL(),null,hiY()]);lockNew(p);T.players.push(pid);if(T.starters.length<5)T.starters.push(pid);return true}
 // Academy growth per stage follows a logarithmic curve: fast for low overalls, slowing as the overall rises
 // (the rate falls by e every ACB points above 60), and easing off further as the player nears his potential.
 // By the high 80s a stage adds only a fraction of a point, and the 90s are almost flat.
@@ -1060,9 +1070,9 @@ function faMeta(f){if(f.pro){const p=S.players[f.pro];return{age:p.age,pot:p.pot
   if(!f._m){const r=seeded('meta'+f.vid);let a=clamp(Math.round(20+(r()+r()+r()-1.5)*4),16,32);if(FABD[f.vid])a=bdAge(FABD[f.vid],2027);if(FAAGE[f.vid])a=FAAGE[f.vid];if(edAge(f.vid)!=null)a=edAge(f.vid);f._m={a,pot:FAPOT[f.vid]||potFor(f.ovr,a,r)}}
   return{age:f._m.a+SYEAR()-2027,pot:f.dp!=null?Math.max(f.ovr,Math.round(invO(f.dp))):f._m.pot,ask:salFor(eovr(f)),o:f.ovr}}
 const proFAs=()=>Object.values(S.players).filter(p=>!p.team&&(!p.fa||p.t1)&&!p.trial&&!p.acad&&!p.ret);
-function releaseAny(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p)return;p.relBy=tid+SYEAR();T.players=T.players.filter(x=>x!==pid);T.starters=T.starters.filter(x=>x!==pid);p.lastReg=T.reg;p.lastTeam=tid;p.team=null;p.con=null;const h=(p.hist||[]).filter(x=>x[0]===tid&&!x[2]).pop();if(h)h[2]=phLbl()}
+function releaseAny(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p)return;p.relBy=tid+SYEAR();T.players=T.players.filter(x=>x!==pid);T.starters=T.starters.filter(x=>x!==pid);p.lastReg=T.reg;p.lastTeam=tid;p.team=null;p.con=null;const h=(p.hist||[]).filter(x=>x[0]===tid&&!x[2]).pop();if(h){h[2]=hiL();h[4]=hiE()}}
 function signPro(tid,pid,yrs=2){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||T.players.length>=ROSTERMAX)return false;const ask=salFor(eovr(p));if(capRoom(T)<ask)return false;
-  p.team=tid;p.con={sal:ask,yrs};lockNew(p);charge(T,ask);(p.hist=p.hist||[]).push([tid,phLbl(),null,SYEAR()]);T.players.push(pid);if(T.starters.length<5)T.starters.push(pid);return true}
+  p.team=tid;p.con={sal:ask,yrs};lockNew(p);charge(T,ask);(p.hist=p.hist||[]).push([tid,hiL(),null,hiY()]);T.players.push(pid);if(T.starters.length<5)T.starters.push(pid);return true}
 function releaseP(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!T.players.includes(pid)||!canRelease(p))return false;releaseAny(tid,pid);return true}
 // Fill open slots with the best available free agents from the team's region, favouring roles the roster lacks.
 function autoFill(tid,upto=5){const T=S.teams[tid];const got=[];const pool=FAREG[T.reg]||[];
@@ -1797,7 +1807,7 @@ function applyTrade(a,b,give,get,mA,mB){const A=S.teams[a],B=S.teams[b];mA=Math.
   if(mA>=50000&&get.length)for(const id of get){const q=S.players[id];if(q)q.buy={t:a,y:SYEAR(),m:Math.round(mA/get.length)}}
   if(mB>=50000&&give.length)for(const id of give){const q=S.players[id];if(q)q.buy={t:b,y:SYEAR(),m:Math.round(mB/give.length)}}
   const mv=(id,F,T)=>{const p=S.players[id];if(inAcad(F,id)){F.acad.ids=F.acad.ids.filter(x=>x!==id);delete p.acad;if(demCon(p))delete p.dem;else{delete p.dem;p.con={sal:rookieSal(eovr(p)),yrs:2};p.rookie=true;p.t1=true}}F.players=F.players.filter(x=>x!==id);F.starters=F.starters.filter(x=>x!==id);T.players.push(id);p.team=T.id;p.lastTeam=F.id;lockNew(p);
-    const h=(p.hist||[]).filter(x=>x[0]===F.id&&!x[2]).pop();if(h)h[2]=phLbl();(p.hist=p.hist||[]).push([T.id,phLbl(),null,SYEAR()])};
+    const h=(p.hist||[]).filter(x=>x[0]===F.id&&!x[2]).pop();if(h){h[2]=hiL();h[4]=hiE()};(p.hist=p.hist||[]).push([T.id,hiL(),null,hiY()])};
   const lostAc=[A,B].filter(T=>(T===A?give:get).some(id=>inAcad(T,id)));
   give.forEach(id=>mv(id,A,B));get.forEach(id=>mv(id,B,A));
   for(const T of lostAc)if(!isHuman(T.id))fillAcad(T.id);
@@ -2728,9 +2738,7 @@ function viewPlayerProf(pid){
   const crow=(y,TT,s)=>`<tr><td class="pc"><b>${SLBL(y)}</b></td><td>${TT?tLink(TT.id,`<span class="mpn">${mini(TT.id)}<b>${esc(TT.short)}</b></span>`):'–'}</td><td class="n">${s.m}</td><td class="n"><span class="cb hp" style="${heat(s.rt,...SRNG.rt)}">${s.rt.toFixed(2)}</span></td><td class="n">${Math.round(s.acs)}</td><td class="n">${s.kd.toFixed(2)}</td><td class="n">${Math.round(s.kast)}%</td><td class="n">${s.adr.toFixed(1)}</td><td class="n">${s.k}</td><td class="n">${s.d}</td><td class="n">${s.as}</td></tr>`;
   const seasonRow=(s.m?crow(SYEAR(),(p.st.t&&S.teams[p.st.t])||T,s):'')+(p.car||[]).slice().reverse().map(c=>{const cs=pstat({...p,st:c.st});return cs.m?crow(c.y,S.teams[c.t],cs):''}).join('');
   const past=`<table class="mtab"><thead><tr><th class="pc">Season</th><th>Team</th><th class="n">Maps</th><th class="n">R</th><th class="n">ACS</th><th class="n">K:D</th><th class="n">KAST</th><th class="n">ADR</th><th class="n">K</th><th class="n">D</th><th class="n">A</th></tr></thead><tbody>${seasonRow||'<tr><td colspan="11" class="note">No maps played yet.</td></tr>'}</tbody></table>`;
-  const hist=(p.hist||[]).filter(h=>S.teams[h[0]]);
-  const teams=(T&&!hist.some(h=>h[0]===T.id&&!h[2])?`<div class="ptm">${tLink(T.id,`${mini(T.id)}<b>${esc(T.name)}</b>`)}<small>${SLBL(((p.hist||[])[0]||[])[3]&&!(p.car||[]).length?SYEAR():2027)} · from the start</small></div>`:'')
-    +hist.slice().reverse().map(h=>`<div class="ptm">${tLink(h[0],`${mini(h[0])}<b>${esc(S.teams[h[0]].name)}</b>`)}<small>${SLBL(h[3]||2027)} · ${h[2]?`${esc(h[1])} – ${esc(h[2])}`:`joined ${esc(h[1])}`}</small></div>`).join('');
+  const teams=careerStints(p).reverse().map(st=>{const n=st.b-st.a+1;return `<div class="ptm">${tLink(st.t,`${mini(st.t)}<b>${esc(S.teams[st.t].name)}</b>`)}<small>${st.a}${st.now?' – now':st.b>st.a?' – '+st.b:''} · ${n} season${n>1?'s':''}${st.now?' · current':''}</small></div>`}).join('');
   const log=playerLog(pid).reverse().slice(0,8);
   const logH=log.length?log.map(x=>{const tid=p.team&&(x.m.ta===p.team||x.m.tb===p.team)?p.team:x.m.ta;const opp=x.m.ta===tid?x.m.tb:x.m.ta;const won=x.m.res.w===tid;
     return `<button type="button" class="prr" data-match="${esc(x.ev.id)}|${esc(x.k)}"><span class="res ${won?'w':'l'}">${won?'W':'L'}</span><span class="pvs">vs ${mini(opp)}${esc(S.teams[opp].short)}</span><span class="pla">${x.ag.map(agIcon).join('')}</span><b>${x.K}/${x.D}/${x.A}</b><small>${Math.round(x.acs)} ACS</small></button>`}).join(''):'<p class="note" style="margin:0">No matches yet.</p>';
