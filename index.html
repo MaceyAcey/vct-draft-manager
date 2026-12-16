@@ -2012,8 +2012,10 @@ function finishOffseason(auto){
 // At the start of each season every player rolls boom, average or bust from his odds. It changes how well he plays all
 // season (a boom plays about 2.5–5 points above his ratings, a bust 2.5–5 below), and so his stats and his growth afterwards.
 // The season's roll sets the direction; each split's form is a wide swing around it.
-const formRoll=p=>+(p.sr==='boom'?rnd(0,6):p.sr==='bust'?-rnd(0,6):rnd(-2.5,2.5)).toFixed(2);
-function rollSeason(){for(const p of Object.values(S.players)){if(p.ret)continue;initMeta(p);const r=devRoll(p);p.sr=r;p.sf=+(r==='boom'?rnd(2.5,5):r==='bust'?-rnd(2.5,5):rnd(-1,1)).toFixed(2)}}
+// FORMW scales how much form matters (1 = normal).
+let FORMW=1.5;
+const formRoll=p=>+((p.sr==='boom'?rnd(0,6):p.sr==='bust'?-rnd(0,6):rnd(-2.5,2.5))*FORMW).toFixed(2);
+function rollSeason(){for(const p of Object.values(S.players)){if(p.ret)continue;initMeta(p);const r=devRoll(p);p.sr=r;p.sf=+((r==='boom'?rnd(2.5,5):r==='bust'?-rnd(2.5,5):rnd(-1,1))*FORMW).toFixed(2)}}
 function nextSeason(){
   backfillHist();
   const ch=S.events.ch;S.past=S.past||[];
