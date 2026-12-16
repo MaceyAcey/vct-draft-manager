@@ -1390,15 +1390,15 @@ function finishEvent(ev){
 }
 // ---------- transactions: every signing, promotion and trade around the circuit ----------
 let TXV={k:'all',reg:'all'};
-const TXKIND={rel:'Release',trade:'Trade',fa:'Signing',pro:'Signing',promote:'Promotion',demote:'Send-down',acsign:'Academy',acad:'Academy'};
+const TXKIND={ret:'Retired',rel:'Release',trade:'Trade',fa:'Signing',pro:'Signing',promote:'Promotion',demote:'Send-down',acsign:'Academy',acad:'Academy'};
 function viewTx(){const all=(S.tx||[]).filter(x=>S.teams[x.t]&&(x.k!=='trade'||(x.d&&x.t===x.d.a&&S.teams[x.d.b])));
   const inReg=x=>TXV.reg==='all'||S.teams[x.t].reg===TXV.reg||(x.k==='trade'&&S.teams[x.d.b].reg===TXV.reg);
-  const kOf=x=>x.k==='trade'?'trade':x.k==='fa'||x.k==='pro'||x.k==='rel'?'sign':x.k==='promote'||x.k==='demote'?'promote':'acad';
+  const kOf=x=>x.k==='trade'?'trade':x.k==='fa'||x.k==='pro'||x.k==='rel'||x.k==='ret'?'sign':x.k==='promote'||x.k==='demote'?'promote':'acad';
   const list=all.filter(x=>inReg(x)&&(TXV.k==='all'?kOf(x)!=='acad':kOf(x)===TXV.k)).slice().reverse();
   const cnt=k=>all.filter(x=>inReg(x)&&(k==='all'?kOf(x)!=='acad':kOf(x)===k)).length;
   const team=id=>tLink(id,`<span class="mpn">${mini(id)}<b>${esc(S.teams[id].short)}</b></span>`);
   const what=x=>x.k==='trade'?lgTrade(x.d):x.k==='acad'?`${team(x.t)} opened an academy`
-    :`${team(x.t)} <span class="note">${x.k==='promote'?'promoted':x.k==='demote'?'sent down':x.k==='acsign'?'signed to the academy':x.k==='rel'?'released':'signed'}</span> ${mvLink(x.i||'',x.ii)}${x.k==='demote'?' <span class="note">to the academy</span>':x.k==='fa'?' <span class="note">from the qualifiers</span>':x.k==='pro'?' <span class="note">from free agency</span>':''}${x.o?` <span class="note">· replaced</span> ${mvLink(x.o,x.oi)}`:''}`;
+    :`${team(x.t)} <span class="note">${x.k==='promote'?'promoted':x.k==='demote'?'sent down':x.k==='acsign'?'signed to the academy':x.k==='rel'?'released':x.k==='ret'?'lost':'signed'}</span> ${mvLink(x.i||'',x.ii)}${x.k==='ret'?' <span class="note">to retirement</span>':''}${x.k==='demote'?' <span class="note">to the academy</span>':x.k==='fa'?' <span class="note">from the qualifiers</span>':x.k==='pro'?' <span class="note">from free agency</span>':''}${x.o?` <span class="note">· replaced</span> ${mvLink(x.o,x.oi)}`:''}`;
   const groups=[];for(const x of list.slice(0,250)){const key=x.y+'|'+x.ph;let g=groups[groups.length-1];if(!g||g.key!==key){g={key,y:x.y,ph:x.ph,rows:[]};groups.push(g)}g.rows.push(x)}
   const body=groups.length?groups.map(g=>`<section class="hsea"><div class="hyr"><b>${esc(SLBL(g.y).split(' · ')[0])} · ${esc(g.ph)}</b><i></i><small>${g.rows.length} move${g.rows.length>1?'s':''}</small></div>
     ${g.rows.map(x=>`<div class="txr ${x.k==='trade'?'tr':''}"><span class="txk">${TXKIND[x.k]||'Move'}</span><span class="txw">${what(x)}</span></div>`).join('')}</section>`).join('')
@@ -1502,7 +1502,7 @@ function stageCenter(){const pr=Object.values(S.teams).flatMap(T=>T.players.map(
     for(const p of Object.values(S.players))if(!p.ret&&(p.team||p.acad||p.t1))addEng(p,-m/1.5)}}
 function beginOffseason(){
   if(S.off||!S.over)return;const dev=[],did=[];rollBudgets();
-  if(!S.cvRef)S.cvRef=S.cv;S.cv=S.cvRef;
+  if(!S.cvRef)S.cvRef=S.cv;S.cv=S.cvRef;const rets=retirePlayers();
   for(const p of Object.values(S.players)){initMeta(p);if(p.ret||!p.team&&p.fa&&!p.acad&&!p.t1)continue;
     const o=ovr(p),od=dov(p),st=p.st&&p.st.m?pstat(p):null,aa=DAGE(p.age),pf=st&&st.m>=8&&st.rt!=null?clamp((st.rt-1)*15,-3,3):0;
     if(p.dp==null)p.dp=dpot(p);
@@ -1557,7 +1557,7 @@ function beginOffseason(){
       if(!p.trial&&ovr(p)>=avg-5&&payroll(T)-p.con.sal+ask<=budget(T))p.con={sal:ask,yrs:1+Math.floor(Math.random()*3)};else releaseAny(T.id,id)}}
   for(const T of Object.values(S.teams))for(const id of ((T.acad||{}).ids||[])){const p=S.players[id];if(p){p.acg=0}}
   for(const T of Object.values(S.teams))for(const m of MAPS)T.maps[m]=Math.round(T.maps[m]*.6*4)/4;
-  S.off={step:1,dev};retirePros();faDev();rookieClass();
+  S.off={step:1,dev,ret:rets,v2:1};faDev();rookieClass();
 }
 function expiring(T){return T.players.filter(id=>{const c=S.players[id].con;return c&&c.yrs<=0})}
 function resign(tid,pid,yrs){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!p.con||p.con.yrs>0)return false;const ask=salFor(eovr(p));if(payroll(T)+ask>budget(T))return false;p.con={sal:ask,yrs:clamp(yrs,1,3)};return true}
@@ -1619,8 +1619,19 @@ function faDev(){S.fad=S.fad||{};const y=SYEAR();
     if(f.rk){const x=(S.rookies||[]).find(z=>z.vid===f.vid);for(const [k] of ATTRS)if(f[k]!=null){f[k]=clamp(f[k]+n,20,95);if(x&&x[k]!=null)x[k]=f[k]}f.ovr=ovr(f);continue}
     S.fad[f.vid]=(S.fad[f.vid]||0)+n}
   faApplyDev(S)}
-// Unsigned released pros retire: anyone 31 or older, and half of those aged 29–30.
-function retirePros(){for(const p of proFAs()){if(p.fa)continue;if(p.age>=31||(p.age>=29&&Math.random()<.5))p.ret=SYEAR()}}
+// Retirement, at the very start of the offseason. Anyone 27 or older can retire: the chance rises with age, is much higher for
+// players nobody signed, higher for weaker or benched players and for those whose overall fell, and lower for stars.
+// A player under contract only retires when his contract runs out this offseason, never mid-deal.
+const RETA=a=>a<27?0:a===27?.02:a===28?.04:a===29?.07:a===30?.12:a===31?.19:a===32?.28:a===33?.4:Math.min(.85,.52+(a-34)*.1);
+function retireChance(p){if(!p||p.ret||p.acad||p.trial||p.age==null)return 0;let c=RETA(p.age);if(!c)return 0;
+  if(p.team){if(p.con&&p.con.yrs>1)return 0;if(p.team===S.user&&MODE==='solo')c*=.9}else c=Math.min(.95,c*2.2+.05);
+  const o=dov(p),st=p.st&&p.st.m!=null?p.st.m:0;c*=o>=84?.35:o>=80?.6:o<68?1.6:o<72?1.3:1;
+  if(p.team&&st<6)c*=1.4;const pg=p.pg||[],f=pg.length>2?pg[pg.length-1][1]-pg[Math.max(0,pg.length-6)][1]:0;if(f<=-3)c*=1.35;
+  return clamp(c,0,.95)}
+function retirePlayers(){const out=[];for(const p of Object.values(S.players)){if(p.fa&&!p.t1&&!p.team)continue;const c=retireChance(p);if(!c||Math.random()>=c)continue;
+    const tid=p.team,why=!tid?'Unsigned':'Contract ended';out.push({id:p.id,t:tid||p.lastTeam||null,age:p.age,o:dov(p),why,mine:tid&&tid===S.user});
+    if(tid){releaseAny(tid,p.id);logMove(tid,'ret',p.name,null,null,p.id)}p.ret=SYEAR();p.con=null}
+  return out}
 // AI teams fill rosters to 5 with the best players they can afford: released pros first, then qualifier players.
 // ---------- AI roster management ----------
 function logMove(tid,kind,inn,out,d,ii,oi){const ph=S.over||S.off?'Offseason':phLbl()==='Preseason'?'Preseason':'After '+phLbl();(S.tx=S.tx||[]).push({y:SYEAR(),ph,t:tid,k:kind,i:inn||null,o:out||null,d:d||null,ii:ii||null,oi:oi||null});if(S.tx.length>1500)S.tx.splice(0,S.tx.length-1500)}
@@ -2161,12 +2172,14 @@ function aiRetool(){for(const T of Object.values(S.teams)){if(isHuman(T.id))cont
     if(st&&st.m>=15&&st.rt!=null&&st.rt<.9&&Math.random()<.45+rk*.4){releaseAny(T.id,p.id);logMove(T.id,'rel',p.name,null,null,p.id);n++}}
   if(n<cap&&rk>=.6&&Math.random()<.6){const w=T.players.map(id=>S.players[id]).filter(p=>p&&!isLocked(p)).sort((a,b)=>eovr(a)-eovr(b))[0];
     if(w){releaseAny(T.id,w.id);logMove(T.id,'rel',w.name,null,null,w.id)}}}}
+// Saves from before the Retirements step had 3 steps: shift them to the new numbering.
+function offMig(){const o=S&&S.off;if(o&&!o.v2){o.v2=1;o.step=(o.step||1)+1;if(o.view)o.view++;o.ret=o.ret||[]}}
 function offFA(){if(MODE==='league'){aiFreeAgency();return}endExpired();aiRetool();aiTrades(10+Math.floor(Math.random()*6));aiPromoteAcad();aiOffers();openFW('off')}
-function offStep(n){if(!S.off)return;if(n===3&&S.off.step<3)offFA();S.off.step=Math.max(S.off.step,n);S.off.view=n}
+function offStep(n){if(!S.off)return;offMig();if(n===4&&S.off.step<4)offFA();S.off.step=Math.max(S.off.step,n);S.off.view=n}
 function finishOffseason(auto){
   if(!S.off)beginOffseason();
   for(const T of Object.values(S.teams))for(const id of expiring(T)){if(auto&&resign(T.id,id,2))continue;releaseAny(T.id,id)}
-  if(S.off.step<3)offFA();finishFW();
+  offMig();if(S.off.step<4)offFA();finishFW();
   aiFillShort();for(const T of Object.values(S.teams)){if(T.players.length<5&&FA.length)autoFill(T.id);while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id)}
   if(S.cvRef)S.cv=S.cvRef;S.eBase=starterAvg();if(!S.pcv)S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;nextSeason();
 }
@@ -2472,21 +2485,28 @@ function bidMenu(key,ask,why,acWhy){const cur=S.fw.bids[key];
     <div class="fmr fwcu"><label><span>$</span><input type="number" data-bida="1" min="${Math.ceil(ask/1000)}" step="5" value="${Math.round(ask*1.05/5000)*5}" inputmode="numeric" aria-label="Bid amount in thousands"><span>k</span></label><button type="button" class="pri" data-bidc="${esc(key)}">Bid</button></div></div>
     <small class="note fmn">Custom amount: at least ${money(ask)}</small>${acRow}`}</div></details>`}
 function viewOffseason(){
-  const T=S.teams[S.user],o=S.off,v=o.view||o.step;
-  const steps=[[1,'Development'],[2,'Contracts'],[3,'Free agency']].map(([n,l])=>`<button type="button" data-offstep="${n}" class="${v===n?'on':''}" ${n>o.step+1?'disabled':''}><small>Step ${n}</small>${l}</button>`).join('');
+  offMig();const T=S.teams[S.user],o=S.off,v=o.view||o.step;
+  const steps=[[1,'Retirements'],[2,'Development'],[3,'Contracts'],[4,'Free agency']].map(([n,l])=>`<button type="button" data-offstep="${n}" class="${v===n?'on':''}" ${n>o.step+1?'disabled':''}><small>Step ${n}</small>${l}</button>`).join('');
   const cap=`<div class="capbar"><span>Payroll <b>${money(payroll(T))}</b> of your <b>${money(budget(T))}</b> budget${budget(T)>CAP?` (${money(CAP)} + ${money(budget(T)-CAP)} saved)`:''}</span><div class="bar"><i style="width:${clamp(payroll(T)/budget(T)*100,0,100)}%"></i></div><span>${money(Math.max(0,capRoom(T)))} room</span></div>`;
   let body='';
-  if(v===1){const rows=o.dev.filter(x=>S.players[x.id]).sort((a,b)=>((b.nd??0)-(b.od??0))-((a.nd??0)-(a.od??0))).map(x=>{const p=S.players[x.id],xo=x.od??dovN(x.o),xn=x.nd??dovN(x.n),d=xn-xo;
+  if(v===1){const R=(o.ret||[]).filter(x=>S.players[x.id]).sort((a,b)=>(b.mine?1:0)-(a.mine?1:0)||b.o-a.o);
+    const car=p=>{const c=(p.car||[]).filter(x=>x.st&&x.st.m);return{y:c.length,m:c.reduce((a,x)=>a+x.st.m,0)}};
+    const rows=R.map(x=>{const p=S.players[x.id],c=car(p);return `<tr class="${x.mine?'me':''}"><td class="pc">${pLink(x.id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}</td><td>${x.t&&S.teams[x.t]?tLink(x.t,`<span class="mpn">${mini(x.t)}<b>${esc(S.teams[x.t].short)}</b></span>`):'–'}</td><td>${esc(p.role||'')}</td><td class="n">${x.age}</td><td class="n"><span class="cb hp" style="${heat(x.o,60,92)}">${x.o}</span></td><td class="n">${c.y||'–'}</td><td class="n">${c.m||'–'}</td><td class="note">${x.why==='Unsigned'?'Unsigned, no offers':'Contract ended'}</td></tr>`}).join('');
+    const mine=R.filter(x=>x.mine);
+    body=`${mine.length?`<div class="banner" style="margin-bottom:10px">${mine.map(x=>`<b>${esc(S.players[x.id].name)}</b>`).join(', ')} retired from your team. ${mine.length>1?'Their spots are':'His spot is'} open for free agency.</div>`:''}<p class="note">${R.length?`${R.length} player${R.length>1?'s':''} retired this year.`:'Nobody retired this year.'} Players start thinking about retiring at 27, and the chance grows every year after. Unsigned players, weaker players, benched players and players whose overall is falling retire sooner, and stars hang on longer. A player under contract only retires once his contract runs out.</p>
+      ${R.length?`<div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th>Last team</th><th>Role</th><th class="n">Age</th><th class="n">OVR</th><th class="n">Seasons</th><th class="n">Maps</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div></div>`:''}
+      <div class="actions"><button class="pri" data-offstep="2">Next: development</button></div>`}
+  else if(v===2){const rows=o.dev.filter(x=>S.players[x.id]).sort((a,b)=>((b.nd??0)-(b.od??0))-((a.nd??0)-(a.od??0))).map(x=>{const p=S.players[x.id],xo=x.od??dovN(x.o),xn=x.nd??dovN(x.n),d=xn-xo;
       return `<tr><td class="pc">${pLink(x.id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}</td><td class="n">${x.age}</td><td class="n">${x.m?`<span class="cb hp" style="${heat(x.rt,...SRNG.rt)}">${x.rt.toFixed(2)}</span>`:'–'}</td><td class="n">${xo}</td><td class="n"><b>${xn}</b></td><td class="n"><span class="pmv ${d>0?'up':d<0?'dn':''}">${d>0?'+':''}${d}</span></td><td class="n">${x.pd??dovN(x.pot)}</td><td class="note">${[x.aa>0?'Young, still growing':x.aa<0?'Past their peak':'',x.pf>0?'Strong season':x.pf<0?'Weak season':'',x.bbd?`Boom odds ${x.bbd>0?'+':''}${x.bbd}%`:'',x.dt==='boom'?'Boom year':x.dt==='bust'?'Bust year':'',x.pd!=null&&xn>=x.pd?'Reached potential':''].filter(Boolean).join(' · ')||'Steady'}</td></tr>`}).join('');
     body=`<div class="banner" style="margin-bottom:10px">${T.lastSaved>=0?`You saved <b>${money(T.lastSaved)}</b> last season. Your budget for ${SYEAR()+1} is <b>${money(budget(T))}</b>: the ${money(CAP)} yearly allowance plus your savings.`:`You overspent by <b>${money(-T.lastSaved)}</b> last season, so your ${SYEAR()+1} budget is <b>${money(budget(T))}</b>.`}</div><p class="note">Every player aged a year. Each change comes from age (young players grow, players past 27 decline), and last season's rating. The boom, average or bust roll happened before the season: it changed how well the player played, and that shows up in his rating. Players who rated 1.00+ don't drop before 30. Overalls are graded on a curve against the whole league, so a player has to improve more than the field to climb.</p><div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th class="n">Age</th><th class="n">Last R</th><th class="n">Old OVR</th><th class="n">New OVR</th><th class="n">Change</th><th class="n">POT</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-      <div class="actions"><button class="pri" data-offstep="2">Next: contracts</button></div>`}
-  else if(v===2){const ex=expiring(T);
+      <div class="actions"><button class="pri" data-offstep="3">Next: contracts</button></div>`}
+  else if(v===3){const ex=expiring(T);
     const rows=ex.map(id=>{const p=S.players[id],ask=salFor(eovr(p)),fits=payroll(T)-p.con.sal+ask<=budget(T);
       return `<tr><td class="pc">${pLink(id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}</td><td>${esc(p.role)}</td><td class="n">${p.age}</td><td class="n">${dov(p)}</td><td class="n">${dpot(p)}</td><td class="n">${money(p.con.sal)}</td><td class="n"><b>${money(ask)}</b></td><td class="ract">${[1,2,3].map(y=>`<button class="edit" data-resign="${id}:${y}" ${fits?'':'disabled'}>${y} yr</button>`).join('')}<button class="edit" data-rel="${id}">Release</button></td></tr>`}).join('');
     const signed=T.players.filter(id=>!ex.includes(id)).map(id=>{const p=S.players[id];return `<span class="tag">${esc(p.name)} · ${money(p.con.sal)} · ${p.con.yrs} yr${p.con.yrs>1?'s':''} left</span>`}).join('');
     body=`${cap}<p class="note">${ex.length?`${ex.length} contract${ex.length>1?'s':''} expired. Re-sign at the player's new asking salary, based on their new overall, or release them to free agency. Anyone left unsigned leaves when the season starts.`:'No contracts expired this year.'}</p>
       ${ex.length?`<div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th>Role</th><th class="n">Age</th><th class="n">OVR</th><th class="n">POT</th><th class="n">Old salary</th><th class="n">Asks</th><th>Re-sign</th></tr></thead><tbody>${rows}</tbody></table></div></div>`:''}
-      <div class="tags" style="margin:10px 0">${signed}</div><div class="actions"><button class="pri" data-offstep="3">Next: free agency</button></div>`}
+      <div class="tags" style="margin:10px 0">${signed}</div><div class="actions"><button class="pri" data-offstep="4">Next: free agency</button></div>`}
   else{const pro=proFAs().sort((a,b)=>eovr(b)-eovr(a)).slice(0,12);
     body=`${cap}${fwShow()?fwPanel('off'):`<p class="note">Free agency is closed. You can still sign players on the <button class="linkb" data-tab="fa">Free agents</button> page at their asking salary. You need at least 5 players to start the season.</p>`}
       ${pro.length?`<h3 class="mlbl">Top released pros</h3><div class="tags">${pro.map(p=>`<span class="tag">${esc(p.name)} · ${dov(p)} OVR · asks ${money(salFor(eovr(p)))}</span>`).join('')}</div>`:''}
@@ -2500,7 +2520,7 @@ function viewHome(){
   if(S.over){
     const ch=S.events.ch;const champ=S.teams[ch.place[0]];
     const mine=ch.teams.includes(S.user)?`You finished ${placeLabel(ch,ch.place.indexOf(S.user))} at Champions.`:`You missed Champions this year.`;
-    main=S.off&&MODE!=='league'?viewOffseason():`<div class="panel"><h2>${esc(champ.name)} are world champions</h2><p>${mine} You ended the season with ${S.pts[S.user]} championship points.</p>${MODE==='league'?(ADMIN?`<div class="actions"><button class="pri" data-act="nextseason">Run the offseason and start Season ${SNUM()+1} (${SYEAR()+1})</button><button data-act="again">Start over from Season 1</button></div><p class="note">In the shared league the offseason runs automatically: development, re-signings and free agency for every team.</p>`:''):`<div class="actions"><button class="pri" data-act="offseason">Start the offseason</button><button data-act="again">Restart Season 1 with this team</button><button data-act="reset">Pick a different team</button></div><p class="note">The offseason has three steps: player development, expiring contracts, then free agency. Season ${SNUM()+1} (${SYEAR()+1}) starts after that.</p>`}</div>`;
+    main=S.off&&MODE!=='league'?viewOffseason():`<div class="panel"><h2>${esc(champ.name)} are world champions</h2><p>${mine} You ended the season with ${S.pts[S.user]} championship points.</p>${MODE==='league'?(ADMIN?`<div class="actions"><button class="pri" data-act="nextseason">Run the offseason and start Season ${SNUM()+1} (${SYEAR()+1})</button><button data-act="again">Start over from Season 1</button></div><p class="note">In the shared league the offseason runs automatically: development, re-signings and free agency for every team.</p>`:''):`<div class="actions"><button class="pri" data-act="offseason">Start the offseason</button><button data-act="again">Restart Season 1 with this team</button><button data-act="reset">Pick a different team</button></div><p class="note">The offseason has four steps: retirements, player development, expiring contracts, then free agency. Season ${SNUM()+1} (${SYEAR()+1}) starts after that.</p>`}</div>`;
   }else if(phaseDone()){
     const nxt=PH[S.phase+1];
     main=`<div class="panel"><h2>${esc(PH[S.phase].n)} is over</h2>${curEvents().map(e=>`<p><b>${esc(S.teams[e.place[0]].name)}</b> won ${esc(e.name)}.</p>`).join('')}
@@ -2756,7 +2776,7 @@ function viewPlayerProf(pid){
   const logH=log.length?log.map(x=>{const tid=p.team&&(x.m.ta===p.team||x.m.tb===p.team)?p.team:x.m.ta;const opp=x.m.ta===tid?x.m.tb:x.m.ta;const won=x.m.res.w===tid;
     return `<button type="button" class="prr" data-match="${esc(x.ev.id)}|${esc(x.k)}"><span class="res ${won?'w':'l'}">${won?'W':'L'}</span><span class="pvs">vs ${mini(opp)}${esc(S.teams[opp].short)}</span><span class="pla">${x.ag.map(agIcon).join('')}</span><b>${x.K}/${x.D}/${x.A}</b><small>${Math.round(x.acs)} ACS</small></button>`}).join(''):'<p class="note" style="margin:0">No matches yet.</p>';
   return `<div class="phero" style="--ca:${T?tglow(T.id):'#5c4f94'}">${!(p.ag&&p.ag[0])?`<span class="pbig">${flag(p.flag)}</span>`:`<span class="pport">${agIcon(p.ag[0])}</span>`}
-    <div class="pwho"><small>${pfl(p)} ${esc(p.role)}${T?` · ${tLink(T.id,`${mini(T.id)}${esc(T.name)}`)}`:p.acad&&S.teams[p.acad]?` · ${tLink(p.acad,`${mini(p.acad)}${esc(S.teams[p.acad].short)} Academy`)}`:' · Free agent'}</small><h1>${esc(p.name)}</h1><p>${p.t1?(p.rookie?'Tier 1 player · academy graduate':'Tier 1 player · signed from the open qualifiers'):p.fa?'Open qualifier player':p.trial?'Trialist':p.acad?`Academy prospect since ${p.since||SYEAR()}`:p.rookie?'Academy graduate':'Partner team player'}</p><p class="pmeta">${resOf(p).length?`<span title="Counts as a local in these regions and as an import everywhere else">Residency <b>${esc(rzTxt(resOf(p)))}</b></span>`:''}${p.age!=null?`<span>Age <b>${p.age}</b></span><span>Potential <b>${dpot(p)}</b></span><span title="Chance each offseason to boom (grow toward potential), develop normally, or bust">Boom / Avg / Bust <b>${devTxt(p)}</b></span>`:''}${p.con&&p.team?`<span>Contract <b>${money(p.con.sal)}</b> · ${p.con.yrs<=0?'expired':p.con.yrs+' yr'+(p.con.yrs>1?'s':'')+' left'}</span>`:p.team?'':p.acad?`<span>Academy prospect · promotes at <b>${money(rookieSal(eovr(p)))}</b></span>`:`<span>Free agent · asks <b>${money(fwOpen()?fwAsk('p:'+pid,salFor(eovr(p))):salFor(eovr(p)))}</b></span>`}</p></div>
+    <div class="pwho"><small>${pfl(p)} ${esc(p.role)}${T?` · ${tLink(T.id,`${mini(T.id)}${esc(T.name)}`)}`:p.acad&&S.teams[p.acad]?` · ${tLink(p.acad,`${mini(p.acad)}${esc(S.teams[p.acad].short)} Academy`)}`:p.ret?` · Retired in ${p.ret}`:' · Free agent'}</small><h1>${esc(p.name)}</h1><p>${p.t1?(p.rookie?'Tier 1 player · academy graduate':'Tier 1 player · signed from the open qualifiers'):p.fa?'Open qualifier player':p.trial?'Trialist':p.acad?`Academy prospect since ${p.since||SYEAR()}`:p.rookie?'Academy graduate':'Partner team player'}</p><p class="pmeta">${resOf(p).length?`<span title="Counts as a local in these regions and as an import everywhere else">Residency <b>${esc(rzTxt(resOf(p)))}</b></span>`:''}${p.age!=null?`<span>Age <b>${p.age}</b></span><span>Potential <b>${dpot(p)}</b></span><span title="Chance each offseason to boom (grow toward potential), develop normally, or bust">Boom / Avg / Bust <b>${devTxt(p)}</b></span>`:''}${p.con&&p.team?`<span>Contract <b>${money(p.con.sal)}</b> · ${p.con.yrs<=0?'expired':p.con.yrs+' yr'+(p.con.yrs>1?'s':'')+' left'}</span>`:p.team?'':p.ret?`<span>Retired after the ${p.ret} season</span>`:p.acad?`<span>Academy prospect · promotes at <b>${money(rookieSal(eovr(p)))}</b></span>`:`<span>Free agent · asks <b>${money(fwOpen()?fwAsk('p:'+pid,salFor(eovr(p))):salFor(eovr(p)))}</b></span>`}</p></div>
     <div class="povr"><span>Overall</span><b>${dov(p)}</b></div></div>
   ${!T&&!p.acad&&fwOpen()&&fwCand('p:'+pid)?offPanel('p:'+pid,proAct(pid,1)):''}
   <div class="pgrid"><div><h3 class="mlbl">Attributes</h3><div class="panel">${ATTRS.map(([k,n])=>attr(n,dat(p,k))).join('')}<div class="pool"><span>Agent pool</span>${p.ag.map(agIcon).join('')}</div></div></div>
@@ -3760,7 +3780,7 @@ function start(data){
   const saved=(data&&data.v)?data:load();
   if(saved&&saved.v&&saved.teams)S=migrate(saved);
   // Saves made before expired contracts ended at offseason free agency: end them now.
-  if(S&&S.off&&S.off.step>=3&&S.teams[S.user]&&expiring(S.teams[S.user]).length)endExpired();
+  if(S&&S.off&&(offMig(),S.off.step>=4)&&S.teams[S.user]&&expiring(S.teams[S.user]).length)endExpired();
   if(S&&MODE==='solo')slotSync(true);
   render();
   if(SBCFG){let back=false;try{back=sessionStorage.getItem('vdm-league')==='1';sessionStorage.removeItem('vdm-league')}catch(e){}if(back||/[?&]code=/.test(location.search))openLeague();else sbInit().then(()=>{if(MODE==='solo')render()})}
