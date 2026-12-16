@@ -2095,7 +2095,7 @@ function fwCands(){const out=[];
   for(const r of RK)for(const f of (FAREG[r]||[]).filter(f=>!faTeam(f.vid)).sort((a,b)=>b.ovr-a.ovr).slice(0,45))out.push({key:'f:'+f.vid,o:f.ovr,r:f.role,ag:f.ag,ask:fwAsk('f:'+f.vid,faMeta(f).ask),reg:f.reg,name:f.name,vid:f.vid});
   return out}
 function fwCand(key){const [k,...r]=key.split(':');const id=r.join(':');
-  if(k==='p'){const p=S.players[id];if(!p||p.team||p.acad||p.trial||(p.fa&&!p.t1))return null;return{key,o:ovr(p),r:p.role,ag:p.ag,ask:fwAsk(key,salFor(eovr(p))),reg:null,name:p.name,pid:id}}
+  if(k==='p'){const p=S.players[id];if(!p||p.ret||p.team||p.acad||p.trial||(p.fa&&!p.t1))return null;return{key,o:ovr(p),r:p.role,ag:p.ag,ask:fwAsk(key,salFor(eovr(p))),reg:null,name:p.name,pid:id}}
   const f=FAMAP.get(id);if(!f||faTeam(f.vid))return null;return{key,o:f.ovr,r:f.role,ag:f.ag,ask:fwAsk(key,faMeta(f).ask),reg:f.reg,name:f.name,vid:f.vid}}
 const fwImp=(T,c)=>c.pid?isImport(S.players[c.pid],T):c.vid?fImp(FAMAP.get(String(c.vid)),T):!!(c.reg&&c.reg!==T.reg);
 // Money a team has already promised in open bids this week.
@@ -2897,7 +2897,7 @@ function proStats(p){const pk=(st,src)=>{const r=pstat({...p,st});return{m:r.m,r
   if(p.st&&p.st.m)return pk(p.st,'This season');const c=(p.car||[]).filter(c=>c.st&&c.st.m).slice(-1)[0];if(c)return pk(c.st,SLBL(c.y));
   if(p.vct)return{m:p.vct.maps||0,rt:p.vct.rt??null,acs:p.vct.acs??null,kd:p.vct.kd??0,src:'VCT 2026'};
   const f=p.vid&&FAMAP.get(String(p.vid));if(f)return{m:f.maps,rt:f.rt,acs:f.acs,kd:f.kd,src:evName(f.ev)};return{m:0,rt:null,acs:null,kd:0,src:''}}
-function proAct(pid,pg){const T=S.teams[S.user],p=S.players[pid];if(!T||!p)return'';const ask=salFor(eovr(p)),k='p:'+pid,full=T.players.length>=ROSTERMAX;
+function proAct(pid,pg){const T=S.teams[S.user],p=S.players[pid];if(!T||!p)return'';if(p.ret)return `<span class="note">Retired after the ${p.ret} season</span>`;const ask=salFor(eovr(p)),k='p:'+pid,full=T.players.length>=ROSTERMAX;
   if(fwOpen()){const A=acadOf(T),c=fwCand(k),cur=S.fw.bids[k];return `<div class="fwc">${pg?'':bidMini(k)}${bidMenu(k,ask,cur&&cur.t===S.user?'':fwBidWhy(T,c,ask),A.lvl&&c&&proAcOk(p)?fwAcWhy(T,c):undefined)}</div>`}
   // Same Sign menu as open qualifier players: main roster, or an academy slot for young, lower-rated pros.
   const A=acadOf(T),why=full?'Roster full':isImport(p,T)&&importsOf(T)>=MAXIMP?'Import limit':capRoom(T)<ask?'Over budget':'',awhy=!A.lvl?'No academy':A.ids.length>=ACSZ?'Academy full':!proAcOk(p)?'Only 23 or younger and 74 OVR or lower':'';
