@@ -1935,8 +1935,8 @@ function signCand(tid,c,sal,yrs){const T=S.teams[tid];let id;
   const p=S.players[id];const old=p.con?p.con.sal:0;p.con={sal,yrs};if(S.locked)T.spent=spentOf(T)+sal-old;
   logMove(tid,c.pid?'pro':'fa',p.name,null,null,id);return id}
 // AI teams bid on the player who improves their core the most, if they can afford him. Weaker teams and teams short of 5 bid harder.
-// Teams go in random order. A player takes at most 6 offers in a week, and a mulling player at most 2 new teams
-// (each needs a real upgrade, 2+ OVR to its top 5). A team whose first choice is crowded moves on to its next one.
+// Teams go in random order. A fresh player takes at most 6 offers in a week. Any number of teams can jump in on a mulling player,
+// as long as he's a real upgrade for them (2+ OVR to their top 5). A team whose first choice is crowded moves on to its next one.
 function aiBids(){const pool=fwCands();const out=[],cnt={};const F=S.fw||{};
   for(const T of Object.values(S.teams).sort(()=>Math.random()-.5)){if(isHuman(T.id))continue;const rk=regRank(T),core=coreOf(T),base=coreBest(core).v;
     const short=T.players.length<5;let room=capRoom(T);
@@ -1946,7 +1946,7 @@ function aiBids(){const pool=fwCands();const out=[],cnt={};const F=S.fw||{};
       const g=coreBest(core.concat({o:c.o-(imp?2:0),r:c.r,ag:c.ag})).v-base;if(g<(short?.01:1))continue;opts.push({c,g,v:g-c.ask/150000})}
     opts.sort((a,b)=>b.v-a.v);const n=short?Math.min(opts.length,5-T.players.length+1):opts.length&&(opts[0].g>=2.5||Math.random()<.45+rk*.4)?1:0;
     const pick=[];for(const o of opts){if(pick.length>=n)break;const st=fwSt(o.c.key),q=cnt[o.c.key]||0;
-      if(st?(o.g<2||q>=2):q+Object.keys((F.off||{})[o.c.key]||{}).length>=6)continue;pick.push(o)}
+      if(st?o.g<2:q+Object.keys((F.off||{})[o.c.key]||{}).length>=6)continue;pick.push(o)}
     for(const o of pick){const sal=Math.min(room,Math.round(o.c.ask*(1+clamp(o.g*.025+rnd(0,.08)+(rk>=.5?.04:0),0,.3))/5000)*5000);if(sal<o.c.ask)continue;
       out.push({key:o.c.key,t:T.id,sal,yrs:1+Math.floor(Math.random()*3)});cnt[o.c.key]=(cnt[o.c.key]||0)+1;room-=sal}
     const A=acadOf(T);if(A.lvl&&A.ids.length<ACSZ){const want=ACSZ-A.ids.length;const mainK=new Set(out.filter(b=>b.t===T.id).map(b=>b.key));
