@@ -1759,15 +1759,17 @@ function beginOffseason(){
     const sp=rt!=null?clamp((rt-xr)*40,p.age<=28?-3:-5,5)*Math.min(1,st.m/20):0,ab=ABR(p.age);
     // From 29 the decline is real and speeds up every year, and playing well can only slow it a little (vets can't out-perform age).
     // The boom bonus only counts as much as he played to it: none at 0.10+ below his expected rating, full at 0.05+ above (half without 8 maps).
-    const pq=rt==null?.5:clamp((rt-xr+.1)/.15,0,1);
+    // A rostered player who didn't play (under 8 maps) can't prove anything: a quarter of the boom bonus, the same
+    // age growth as an average season, no breakout, and at most +3 (20 and under) or +2 in one offseason.
+    const bench=rt==null&&!!p.team,pq=rt==null?(bench?.25:.5):clamp((rt-xr+.1)/.15,0,1);
     const CT=S.teams[p.team||p.acad],vet=p.age>=28,vd=vet?-(1+Math.max(0,p.age-28)*.5)*(1-.45*cbl(CT,'pe')):0,vup=p.age>=31?.2:vet?.4:1,yg=p.age<=23;
-    let d=(vet?vd:aa*(rt!=null?1-(yg?.25:.6)*Math.min(1,st.m/20):1))+sp*(sp>=0?AGEUP[ab]*vup:AGEDN[ab])+rnd(-.6,.6)+(dt==='boom'?pq*(yg?1.5+gap*.5:p.age<=25?1+gap*.35:1+gap*.15):dt==='bust'?-.5:0);
+    let d=(vet?vd:aa*(rt!=null?1-(yg?.25:.6)*Math.min(1,st.m/20):bench?1-(yg?.25:.6):1))+sp*(sp>=0?AGEUP[ab]*vup:AGEDN[ab])+rnd(-.6,.6)+(dt==='boom'?pq*(yg?1.5+gap*.5:p.age<=25?1+gap*.35:1+gap*.15):dt==='bust'?-.5:0);
     // Breakout: a boom year at 23 or younger that he actually played well in also lifts his ceiling by 2.
-    if(dt==='boom'&&yg&&pq>=.5)p.dp=Math.min(99,p.dp+2);
+    if(dt==='boom'&&yg&&pq>=.5&&rt!=null)p.dp=Math.min(99,p.dp+2);
     // Coach badges: Talent Developer (22 and under) and Stud Finder (academy players) add growth.
     if(p.age<=22)d+=1.2*cbl(CT,'td');if(p.acad&&!p.team)d+=2.5*cbl(CT,'sf');
     // One offseason can add at most 8 (20 and under), 6 (21-23) or 4 (older).
-    d=Math.min(d,p.age<=20?8:yg?6:4);
+    d=Math.min(d,p.age<=20?8:yg?6:4);if(bench)d=Math.min(d,p.age<=20?3:2);
     // A boom year also closes part of the gap to potential (about 30% of it at 25 and under, 15% after), so high-potential
     // players who boom reach their peak sooner.
     if(dt==='bust')p.dp=Math.max(od,p.dp-2);
