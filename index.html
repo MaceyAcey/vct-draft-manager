@@ -250,6 +250,15 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .sttab th{position:sticky;top:0;background:var(--card);z-index:1;padding:0}
 .sttab th.pc,.sttab th:nth-child(2){padding:6px 4px 8px 10px;text-align:left}
 .sth{min-height:30px;padding:4px 3px;border:0;background:none;color:var(--mute);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;width:100%;text-align:center;border-radius:0;white-space:nowrap}
+.nwf{margin:14px 0 6px}
+.nwh{position:relative;display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;margin-top:16px;padding:22px 24px;border:1px solid var(--line);border-radius:14px;background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--tc) 26%,transparent),transparent 60%),var(--card)}
+.nwh h2{font:800 26px/1.15 Archivo,sans-serif;margin:6px 0 8px}.nwh p{margin:0;color:var(--ink2,#c9c9cf);font-size:14px;line-height:1.55}.nwhl{display:flex;gap:8px}.nwhl .logo{width:64px;height:64px}
+.nwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;margin-top:8px}
+.nwi{position:relative;padding:14px 16px;border:1px solid var(--line);border-radius:11px;background:var(--card)}.nwi h4{margin:5px 0 6px;font-size:15px;line-height:1.3}.nwi p{margin:0;color:var(--mute);font-size:13px;line-height:1.5}
+.nwi.me::before,.nwh.me::before{content:'';position:absolute;left:-1px;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.nwk{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:700}.k-result .nwk,.k-upset .nwk,.k-chal .nwk,.nwh .nwk{color:var(--acc)}
+.nwi .plink,.nwh .plink,.nwi .mpn,.nwh .mpn{display:inline}.nwi .mpn img.mini,.nwh .mpn img.mini{margin-right:4px;vertical-align:-3px}.nwh h2 .mpn b,.nwi h4 .mpn b{font:inherit}.nwh h2 .mpn img.mini{width:24px;height:24px;vertical-align:-3px}.nwi .lgs{display:inline}
+@media (max-width:640px){.nwh{grid-template-columns:1fr;padding:18px}.nwh h2{font-size:21px}.nwhl .logo{width:44px;height:44px}.nwg{grid-template-columns:1fr}}
 .hsea{margin-top:26px}.hyr{display:flex;align-items:center;gap:14px;margin-bottom:4px}.hyr b{font:800 22px/1 Archivo,sans-serif;letter-spacing:.02em;color:var(--ink)}.hyr i{flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}.hyr small{color:var(--mute);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 .hrow{display:grid;grid-template-columns:minmax(140px,1.25fr) minmax(170px,1.45fr) minmax(110px,.95fr) minmax(150px,1.3fr) 64px minmax(118px,.9fr);align-items:center;gap:14px;padding:12px 14px 12px 12px;border-bottom:1px solid var(--line);border-left:3px solid transparent}
 .hrow>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hru,.hmw,.hrt,.hst{display:flex;flex-direction:column;justify-content:center}.hrt{align-items:center}.hru a,.hmw a,.hch a{display:flex;min-width:0}.hrow .mpn{min-width:0}.hrow .mpn b{overflow:hidden;text-overflow:ellipsis}
@@ -777,7 +786,7 @@ const flag=c=>`<img class="flag" src="flags/${FLAGS.has(c)?c:'un'}.png" alt="" t
 const pfl=p=>flag(p&&p.flag);
 const mini=id=>`<img class="mini${dk(id)}" src="logos/${esc(id)}.png" alt="" loading="lazy">`;
 const I=d=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const ICON={coach:I('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 10h7M8.5 14h7M8.5 18h4"/>'),tx:I('<path d="M4 7h11M4 12h16M4 17h9"/><path d="M18 4.5l2.5 2.5L18 9.5"/>'),history:I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),trades:I('<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>'),teams:I('<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>'),home:I('<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>'),plist:I('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>'),roster:I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.6a3.5 3.5 0 010 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2"/>'),maps:I('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>'),event:I('<path d="M3 5h5v5H3zM3 14h5v5H3zM8 7.5h3v9H8M11 12h4M15 9.5h6v5h-6z"/>'),season:I('<path d="M7 4h10v5a5 5 0 01-10 0zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 14v4M8 20h8"/>'),stats:I('<path d="M5 20V11M11 20V5M17 20v-6M2 20h20"/>'),league:I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),exit:I('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),fa:I('<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.5 0 2.9.4 4 1.3M18.5 13.5v7M15 17h7"/>'),solo:I('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/>')};
+const ICON={news:I('<rect x="3.5" y="5" width="14" height="14" rx="2"/><path d="M17.5 9h3v8a2 2 0 0 1-2 2h-1M7 9h7M7 12.5h7M7 16h4"/>'),coach:I('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 10h7M8.5 14h7M8.5 18h4"/>'),tx:I('<path d="M4 7h11M4 12h16M4 17h9"/><path d="M18 4.5l2.5 2.5L18 9.5"/>'),history:I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),trades:I('<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>'),teams:I('<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>'),home:I('<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>'),plist:I('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>'),roster:I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.6a3.5 3.5 0 010 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2"/>'),maps:I('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>'),event:I('<path d="M3 5h5v5H3zM3 14h5v5H3zM8 7.5h3v9H8M11 12h4M15 9.5h6v5h-6z"/>'),season:I('<path d="M7 4h10v5a5 5 0 01-10 0zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 14v4M8 20h8"/>'),stats:I('<path d="M5 20V11M11 20V5M17 20v-6M2 20h20"/>'),league:I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),exit:I('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),fa:I('<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.5 0 2.9.4 4 1.3M18.5 13.5v7M15 17h7"/>'),solo:I('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/>')};
 const BRAND=sub=>`<div class="brand" title="${esc(sub)}"><b>VDM</b><span>VCT Draft Manager</span></div>`;
 const NB=(k,label,icon,on,act)=>`<button class="nav ${on?'on':''}" ${act?`data-act="${act}"`:`data-tab="${k}"`}>${ICON[icon]}<span>${label}</span></button>`;
 const validAv=a=>typeof a==='string'&&a.length<80000&&(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(a)||/^https:\/\/cdn\.discordapp\.com\/[A-Za-z0-9_\/.\-?=&]+$/.test(a));
@@ -1824,7 +1833,7 @@ function beginOffseason(){
   {const won=new Set(Object.values(S.events||{}).map(e=>e&&e.place&&e.place[0]).filter(Boolean)),cht=new Set(((S.events||{}).ch||{}).teams||[]);coachOffseason(won,cht)}
   for(const T of Object.values(S.teams))for(const id of ((T.acad||{}).ids||[])){const p=S.players[id];if(p){p.acg=0}}
   for(const T of Object.values(S.teams))for(const m of MAPS)T.maps[m]=Math.round(T.maps[m]*.6*4)/4;
-  S.off={step:1,dev,ret:rets,qret,v2:1,v3:1};S.off.patch=rotatePool();faDev();rookieClass();
+  S.off={step:1,dev,ret:rets,qret,v2:1,v3:1};S.off.patch=rotatePool();faDev();rookieClass();try{newsScan()}catch(e){console.error(e)}
 }
 const inAcadAny=p=>!!(p&&p.acad&&!p.team);
 function expiring(T){return T.players.filter(id=>{const c=S.players[id].con;return c&&c.yrs<=0})}
@@ -1916,12 +1925,12 @@ function faApplyDev(s){const fad=(s&&s.fad)||{};for(const f of FA){if(f.rk)conti
 // break out in Challengers (+2 to +5 overall; rookies also gain 2 potential). Half the time one hyped prospect slumps (-1 to -3) instead.
 // Nothing announces it: you see it only by checking the players. AI teams with an academy try to sign the best riser in their region.
 function faBump(f,n){if(!n)return;if(f.rk){const x=(S.rookies||[]).find(z=>z.vid===f.vid);for(const [k] of ATTRS)if(f[k]!=null){f[k]=clamp(f[k]+n,20,95);if(x&&x[k]!=null)x[k]=f[k]}f.ovr=ovr(f)}else{S.fad=S.fad||{};S.fad[f.vid]=(S.fad[f.vid]||0)+n}}
-function midRisers(){const y=SYEAR();S.risers=S.risers||{};if(S.risers[y]||!FAREADY)return;const out=[];
+function midRisers(){const y=SYEAR();S.risers=S.risers||{};if(S.risers[y]||!FAREADY)return;const out=[],RUPS={};
   for(const reg of RK){const r=seeded('rise'+y+reg+(S.seed||''));
     const c=(FAREG[reg]||[]).filter(f=>{if(faTeam(f.vid))return false;const p=S.players[faId(f.vid)];return !(p&&(p.team||p.acad||p.ret))}).map(f=>[f,faMeta(f)]).filter(x=>x[1].age<=21&&x[1].pot>=68);
     const w=([f,m])=>{const a=archOf(f);return Math.max(.05,(m.pot-66)/6)**2*(1+Math.max(0,m.pot-f.ovr)/8)*(a==='raw'?2.5:a==='pol'?.4:a==='late'&&m.age<19?.3:1)};
     const pick=()=>{let t=c.reduce((a,x)=>a+w(x),0)*r();for(let i=0;i<c.length;i++){t-=w(c[i]);if(t<=0)return c.splice(i,1)[0]}return c.pop()};
-    const k=1+Math.floor(r()*3),ups=[];
+    const k=1+Math.floor(r()*3),ups=[];RUPS[reg]=ups;
     for(let i=0;i<k&&c.length;i++){const [f,m]=pick();let n=2+Math.floor(r()*4);
       if(f.rk){const x=(S.rookies||[]).find(z=>z.vid===f.vid);if(x){x.rkP=Math.min(92,x.rkP+2);f.rkP=x.rkP}}
       n=Math.min(n,Math.max(0,faMeta(f).pot-f.ovr)+1);faBump(f,n);ups.push(f);out.push([f.vid,n])}
@@ -1933,7 +1942,25 @@ function midRisers(){const y=SYEAR();S.risers=S.risers||{};if(S.risers[y]||!FARE
       const b=best.find(([f])=>!faTeam(f.vid));if(!b)break;
       if(A.ids.length>=ACSZ){const wk=A.ids.map(id=>S.players[id]).filter(p=>p&&p.fa&&!p.dem).sort((a,z)=>dpot(a)-dpot(z))[0];if(!wk||dpot(wk)>b[1].pot-3)continue;A.ids=A.ids.filter(x=>x!==wk.id);wk.acad=null}
       signAcad(T.id,b[0].vid)}}
-  S.risers[y]=out}
+  S.risers[y]=out;try{nwChallengers(RUPS)}catch(e){console.error(e)}}
+// Challengers final stories: not every season. About 45% of seasons one region's split final features a riser's team
+// (sometimes a second region too), and his team doesn't always win it. The box score is written for the story.
+function nwChallengers(RUPS){const y=SYEAR(),r=seeded('chal'+y+(S.seed||''));if(r()>=.45)return;
+  const regs=RK.filter(g=>(RUPS[g]||[]).length).sort(()=>r()-.5).slice(0,r()<.2?2:1);
+  const okTag=t=>t&&/^[A-Za-z0-9 .]{2,12}$/.test(t)&&t!=='FA';
+  for(const reg of regs){const f=RUPS[reg].slice().sort((a,b)=>b.ovr-a.ovr)[0];if(!f||!okTag(f.tag))continue;
+    const free=x=>!faTeam(x.vid)&&!(S.players[faId(x.vid)]&&(S.players[faId(x.vid)].team||S.players[faId(x.vid)].acad));
+    const pool=(FAREG[reg]||[]).filter(x=>x!==f&&free(x)&&okTag(x.tag));
+    const mates=pool.filter(x=>x.tag===f.tag).sort((a,b)=>b.ovr-a.ovr).slice(0,2);
+    const opps=pool.filter(x=>x.tag!==f.tag);if(!opps.length)continue;const ob=opps.sort((a,b)=>b.ovr-a.ovr)[Math.floor(r()*Math.min(6,opps.length))];const tagB=ob.tag;
+    const won=r()<.6,lm=Math.floor(r()*3),sc=won?[3,lm]:[lm,3],n=3+lm;
+    const line=(lo,hi,rlo,rhi)=>{let k=0,d=0;for(let i=0;i<n;i++){k+=lo+Math.floor(r()*(hi-lo+1));d+=12+Math.floor(r()*7)}return{k,d,rt:rlo+r()*(rhi-rlo),acs:Math.round(180+(k/n-14)*9+r()*25)}};
+    const a=line(won?19:20,won?27:28,won?1.28:1.2,won?1.6:1.45),m=mates[0]&&line(14,20,.98,1.18),o=line(16,23,1.02,1.28);
+    const ln=x=>`${x.k}/${x.d}, ${x.acs} ACS, ${r2(x.rt)} rating`,age=faMeta(f).age,RN=esc(REG[reg]||reg);
+    newsAdd({k:'chal',reg,t:[],w:5,
+      h:won?`${esc(f.tag)} beat ${esc(tagB)} ${sc[0]}–${sc[1]} to win Challengers ${RN}`:`${esc(tagB)} edge ${esc(f.tag)} ${sc[1]}–${sc[0]} in the Challengers ${RN} final`,
+      b:won?`${nwF(f)} (${age}, ${esc(f.role)}) was the standout of the grand final: ${ln(a)} over ${n} maps.${m?` ${nwF(mates[0])} chipped in ${m.k}/${m.d}${mates[1]?`, and ${nwF(mates[1])} closed out the deciding rounds`:''}.`:''} ${nwF(ob)} led ${esc(tagB)} with ${o.k}/${o.d}.`
+        :`${nwF(ob)} and ${esc(tagB)} took the title, but the story of the final was ${nwF(f)} (${age}, ${esc(f.role)}): ${ln(a)} over ${n} maps in a losing effort.${m?` ${nwF(mates[0])} added ${m.k}/${m.d}.`:''}`})}}
 function faDev(){S.fad=S.fad||{};const y=SYEAR();
   for(const f of FA){if(faTeam(f.vid)||S.players[faId(f.vid)])continue;const m=faMeta(f),a=m.age,gap=Math.max(0,(m.pot||f.ovr)-f.ovr),r=seeded('fd'+f.vid+y),q=r();
     let d=(a<=19?1.5:a<=21?1.2:a<=23?.7:a<=25?.3:a<=27?0:a<=30?-.7:-1.2)+(r()-.5);
@@ -2551,7 +2578,7 @@ function finishOffseason(auto){
   for(const T of Object.values(S.teams))for(const id of expiring(T)){if(auto&&resign(T.id,id,2))continue;releaseAny(T.id,id)}
   offMig();if(S.off.step<5)offFA();finishFW();
   aiFillShort();for(const T of Object.values(S.teams)){if(T.players.length<5&&FA.length)autoFill(T.id);while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id)}
-  if(S.cvRef)S.cv=S.cvRef;S.eBase=starterAvg();if(!S.pcv)S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;nextSeason();
+  if(S.cvRef)S.cv=S.cvRef;S.eBase=starterAvg();if(!S.pcv)S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;try{newsScan()}catch(e){console.error(e)}nextSeason();
 }
 // At the start of each season every player rolls boom, average or bust from his odds. It changes how well he plays all
 // season (a boom plays about 2.5–5 points above his ratings, a bust 2.5–5 below), and so his stats and his growth afterwards.
@@ -2576,11 +2603,13 @@ function nextPhase(){
   if(S.phase===2)try{midRisers()}catch(e){console.error(e)}
   // off-week development for AI teams
   if(S.phase<PH.length-1){aiMidseason();aiSeasonTrades();aiTrimAll();aiOffers()}growAcademies();stageCenter();
+  // News for the stage that just ended, including the moves teams made after it.
+  try{newsScan()}catch(e){console.error(e)}
   for(const p of Object.values(S.players)){if(isHuman(p.team)||p.acad)continue;for(const k of ['aim','util','iq'])p[k]=clamp(p[k]+Math.round(rnd(-1.5,1.5)),20,97)}
   for(const t of Object.values(S.teams))t.form*=.4;
   // Form is re-rolled at the start of each split (Stage 1 Cup, Stage 2 Cup), so a hot or cold start can change mid-season.
   if(S.phase>=PH.length-1){try{progSnap("End '"+String(SYEAR()).slice(2))}catch(e){}}
-  if(S.phase<PH.length-1){if(S.phase+1===2||S.phase+1===4)for(const p of Object.values(S.players))if(!p.ret&&p.sr)p.sf=formRoll(p);startPhase(S.phase+1)}else S.over=true;
+  if(S.phase<PH.length-1){if(S.phase+1===2||S.phase+1===4)for(const p of Object.values(S.players))if(!p.ret&&p.sr)p.sf=formRoll(p);startPhase(S.phase+1)}else{S.over=true;try{newsScan()}catch(e){console.error(e)}}
 }
 
 // ---------- match sim ----------
@@ -2803,15 +2832,104 @@ function nextUserMatch(){
 }
 function record(){let w=0,l=0;for(const id of S.order){const ev=S.events[id];for(const k of ev.ord){const m=ev.m[k];if(m.res&&(m.res.w===S.user||m.res.l===S.user))m.res.w===S.user?w++:l++}}return[w,l]}
 
+// ---------- news ----------
+// The News tab is written from what the game already records: finished events (results, upsets, big maps), the transactions log,
+// coaching changes, retirements and end-of-season awards. newsScan() is safe to call any time; it only writes up what is new.
+const NEWSK={result:'Result',upset:'Upset',perf:'Performance',move:'Transfer',wire:'Transfer wire',coach:'Coaching',award:'Award',chal:'Challengers',ret:'Retirement'};
+const NWGRP={all:null,reg:null,mine:null,moves:['move','wire','coach','ret'],results:['result','upset','chal'],perf:['perf','award']};
+let NWV={f:'all'};
+const newsPh=()=>S.over||S.off?'Offseason':phLbl()==='Preseason'?'Preseason':'After '+phLbl();
+function newsAdd(o){const N=S.news=S.news||[];N.push({y:SYEAR(),ph:o.ph||newsPh(),...o});if(N.length>260)N.splice(0,N.length-260)}
+// Stories are stored with short tokens (⟦t:team⟧, ⟦p:player⟧, ⟦f:qualifier player⟧, ⟦m:id|name⟧) and turned into links when shown,
+// which keeps saves small and the names current.
+const nwT=id=>S.teams[id]?`⟦t:${id}⟧`:'';
+const nwP=id=>S.players[id]?`⟦p:${id}⟧`:'';
+const nwF=f=>`⟦f:${f.vid}⟧`;
+const nwM=(name,id)=>id&&S.players[id]?`⟦p:${id}⟧`:name?`<b>${esc(name)}</b>`:'';
+const nwTs=id=>S.teams[id]?`⟦s:${id}⟧`:'';
+function nwR(h){return String(h||'').replace(/⟦([tpfs]):([^⟧]*)⟧/g,(_,k,id)=>{if(k==='t')return S.teams[id]?tLink(id,`<span class="mpn">${mini(id)}<b>${esc(S.teams[id].name)}</b></span>`):'';
+  if(k==='s')return S.teams[id]?tLink(id,`<span class="mpn">${mini(id)}<b>${esc(S.teams[id].short)}</b></span>`):'';
+  if(k==='p')return S.players[id]?pLink(id,`<b>${esc(S.players[id].name)}</b>`):'';const f=FAMAP.get(String(id));if(f)return profLink('f',String(id),`<b>${esc(f.name)}</b>`);const p=S.players[faId(id)];return p?pLink(p.id,`<b>${esc(p.name)}</b>`):''})}
+const r2=v=>(Math.round(v*100)/100).toFixed(2);
+// Each player's line over a set of maps: kills, deaths, ACS, rating.
+function nwLines(maps,side){const P={};for(const mp of maps){const L=side==='a'?mp.la:mp.lb;if(!L)continue;const R=mp.a+mp.b;
+  for(const x of L){const o=P[x[0]]=P[x[0]]||{id:x[0],k:0,d:0,acs:0,rt:0,n:0};o.k+=x[1];o.d+=x[2];o.acs+=x[3];o.rt+=lineRating(x[1],x[2],x[6],x[7],R)||0;o.n++}}
+  return Object.values(P).map(o=>({...o,acs:Math.round(o.acs/o.n),rt:o.rt/o.n})).sort((a,b)=>b.rt-a.rt)}
+const nwLine=o=>`${o.k}/${o.d}, ${o.acs} ACS, ${r2(o.rt)} rating`;
+function nwEvent(ev){if(!ev.place||!ev.place.length)return;const intl=!ev.reg,W=ev.place[0],L=ev.place[1];
+  const ms=ev.ord.map(k=>ev.m[k]).filter(m=>m&&m.res);
+  const gf=ms.filter(m=>m.res.w===W&&m.res.l===L).pop()||ms.filter(m=>m.res.w===W).pop();
+  if(gf){const sa=gf.ta===W?'a':'b',sb=sa==='a'?'b':'a',mw=nwLines(gf.res.maps,sa),ml=nwLines(gf.res.maps,sb),sc=(gf.res.sc||[]).slice().sort((p,q)=>q-p);
+    const mv=mw[0],s2=mw[1],lb=ml[0];
+    newsAdd({k:'result',reg:ev.reg||null,t:[W,L],w:ev.f==='ch'||ev.id==='ch'?10:intl?9:6,
+      h:`${nwT(W)} win ${esc(ev.name)}`,
+      b:`${nwT(W)} beat ${nwT(L)} ${sc[0]}–${sc[1]} in the ${esc((gf.stage||'final').toLowerCase())}.${mv?` ${nwP(mv.id)} led the way (${nwLine(mv)})${s2?`, with ${nwP(s2.id)} adding ${s2.k}/${s2.d}`:''}.`:''}${lb?` ${nwP(lb.id)} was the best player for ${esc(S.teams[L]?S.teams[L].short:'')} in defeat (${nwLine(lb)}).`:''}`})}
+  // Biggest upset of the event: the winner's lineup rated well below the loser's.
+  let up=null;for(const m of ms){const w=m.res.w,l=m.res.l;if(!S.teams[w]||!S.teams[l])continue;const g=teamOvr(S.teams[l])-teamOvr(S.teams[w]);if(g>=4&&(!up||g>up.g))up={m,g,w,l}}
+  if(up&&!(gf&&up.m===gf)){const m=up.m,sw=m.ta===up.w?'a':'b',b=nwLines(m.res.maps,sw)[0],sc=(m.res.sc||[]).slice().sort((p,q)=>q-p);
+    newsAdd({k:'upset',reg:ev.reg||null,t:[up.w,up.l],w:3+Math.min(2.5,up.g/3),h:`${nwT(up.w)} stun ${nwT(up.l)} at ${esc(ev.name)}`,
+      b:`On paper ${esc(S.teams[up.w].short)} were about ${up.g} points weaker, but they won ${sc[0]}–${sc[1]}${m.stage?` in the ${esc(m.stage.toLowerCase())}`:''}.${b?` ${nwP(b.id)} carried them (${nwLine(b)}).`:''}`})}
+  // Big individual maps: 1.85+ rating or 32+ kills. One per regional event, two per international.
+  const bg=[];for(const m of ms)for(const mp of m.res.maps||[]){const R=mp.a+mp.b;for(const [L,sd] of [[mp.la,'a'],[mp.lb,'b']])for(const x of L||[]){const rt=lineRating(x[1],x[2],x[6],x[7],R)||0;
+    if(rt>=1.85||x[1]>=32)bg.push({x,rt,mp,m,sd,sc:rt+x[1]/40})}}
+  bg.sort((a,b)=>b.sc-a.sc);const seen=new Set();let n=0;
+  for(const o of bg){if(n>=(intl?2:1))break;if(seen.has(o.x[0]))continue;seen.add(o.x[0]);n++;const p=S.players[o.x[0]];if(!p)continue;
+    const me=o.sd==='a'?o.m.ta:o.m.tb,op=o.sd==='a'?o.m.tb:o.m.ta,won=o.sd==='a'?o.mp.a>o.mp.b:o.mp.b>o.mp.a;
+    newsAdd({k:'perf',reg:ev.reg||null,t:[me,op],w:4+(intl?1:0)+Math.max(0,o.rt-1.85)*3,
+      h:o.x[1]>=32?`${nwP(p.id)} drops ${o.x[1]} kills on ${esc(o.mp.map)}`:`${nwP(p.id)} posts a ${r2(o.rt)} rating on ${esc(o.mp.map)}`,
+      b:`Against ${nwT(op)} at ${esc(ev.name)}${o.m.stage?` (${esc(o.m.stage.toLowerCase())})`:''}: ${o.x[1]}/${o.x[2]}/${o.x[5]}, ${o.x[3]} ACS, ${r2(o.rt)} rating on ${esc(o.x[4]||'')}. ${esc(S.teams[me]?S.teams[me].short:'')} ${won?'won':'lost'} the map ${Math.max(o.mp.a,o.mp.b)}–${Math.min(o.mp.a,o.mp.b)}${won?'.':', despite it.'}`})}}
+function nwMoves(list){const minor=[];
+  for(const x of list){if(!S.teams[x.t])continue;const p=x.ii&&S.players[x.ii],o=p?dov(p):0;
+    if(x.k==='trade'&&x.d&&x.t===x.d.a&&S.teams[x.d.b]){const d=x.d,sd=(t,n,ids,m)=>`${nwTs(t)} get ${[...(n||[]).map((nm,i)=>nwM(nm,(ids||[])[i])),m?`<b>${money(m)}</b>`:''].filter(Boolean).join(', ')||'nothing'}`;
+      newsAdd({k:'move',reg:S.teams[x.t].reg,t:[d.a,d.b],w:6,h:`Trade: ${nwT(d.a)} and ${nwT(d.b)} make a deal`,b:`${sd(d.a,d.gb,d.ib,d.mb)}. ${sd(d.b,d.ga,d.ia,d.ma)}.`})}
+    else if(x.k==='sale'&&x.d&&S.teams[x.d.to])newsAdd({k:'move',reg:S.teams[x.d.to].reg,t:[x.d.to,x.t],w:5,h:`${nwT(x.d.to)} buy ${nwM(x.i,x.ii)} from the ${esc(S.teams[x.t].short)} academy`,b:`The fee is ${money(x.d.fee)}.`});
+    else if((x.k==='fa'||x.k==='pro')&&p&&o>=82)newsAdd({k:'move',reg:S.teams[x.t].reg,t:[x.t],w:3+Math.max(0,o-82)/2,h:`${nwT(x.t)} sign ${nwP(p.id)}`,b:`${esc(p.role)}, ${p.age}, ${o} overall${x.k==='fa'?', from the open qualifiers':', from free agency'}${x.o?`. He replaces ${nwM(x.o,x.oi)}`:''}.`});
+    else if(x.k==='rel'&&p&&o>=82)newsAdd({k:'move',reg:S.teams[x.t].reg,t:[x.t],w:3+Math.max(0,o-82)/2,h:`${nwT(x.t)} part ways with ${nwP(p.id)}`,b:`${esc(p.role)}, ${p.age}, ${o} overall. He is now a free agent.`});
+    else if(x.k==='promote'&&p&&dpot(p)>=84)newsAdd({k:'move',reg:S.teams[x.t].reg,t:[x.t],w:3,h:`${nwT(x.t)} call up ${nwP(p.id)} from the academy`,b:`${esc(p.role)}, ${p.age}. One of the region's most promising prospects.`});
+    else if(x.k==='ret'&&p&&(o>=76||(p.car||[]).length>=6)){const yrs=new Set((p.car||[]).map(c=>c.y)).size;newsAdd({k:'ret',reg:S.teams[x.t].reg,t:[x.t],w:3+Math.max(0,o-76)/3,h:`${nwP(p.id)} retires`,b:`He leaves ${nwT(x.t)} at ${p.age}${yrs?` after ${yrs} season${yrs>1?'s':''} in the game`:''}.`})}
+    else if(x.k!=='buy'&&x.k!=='acad'&&x.k!=='trade'&&x.k!=='sale'&&x.i)minor.push(x)}
+  if(minor.length){const sh=minor.slice(-6).map(x=>`${esc(S.teams[x.t].short)} ${x.k==='rel'||x.k==='acrel'?'release':x.k==='ret'?'lose':x.k==='promote'?'promote':x.k==='demote'?'send down':'sign'} ${nwM(x.i,x.ii)}`).join(' · ');
+    newsAdd({k:'wire',reg:null,t:[...new Set(minor.map(x=>x.t))],w:1,h:`${minor.length} more move${minor.length>1?'s':''} around the league`,b:`${sh}${minor.length>6?' …':''} <button class="linkb" data-tab="transactions">All transactions</button>`})}}
+function nwAwards(){const y=SYEAR();const pl=Object.values(S.players).filter(p=>!p.ret&&p.st&&p.st.m);const S1=p=>pstat(p);
+  const mvp=pl.filter(p=>p.st.m>=25).map(p=>[p,S1(p)]).filter(x=>x[1].rt!=null).sort((a,b)=>b[1].rt-a[1].rt)[0];
+  if(mvp){const [p,st]=mvp;newsAdd({k:'award',reg:S.teams[p.team]?S.teams[p.team].reg:null,t:[p.team].filter(Boolean),w:8,h:`${nwP(p.id)} is the ${y} MVP`,b:`The best rating in the league over ${st.m} maps: ${r2(st.rt)}, with ${Math.round(st.acs)} ACS.${p.team?` He plays for ${nwT(p.team)}.`:''}`})}
+  const yp=pl.filter(p=>p.st.m>=15&&p.age<=20).map(p=>[p,S1(p)]).filter(x=>x[1].rt!=null).sort((a,b)=>b[1].rt-a[1].rt)[0];
+  if(yp){const [p,st]=yp;newsAdd({k:'award',reg:S.teams[p.team]?S.teams[p.team].reg:null,t:[p.team].filter(Boolean),w:6,h:`${nwP(p.id)} is Young Player of the Year`,b:`At ${p.age} he rated ${r2(st.rt)} over ${st.m} maps${p.team?` for ${nwT(p.team)}`:''}.`})}
+  const xr=S.xr||xRanks();const co=Object.values(S.teams).map(T=>[T,aRank(T)-(xr[T.id]||aRank(T))]).sort((a,b)=>a[1]-b[1]||(S.pts[b[0].id]||0)-(S.pts[a[0].id]||0))[0];
+  if(co&&co[1]<=-2){const [T,d]=co,C=coachOf(T);newsAdd({k:'award',reg:T.reg,t:[T.id],w:6,h:`${esc(C.name)} is Coach of the Year`,b:`${nwT(T.id)} finished ${ordinal(aRank(T)+1)} in ${esc(REG[T.reg]||T.reg)}, ${-d} places above where their roster was expected to finish.`})}}
+function newsScan(){if(!S||!S.teams)return;const N=S.nws=S.nws||{ev:{},tx:null,cm:null,aw:{}};
+  if(N.tx==null){const t=S.tx||[];let i=t.length;while(i>0&&t[i-1].y===SYEAR())i--;N.tx=i;N.cm=(S.cmv||[]).length}
+  const y=SYEAR();
+  for(const id of S.order||[]){const ev=S.events[id];if(!ev||!ev.done||!ev.place)continue;const key=y+':'+id;if(N.ev[key])continue;N.ev[key]=1;try{nwEvent(ev)}catch(e){console.error(e)}}
+  const t=S.tx||[];if(N.tx>t.length)N.tx=t.length;if(N.tx<t.length){nwMoves(t.slice(N.tx));N.tx=t.length}
+  const cm=S.cmv||[];if(N.cm>cm.length)N.cm=cm.length;for(const c of cm.slice(N.cm)){const T=S.teams[c.t];if(!T)continue;newsAdd({k:'coach',reg:T.reg,t:[c.t],w:4,h:`${nwT(c.t)} hire ${esc(c.n)} as head coach`,b:`${esc(c.o)} is out${c.why?` (${esc(c.why)})`:''}.`})}N.cm=cm.length;
+  if(S.over&&!N.aw[y]){N.aw[y]=1;try{nwAwards()}catch(e){console.error(e)}}
+  const ks=Object.keys(N.ev);if(ks.length>200)for(const k of ks)if(+k.split(':')[0]<y-1)delete N.ev[k]}
+const nwMine=x=>!!S.user&&(x.t||[]).includes(S.user);
+function newsUnread(){const N=S.news||[];const s=(S.nws||{}).seen||0;return Math.max(0,N.length-s)}
+function viewNews(){newsScan();const T=S.teams[S.user],all=(S.news||[]).slice();S.nws.seen=all.length;
+  const f=NWV.f,ok=x=>f==='all'?true:f==='reg'?T&&x.reg===T.reg:f==='mine'?nwMine(x):(NWGRP[f]||[]).includes(x.k);
+  const list=all.filter(ok).reverse();
+  const flt=[['all','All'],...(T?[['reg','My region'],['mine','My team']]:[]),['moves','Transfers'],['results','Results'],['perf','Performances']].map(([k,n])=>`<button class="${f===k?'on':''}" data-nwf="${k}">${n}</button>`).join('');
+  const groups=[];for(const x of list){const key=x.y+'|'+x.ph;let g=groups[groups.length-1];if(!g||g.key!==key){g={key,y:x.y,ph:x.ph,rows:[]};groups.push(g)}g.rows.push(x)}
+  const hw=x=>x.w+(T&&x.reg===T.reg?.5:0)+(nwMine(x)?1.5:0);const top=groups[0]&&groups[0].rows.slice().sort((a,b)=>hw(b)-hw(a))[0];
+  const card=x=>`<article class="nwi ${nwMine(x)?'me':''} k-${x.k}"><span class="nwk">${NEWSK[x.k]||'News'}</span><h4>${nwR(x.h)}</h4><p>${nwR(x.b)}</p></article>`;
+  const hero=top?`<article class="nwh ${nwMine(top)?'me':''}" style="--tc:${tglow((top.t||[])[0]||S.user)}"><div class="nwhl">${(top.t||[]).slice(0,2).filter(id=>S.teams[id]).map(id=>chip(S.teams[id],'')).join('')}</div><div><span class="nwk">${NEWSK[top.k]||'News'} · ${esc(SLBL(top.y).split(' · ')[0])} · ${esc(top.ph)}</span><h2>${nwR(top.h)}</h2><p>${nwR(top.b)}</p></div></article>`:'';
+  const body=groups.length?groups.map(g=>`<section class="hsea"><div class="hyr"><b>${esc(SLBL(g.y).split(' · ')[0])} · ${esc(g.ph)}</b><i></i><small>${g.rows.length} stor${g.rows.length>1?'ies':'y'}</small></div>
+    <div class="nwg">${g.rows.filter(x=>x!==top||g.rows.length===1).sort((a,b)=>hw(b)-hw(a)).map(card).join('')}</div></section>`).join('')
+    :`<p class="note" style="margin-top:18px">No news here yet. Stories are written as events finish, as teams sign, trade and change coaches, and at the end of each season.</p>`;
+  return `<h1>News</h1><p class="note">Results, transfers, coaching changes and standout performances from around the circuit.</p>
+  <div class="pills nwf">${flt}</div>${hero}${body}`}
+
 function renderGame(){
   const T=S.teams[S.user],P=PH[S.phase];
   const L=MODE==='league';
   const mine=[['home','Match day','home'],['roster','Team','roster'],['fa','Free agents','fa'],['trades',`Trades${MODE==='solo'&&(pruneOffers(),S.offers||[]).length?` <i class="nbc">${S.offers.length}</i>`:''}`,'trades'],['maps','Maps and agents','maps'],['coach','Coach','coach']];
-  const circ=[['event','Event','event'],['season','Season','season'],['teams','Teams','teams'],['rosters','Roster','plist'],['transactions','Transactions','tx'],['stats','Stats','stats'],['history','History','history']];
+  const circ=[['news',`News${newsUnread()&&S.tab!=='news'?` <i class="nbc">${Math.min(99,newsUnread())}</i>`:''}`,'news'],['event','Event','event'],['season','Season','season'],['teams','Teams','teams'],['rosters','Roster','plist'],['transactions','Transactions','tx'],['stats','Stats','stats'],['history','History','history']];
   const all=(T?mine:[]).concat(circ,L?[['league','League','league']]:[]);
   if(!all.some(t=>t[0]===S.tab))S.tab=all[0][0];
   let body='';
-  if(VIEWP)body=viewProfile();else if(S.tab==='league')body=viewLeague();else if(S.tab==='home')body=viewHome();else if(S.tab==='roster')body=viewRoster();else if(S.tab==='rosters')body=viewRosters();else if(S.tab==='fa')body=viewFA();else if(S.tab==='trades')body=viewTrades();else if(S.tab==='history')body=viewHistory();else if(S.tab==='transactions')body=viewTx();else if(S.tab==='maps')body=viewMaps();else if(S.tab==='coach')body=viewCoach();else if(S.tab==='event')body=viewEvent();else if(S.tab==='season')body=viewSeason();else if(S.tab==='teams')body=viewTeams();else body=viewStats();
+  if(VIEWP)body=viewProfile();else if(S.tab==='league')body=viewLeague();else if(S.tab==='home')body=viewHome();else if(S.tab==='roster')body=viewRoster();else if(S.tab==='rosters')body=viewRosters();else if(S.tab==='fa')body=viewFA();else if(S.tab==='trades')body=viewTrades();else if(S.tab==='history')body=viewHistory();else if(S.tab==='transactions')body=viewTx();else if(S.tab==='maps')body=viewMaps();else if(S.tab==='coach')body=viewCoach();else if(S.tab==='event')body=viewEvent();else if(S.tab==='season')body=viewSeason();else if(S.tab==='teams')body=viewTeams();else if(S.tab==='news')body=viewNews();else body=viewStats();
   const nb=([k,n,ic])=>NB(k,n,ic,S.tab===k);
   const side=`${BRAND(L?'Shared league · '+SYEAR():SLBL())}
   ${T?`<div class="sideteam" style="--tc:${tglow(T.id)}">${chip(T,'')}<div><b>${esc(T.name)}</b><small>${S.off?'Offseason':S.over?'Season complete':esc(P.n)} · ${SYEAR()}</small></div></div>`:''}
@@ -4155,6 +4273,7 @@ app.addEventListener('click',e=>{
   if(d.schc!=null&&S){SCHC[d.schc]=!SCHC[d.schc];render();return}
   if(d.evopen&&S&&S.events[d.evopen]){S.evSel=d.evopen;S.tab='event';MSEL=null;MRET=null;VIEWP=null;render();window.scrollTo(0,0);return}
   if(d.txk){TXV.k=d.txk;render();return}
+  if(d.nwf){NWV.f=d.nwf;render();return}
   if(d.hyear){HSEL=+d.hyear;render();return}
   if(d.txr){TXV.reg=d.txr;render();return}
   if(d.fasort&&FAV){if(!FAV.us||FAV.sort!==d.fasort){FAV.sort=d.fasort;FAV.dir=1;FAV.us=true}else if(FAV.dir>0)FAV.dir=-1;else{FAV.sort='ovr';FAV.dir=1;FAV.us=false}FAV.page=0;render();return}
