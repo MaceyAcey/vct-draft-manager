@@ -1100,7 +1100,7 @@ function initMeta(p){const r=seeded('meta'+(p.vid||p.id||p.name));
   if(!p.con&&p.team){const o=ovr(p);p.con={sal:p.trial?MINSAL:clamp(Math.round(salFor(eovr(p))*(.85+Math.random()*.3)/5000)*5000,MINSAL,MAXSAL),yrs:1+Math.floor(Math.random()*3)}}
   return p}
 const payroll=T=>T.players.reduce((x,id)=>{const c=S.players[id].con;return x+(c&&c.yrs>0?c.sal||0:0)},0)+acadCost(T)+((T.acad&&T.acad.ids)||[]).reduce((x,id)=>x+((demCon(S.players[id])||{}).sal||0),0);
-// Budget: every team gets CAP (1.5M) each season. Whatever is not spent carries over to the next season.
+// Budget: every team starts with CAP (1.5M) and gets ALLOW (1.25M) at the end of each season. Whatever is not spent carries over to the next season.
 // Payroll is locked in when the season's first match is played; after that, signings add to the season's spend and releases do not refund it.
 const budget=T=>T.bank==null?(T.bank=CAP):T.bank;
 const spentOf=T=>S.locked&&T.spent!=null?T.spent:payroll(T);
@@ -1143,7 +1143,9 @@ function aiPoach(){const lost=new Set(),cht=new Set(((S.events||{}).ch||{}).team
   return n}
 // Rich AI teams without an academy open one.
 function aiRichAcad(){for(const T of Object.values(S.teams)){if(isHuman(T.id))continue;const A=acadOf(T);if(!A.lvl&&wealth(T)>.35&&Math.random()<.5){A.lvl=1;fillAcad(T.id)}}}
-function rollBudgets(){for(const T of Object.values(S.teams)){const left=budget(T)-spentOf(T);T.lastSaved=left;T.lastPrize=T.prizeY||0;T.prizeY=0;T.bank=Math.max(CAP*.5,left+CAP);T.spent=null}S.locked=false;if(S.mkt)delete S.mkt}
+// Yearly allowance every team receives at the end of a season (the first season starts at CAP).
+let ALLOW=1250000;
+function rollBudgets(){for(const T of Object.values(S.teams)){const left=budget(T)-spentOf(T);T.lastSaved=left;T.lastPrize=T.prizeY||0;T.prizeY=0;T.bank=Math.max(ALLOW*.5,left+ALLOW);T.spent=null}S.locked=false;if(S.mkt)delete S.mkt}
 function faMeta(f){if(f.pro){const p=S.players[f.pro];return{age:p.age,pot:p.pot,ask:salFor(eovr(p)),o:ovr(p)}}const sp=S&&S.players[faId(f.vid)];if(sp){initMeta(sp);return{age:sp.age,pot:sp.pot,ask:salFor(eovr(sp)),o:ovr(sp)}}
   if(f.rk)return{age:f.rkA+SYEAR()+(S.off?1:0)-f.rk,pot:f.rkP,ask:salFor(eovr(f)),o:f.ovr};
   if(!f._m){const r=seeded('meta'+f.vid);let a=clamp(Math.round(20+(r()+r()+r()-1.5)*4),16,32);if(FABD[f.vid])a=bdAge(FABD[f.vid],2027);if(FAAGE[f.vid])a=FAAGE[f.vid];if(edAge(f.vid)!=null)a=edAge(f.vid);f._m={a,pot:FAPOT[f.vid]||potFor(f.ovr,a,r)}}
@@ -2679,7 +2681,7 @@ function bidMenu(key,ask,why,acWhy){const cur=S.fw.bids[key];
 function viewOffseason(){
   offMig();const T=S.teams[S.user],o=S.off,v=o.view||o.step;
   const steps=[[1,'Retirements'],[2,'Patch notes'],[3,'Development'],[4,'Contracts'],[5,'Free agency'],[6,'Agent camp']].map(([n,l])=>`<button type="button" data-offstep="${n}" class="${v===n?'on':''}" ${n>o.step+1?'disabled':''}><small>Step ${n}</small>${l}</button>`).join('');
-  const cap=`<div class="capbar"><span>Payroll <b>${money(payroll(T))}</b> of your <b>${money(budget(T))}</b> budget${budget(T)>CAP?` (${money(CAP)} + ${money(budget(T)-CAP)} saved)`:''}</span><div class="bar"><i style="width:${clamp(payroll(T)/budget(T)*100,0,100)}%"></i></div><span>${money(Math.max(0,capRoom(T)))} room</span></div>`;
+  const cap=`<div class="capbar"><span>Payroll <b>${money(payroll(T))}</b> of your <b>${money(budget(T))}</b> budget${budget(T)>(SNUM()>1||S.off?ALLOW:CAP)?` (${money((SNUM()>1||S.off?ALLOW:CAP))} + ${money(budget(T)-(SNUM()>1||S.off?ALLOW:CAP))} saved)`:''}</span><div class="bar"><i style="width:${clamp(payroll(T)/budget(T)*100,0,100)}%"></i></div><span>${money(Math.max(0,capRoom(T)))} room</span></div>`;
   let body='';
   if(v===1){const R=(o.ret||[]).filter(x=>S.players[x.id]).sort((a,b)=>(b.mine?1:0)-(a.mine?1:0)||b.o-a.o);
     const car=p=>{const c=(p.car||[]).filter(x=>x.st&&x.st.m);return{y:c.length,m:c.reduce((a,x)=>a+x.st.m,0)}};
@@ -2699,7 +2701,7 @@ function viewOffseason(){
     body+=`<div class="actions"><button class="pri" data-offstep="3">Next: development</button></div>`}
   else if(v===3){const rows=o.dev.filter(x=>S.players[x.id]).sort((a,b)=>((b.nd??0)-(b.od??0))-((a.nd??0)-(a.od??0))).map(x=>{const p=S.players[x.id],xo=x.od??dovN(x.o),xn=x.nd??dovN(x.n),d=xn-xo;
       return `<tr><td class="pc">${pLink(x.id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}</td><td class="n">${x.age}</td><td class="n">${x.m?`<span class="cb hp" style="${heat(x.rt,...SRNG.rt)}">${x.rt.toFixed(2)}</span>`:'–'}</td><td class="n">${xo}</td><td class="n"><b>${xn}</b></td><td class="n"><span class="pmv ${d>0?'up':d<0?'dn':''}">${d>0?'+':''}${d}</span></td><td class="n">${x.pd??dovN(x.pot)}</td><td class="note">${[x.aa>0?'Young, still growing':x.aa<0?'Past their peak':'',x.pf>0?'Strong season':x.pf<0?'Weak season':'',x.bbd?`Boom odds ${x.bbd>0?'+':''}${x.bbd}%`:'',x.dt==='boom'?'Boom year':x.dt==='bust'?'Bust year':'',x.pd!=null&&xn>=x.pd?'Reached potential':''].filter(Boolean).join(' · ')||'Steady'}</td></tr>`}).join('');
-    body=`<div class="banner" style="margin-bottom:10px">${T.lastSaved>=0?`You saved <b>${money(T.lastSaved)}</b> last season. Your budget for ${SYEAR()+1} is <b>${money(budget(T))}</b>: the ${money(CAP)} yearly allowance plus your savings.`:`You overspent by <b>${money(-T.lastSaved)}</b> last season, so your ${SYEAR()+1} budget is <b>${money(budget(T))}</b>.`}</div><p class="note">Every player aged a year. Each change comes from age (young players grow, players past 27 decline), and last season's rating. The boom, average or bust roll happened before the season: it changed how well the player played, and that shows up in his rating. Players who rated 1.00+ don't drop before 30. Overalls are graded on a curve against the whole league, so a player has to improve more than the field to climb.</p><div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th class="n">Age</th><th class="n">Last R</th><th class="n">Old OVR</th><th class="n">New OVR</th><th class="n">Change</th><th class="n">POT</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    body=`<div class="banner" style="margin-bottom:10px">${T.lastSaved>=0?`You saved <b>${money(T.lastSaved)}</b> last season. Your budget for ${SYEAR()+1} is <b>${money(budget(T))}</b>: the ${money(ALLOW)} yearly allowance plus your savings.`:`You overspent by <b>${money(-T.lastSaved)}</b> last season, so your ${SYEAR()+1} budget is <b>${money(budget(T))}</b>.`}</div><p class="note">Every player aged a year. Each change comes from age (young players grow, players past 27 decline), and last season's rating. The boom, average or bust roll happened before the season: it changed how well the player played, and that shows up in his rating. Players who rated 1.00+ don't drop before 30. Overalls are graded on a curve against the whole league, so a player has to improve more than the field to climb.</p><div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th class="n">Age</th><th class="n">Last R</th><th class="n">Old OVR</th><th class="n">New OVR</th><th class="n">Change</th><th class="n">POT</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div></div>
       <div class="actions"><button class="pri" data-offstep="4">Next: contracts</button></div>`}
   else if(v===4){const ex=expiring(T);
     const rows=ex.map(id=>{const p=S.players[id],ask=askRe(p),fits=payroll(T)-p.con.sal+ask<=budget(T);
