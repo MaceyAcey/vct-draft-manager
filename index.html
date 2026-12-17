@@ -2002,7 +2002,7 @@ function nwChallengers(RUPS){const y=SYEAR(),r=seeded('chal'+y+(S.seed||''));if(
     const a=line(won?19:20,won?27:28,won?1.28:1.2,won?1.6:1.45),m=mates[0]&&line(14,20,.98,1.18),o=line(16,23,1.02,1.28);
     const ln=x=>`${x.k}/${x.d}, ${x.acs} ACS, ${r2(x.rt)} rating`,age=faMeta(f).age,RN=esc(REG[reg]||reg);
     newsAdd({k:'chal',reg,t:[],w:5,
-      h:won?`${esc(f.tag)} beat ${esc(tagB)} ${sc[0]}–${sc[1]} to win Challengers ${RN}`:`${esc(tagB)} edge ${esc(f.tag)} ${sc[1]}–${sc[0]} in the Challengers ${RN} final`,
+      h:won?nwPick('ch_w',[`${esc(f.tag)} beats ${esc(tagB)} ${sc[0]}–${sc[1]} to win Challengers ${RN}`,`${esc(f.tag)} lifts the Challengers ${RN} trophy`,`${esc(f.tag)} takes down ${esc(tagB)} to claim Challengers ${RN}`,`${esc(f.tag)} crowned Challengers ${RN} champion`,`${esc(f.tag)} rides ${nwF(f)} to Challengers ${RN} title`]):nwPick('ch_l',[`${esc(tagB)} edges ${esc(f.tag)} ${sc[1]}–${sc[0]} in the Challengers ${RN} final`,`${esc(tagB)} denies ${esc(f.tag)} in Challengers ${RN} final`,`${esc(tagB)} holds off ${nwF(f)} and ${esc(f.tag)} to win Challengers ${RN}`]),
       b:won?`${nwF(f)} (${age}, ${esc(f.role)}) was the standout of the grand final: ${ln(a)} over ${n} maps.${m?` ${nwF(mates[0])} chipped in ${m.k}/${m.d}${mates[1]?`, and ${nwF(mates[1])} closed out the deciding rounds`:''}.`:''} ${nwF(ob)} led ${esc(tagB)} with ${o.k}/${o.d}.`
         :`${nwF(ob)} and ${esc(tagB)} took the title, but the story of the final was ${nwF(f)} (${age}, ${esc(f.role)}): ${ln(a)} over ${n} maps in a losing effort.${m?` ${nwF(mates[0])} added ${m.k}/${m.d}.`:''}`})}}
 function faDev(){S.fad=S.fad||{};const y=SYEAR();
@@ -2908,18 +2908,41 @@ function nwLines(maps,side){const P={};for(const mp of maps){const L=side==='a'?
   for(const x of L){const o=P[x[0]]=P[x[0]]||{id:x[0],k:0,d:0,acs:0,rt:0,n:0};o.k+=x[1];o.d+=x[2];o.acs+=x[3];o.rt+=lineRating(x[1],x[2],x[6],x[7],R)||0;o.n++}}
   return Object.values(P).map(o=>({...o,acs:Math.round(o.acs/o.n),rt:o.rt/o.n})).sort((a,b)=>b.rt-a.rt)}
 const nwLine=o=>`${o.k}/${o.d}, ${o.acs} ACS, ${r2(o.rt)} rating`;
+const NWRC={},NWORD=['','first','second','third','fourth','fifth','sixth'];
+// Pick a template, skipping the last few used from the same pool so headlines don't repeat back to back.
+function nwPick(key,arr){const ix=[];arr.forEach((s,i)=>{if(s)ix.push(i)});if(!ix.length)return'';const rc=NWRC[key]||(NWRC[key]=[]);let c=ix.filter(i=>!rc.includes(i));if(!c.length)c=ix;const i=c[Math.floor(Math.random()*c.length)];rc.push(i);while(rc.length>Math.min(4,ix.length-1))rc.shift();return arr[i]}
+// ctxs: [[key,[templates]],...] that fit this story. Usually take one of them, otherwise a generic line.
+function nwHead(key,ctxs,base,pc){ctxs=ctxs.filter(c=>c&&c[1].some(Boolean));if(ctxs.length&&Math.random()<(pc==null?.75:pc)){const c=ctxs[Math.floor(Math.random()*ctxs.length)];return nwPick(c[0],c[1])}return nwPick(key,base)}
 function nwEvent(ev){if(!ev.place||!ev.place.length)return;const intl=!ev.reg,W=ev.place[0],L=ev.place[1];
+  const N=S.nws||(S.nws={}),y=SYEAR(),E=esc(ev.name),C=ev.where?esc(ev.where):'',champ=ev.f==='champs'||ev.id==='ch';
   const ms=ev.ord.map(k=>ev.m[k]).filter(m=>m&&m.res);
   const gf=ms.filter(m=>m.res.w===W&&m.res.l===L).pop()||ms.filter(m=>m.res.w===W).pop();
+  N.ti=N.ti||{};const ti=N.ti[y]=N.ti[y]||{};ti[W]=(ti[W]||0)+1;for(const k in N.ti)if(+k<y-1)delete N.ti[k];
+  N.lw=N.lw||{};const def=N.lw[ev.id]===W;N.lw[ev.id]=W;
   if(gf){const sa=gf.ta===W?'a':'b',sb=sa==='a'?'b':'a',mw=nwLines(gf.res.maps,sa),ml=nwLines(gf.res.maps,sb),sc=(gf.res.sc||[]).slice().sort((p,q)=>q-p);
-    const mv=mw[0],s2=mw[1],lb=ml[0];
-    newsAdd({k:'result',mt:ev.id+'|'+gf.id,reg:ev.reg||null,t:[W,L],w:ev.f==='ch'||ev.id==='ch'?10:intl?9:6,
-      h:`${nwT(W)} win ${esc(ev.name)}`,
+    const mv=mw[0],s2=mw[1],lb=ml[0],T=nwT(W),O=nwT(L),a=sc[0],b=sc[1],nt=ti[W];
+    const lbr=ms.some(m=>/^Lower/.test(m.stage||'')&&m.res.w===W),sweep=b===0,close=a>=2&&b===a-1;
+    const h=nwHead('r',[
+      champ&&['r_ch',[`${T} crowned ${y} world champion`,C&&`${T} conquers the world in ${C}`,`${T} lifts the Champions trophy${C?` in ${C}`:''}`,`${T} is the best team in the world`,`${T} beats ${O} to win ${E}`]],
+      intl&&!champ&&['r_ma',[`${T} claims ${E} title over ${O}`,C&&`${T} rules ${C}`,`${T} becomes ${E} champion`,C&&`${T} takes the trophy home from ${C}`]],
+      def&&['r_def',[`${T} defends its ${E} crown`,`Back-to-back: ${T} wins ${E} again`,`${T} retains ${E} title`]],
+      nt>=2&&['r_multi',[`${T} adds ${E} to its ${y} haul`,`${T} claims ${NWORD[nt]||nt+'th'} title of ${y} at ${E}`,`${T} keeps collecting: ${E} is trophy number ${nt}`]],
+      lbr&&['r_lb',[`${T} completes lower bracket run to lift ${E}`,`From the lower bracket to the top: ${T} wins ${E}`,`${T} fights back through the lower bracket, claims ${E}`,`${T} takes the long road to the ${E} title`]],
+      sweep&&['r_sw',[`${T} sweeps ${O} to seal ${E}`,`${T} makes light work of ${O} in ${E} final`,`Flawless final: ${T} beats ${O} ${a}–0 for ${E}`,`${T} cruises past ${O} to win ${E}`]],
+      close&&['r_cl',[`${T} edges ${O} in a ${a}–${b} thriller to win ${E}`,`Down to the wire: ${T} outlasts ${O} for ${E}`,a+b===5&&`${T} survives ${O} in five-map epic to lift ${E}`,`${T} holds its nerve to win ${E}`]]
+    ],[`${T} wins ${E}`,`${T} defeats ${O} ${a}–${b} to win ${E}`,C&&`${T} triumphs in ${C} to claim ${E}`,`${T} lifts the ${E} trophy`,`${T} crowned ${E} champion`,`${T} takes down ${O} to claim ${E}`,C&&`${T} conquers ${C}`,`${T} gets the better of ${O} to win ${E}`,C&&`${T} stands tall in ${C}, wins ${E}`]);
+    newsAdd({k:'result',mt:ev.id+'|'+gf.id,reg:ev.reg||null,t:[W,L],w:ev.f==='ch'||ev.id==='ch'?10:intl?9:6,h,
       b:`${nwT(W)} beat ${nwT(L)} ${sc[0]}–${sc[1]} in the ${esc((gf.stage||'final').toLowerCase())}.${mv?` ${nwP(mv.id)} led the way (${nwLine(mv)})${s2?`, with ${nwP(s2.id)} adding ${s2.k}/${s2.d}`:''}.`:''}${lb?` ${nwP(lb.id)} was the best player for ${esc(S.teams[L]?S.teams[L].short:'')} in defeat (${nwLine(lb)}).`:''}`})}
   // Biggest upset of the event: the winner's lineup rated well below the loser's.
   let up=null;for(const m of ms){const w=m.res.w,l=m.res.l;if(!S.teams[w]||!S.teams[l])continue;const g=teamOvr(S.teams[l])-teamOvr(S.teams[w]);if(g>=4&&(!up||g>up.g))up={m,g,w,l}}
   if(up&&!(gf&&up.m===gf)){const m=up.m,sw=m.ta===up.w?'a':'b',b=nwLines(m.res.maps,sw)[0],sc=(m.res.sc||[]).slice().sort((p,q)=>q-p);
-    newsAdd({k:'upset',mt:ev.id+'|'+m.id,reg:ev.reg||null,t:[up.w,up.l],w:3+Math.min(2.5,up.g/3),h:`${nwT(up.w)} stun ${nwT(up.l)} at ${esc(ev.name)}`,
+    const T=nwT(up.w),O=nwT(up.l),later=ms.slice(ms.indexOf(m)+1).some(x=>x.ta===up.l||x.tb===up.l);
+    const elim=!later&&/^Lower|elimination|decider|Swiss round 3/.test(m.stage||''),sweep=sc[1]===0;
+    const h=nwHead('u',[
+      elim&&['u_el',[`${T} sends ${O} home from ${E}`,`${T} ends ${O}'s ${E} run`,`${O} crashes out of ${E} at the hands of ${T}`,`${T} shatters ${O}'s ${E} dreams`,`${T} knocks ${O} out of ${E}`]],
+      sweep&&['u_sw',[`${T} dismantles ${O} in ${E} upset`,`${T} sweeps ${O} in a stunner`,`Not even close: ${T} blanks ${O} ${sc[0]}–0`]]
+    ],[`${T} stuns ${O} at ${E}`,`${T} pulls off the upset against ${O}`,`${T} shocks ${O} ${sc[0]}–${sc[1]}`,`${O} falls to underdog ${T}`,`Upset alert: ${T} topples ${O}`,`${T} pulls off the heist against ${O}`,C&&`${T} silences ${O} in ${C}`,`${T} shuts down ${O} at ${E}`,`Nobody saw it coming: ${T} beats ${O}`],.6);
+    newsAdd({k:'upset',mt:ev.id+'|'+m.id,reg:ev.reg||null,t:[up.w,up.l],w:3+Math.min(2.5,up.g/3),h,
       b:`On paper ${esc(S.teams[up.w].short)} were about ${up.g} points weaker, but they won ${sc[0]}–${sc[1]}${m.stage?` in the ${esc(m.stage.toLowerCase())}`:''}.${b?` ${nwP(b.id)} carried them (${nwLine(b)}).`:''}`})}
   // Big individual maps: 1.85+ rating or 32+ kills. One per regional event, two per international.
   const bg=[];for(const m of ms)for(const mp of m.res.maps||[]){const R=mp.a+mp.b;for(const [L,sd] of [[mp.la,'a'],[mp.lb,'b']])for(const x of L||[]){const rt=lineRating(x[1],x[2],x[6],x[7],R)||0;
@@ -2927,34 +2950,61 @@ function nwEvent(ev){if(!ev.place||!ev.place.length)return;const intl=!ev.reg,W=
   bg.sort((a,b)=>b.sc-a.sc);const seen=new Set();let n=0;
   for(const o of bg){if(n>=(intl?2:1))break;if(seen.has(o.x[0]))continue;seen.add(o.x[0]);n++;const p=S.players[o.x[0]];if(!p)continue;
     const me=o.sd==='a'?o.m.ta:o.m.tb,op=o.sd==='a'?o.m.tb:o.m.ta,won=o.sd==='a'?o.mp.a>o.mp.b:o.mp.b>o.mp.a;
-    newsAdd({k:'perf',mt:ev.id+'|'+o.m.id+'|'+(o.m.res.maps.indexOf(o.mp)+1),reg:ev.reg||null,t:[me,op],w:4+(intl?1:0)+Math.max(0,o.rt-1.85)*3,
-      h:o.x[1]>=32?`${nwP(p.id)} drops ${o.x[1]} kills on ${esc(o.mp.map)}`:`${nwP(p.id)} posts a ${r2(o.rt)} rating on ${esc(o.mp.map)}`,
+    const P=nwP(p.id),M=esc(o.mp.map),K=o.x[1],R=r2(o.rt),OP=nwT(op),ME=nwT(me),kills=K>=32;
+    const h=kills?(won?nwPick('pk',[`${P} drops ${K} kills on ${M}`,`${P} goes off for ${K} kills against ${OP}`,`${K} kills: ${P} puts on a show on ${M}`,`${P} erupts for ${K} kills on ${M}`,`${P} drags ${ME} through ${M} with ${K} kills`,`${P} feasts on ${OP} with ${K} kills`])
+        :nwPick('pkl',[`${P}'s ${K}-kill effort not enough on ${M}`,`${K} kills in a losing cause for ${P}`,`${P} drops ${K} on ${M}, but ${OP} takes the map`]))
+      :(won?nwPick('pr',[`${P} posts a ${R} rating on ${M}`,`${P} dominates ${OP} on ${M}`,`${P} puts on a masterclass on ${M}`,`${P} runs riot on ${M} with a ${R} rating`,`${P} unstoppable on ${M} against ${OP}`,`${P} takes over ${M} for ${ME}`])
+        :nwPick('prl',[`${P} shines on ${M} despite the loss`,`${R} rating in defeat: ${P} does everything on ${M}`,`${P} carries hard on ${M}, comes up short`]));
+    newsAdd({k:'perf',mt:ev.id+'|'+o.m.id+'|'+(o.m.res.maps.indexOf(o.mp)+1),reg:ev.reg||null,t:[me,op],w:4+(intl?1:0)+Math.max(0,o.rt-1.85)*3,h,
       b:`Against ${nwT(op)} at ${esc(ev.name)}${o.m.stage?` (${esc(o.m.stage.toLowerCase())})`:''}: ${o.x[1]}/${o.x[2]}/${o.x[5]}, ${o.x[3]} ACS, ${r2(o.rt)} rating on ${esc(o.x[4]||'')}. ${esc(S.teams[me]?S.teams[me].short:'')} ${won?'won':'lost'} the map ${Math.max(o.mp.a,o.mp.b)}–${Math.min(o.mp.a,o.mp.b)}${won?'.':', despite it.'}`})}}
-function nwMoves(list){const minor=[];
-  for(const x of list){if(!S.teams[x.t])continue;const p=x.ii&&S.players[x.ii],o=p?dov(p):0;
+function nwMoves(list){const minor=[];const pl=(id,nm)=>id&&S.players[id]?nwP(id):nwM(nm,id);
+  for(const x of list){if(!S.teams[x.t])continue;const p=x.ii&&S.players[x.ii],o=p?dov(p):0,T=nwT(x.t),P=p?nwP(p.id):'';
     if(x.k==='trade'&&x.d&&x.t===x.d.a&&S.teams[x.d.b]){const d=x.d,sd=(t,n,ids,m)=>`${nwTs(t)} get ${[...(n||[]).map((nm,i)=>nwM(nm,(ids||[])[i])),m?`<b>${money(m)}</b>`:''].filter(Boolean).join(', ')||'nothing'}`;
-      newsAdd({k:'move',reg:S.teams[x.t].reg,t:[d.a,d.b],w:6,h:`Trade: ${nwT(d.a)} and ${nwT(d.b)} make a deal`,b:`${sd(d.a,d.gb,d.ib,d.mb)}. ${sd(d.b,d.ga,d.ia,d.ma)}.`})}
-    else if(x.k==='sale'&&x.d&&S.teams[x.d.to])newsAdd({k:'move',reg:S.teams[x.d.to].reg,t:[x.d.to,x.t],w:5,h:`${nwT(x.d.to)} buy ${nwM(x.i,x.ii)} from the ${esc(S.teams[x.t].short)} academy`,b:`The fee is ${money(x.d.fee)}.`});
-    else if((x.k==='fa'||x.k==='pro')&&p&&o>=82)newsAdd({k:'move',reg:S.teams[x.t].reg,t:[x.t],w:3+Math.max(0,o-82)/2,h:`${nwT(x.t)} sign ${nwP(p.id)}`,b:`${esc(p.role)}, ${p.age}, ${o} overall${x.k==='fa'?', from the open qualifiers':', from free agency'}${x.o?`. He replaces ${nwM(x.o,x.oi)}`:''}.`});
-    else if(x.k==='rel'&&p&&o>=82)newsAdd({k:'move',reg:S.teams[x.t].reg,t:[x.t],w:3+Math.max(0,o-82)/2,h:`${nwT(x.t)} part ways with ${nwP(p.id)}`,b:`${esc(p.role)}, ${p.age}, ${o} overall. He is now a free agent.`});
-    else if(x.k==='promote'&&p&&dpot(p)>=84)newsAdd({k:'move',reg:S.teams[x.t].reg,t:[x.t],w:3,h:`${nwT(x.t)} call up ${nwP(p.id)} from the academy`,b:`${esc(p.role)}, ${p.age}. One of the region's most promising prospects.`});
-    else if(x.k==='ret'&&p&&(o>=76||(p.car||[]).length>=6)){const yrs=new Set((p.car||[]).map(c=>c.y)).size;newsAdd({k:'ret',reg:S.teams[x.t].reg,t:[x.t],w:3+Math.max(0,o-76)/3,h:`${nwP(p.id)} retires`,b:`He leaves ${nwT(x.t)} at ${p.age}${yrs?` after ${yrs} season${yrs>1?'s':''} in the game`:''}.`})}
+      // Headline around the best player moving: A receives gb/ib, B receives ga/ia.
+      const cand=[...(d.ib||[]).map((id,i)=>({id,nm:(d.gb||[])[i],to:d.a,fr:d.b,m:d.mb})),...(d.ia||[]).map((id,i)=>({id,nm:(d.ga||[])[i],to:d.b,fr:d.a,m:d.ma}))].map(c=>({...c,o:S.players[c.id]?dov(S.players[c.id]):0})).sort((a,b)=>b.o-a.o);
+      const k=cand[0];let h;
+      if(k&&(k.nm||S.players[k.id])){const KP=pl(k.id,k.nm),TO=nwT(k.to),FR=nwT(k.fr),cash=d.ma||d.mb;
+        h=nwHead('tr',[k.o>=86&&['tr_big',[`Blockbuster: ${KP} heads to ${TO}`,`${TO} lands star ${KP} in trade with ${FR}`,`Hot off the press: ${KP} traded to ${TO}`]],cash&&['tr_cash',[`${TO} lands ${KP} in ${money(cash)} deal`,`${FR} sends ${KP} to ${TO}, money changes hands`]]],
+          [`${TO} acquires ${KP} from ${FR}`,`${KP} traded to ${TO}`,`${FR} sends ${KP} to ${TO}`,`${TO} lands ${KP} in trade with ${FR}`,`${TO} and ${FR} swap players, ${KP} on the move`],.5)}
+      else h=nwPick('tr0',[`${nwT(d.a)} and ${nwT(d.b)} complete trade`,`Trade: ${nwT(d.a)} and ${nwT(d.b)} make a deal`]);
+      newsAdd({k:'move',reg:S.teams[x.t].reg,t:[d.a,d.b],w:6,h,b:`${sd(d.a,d.gb,d.ib,d.mb)}. ${sd(d.b,d.ga,d.ia,d.ma)}.`})}
+    else if(x.k==='sale'&&x.d&&S.teams[x.d.to]){const TO=nwT(x.d.to),FR=esc(S.teams[x.t].short),SP=pl(x.ii,x.i),F=money(x.d.fee);
+      newsAdd({k:'move',reg:S.teams[x.d.to].reg,t:[x.d.to,x.t],w:5,h:nwPick('sale',[`${TO} buys ${SP} from the ${FR} academy`,`${TO} pries ${SP} away from ${FR} for ${F}`,`${SP} makes the jump from the ${FR} academy to ${TO}`,`${TO} picks up ${FR} prospect ${SP}`,`${TO} pays ${F} for ${FR} prospect ${SP}`]),b:`The fee is ${money(x.d.fee)}.`})}
+    else if((x.k==='fa'||x.k==='pro')&&p&&o>=82){const O=x.o?nwM(x.o,x.oi):'',reg=S.teams[x.t].reg,pc=(p.car||[]).slice().reverse().find(c=>c.t&&c.t!==x.t&&S.teams[c.t]);
+      const fromReg=pc?S.teams[pc.t].reg:p.from,swap=fromReg&&fromReg!==reg&&REG[fromReg],RL=esc((p.role||'').toLowerCase());
+      const h=nwHead('sg',[O&&['sg_rep',[`${T} brings in ${P} to replace ${O}`,`${P} in, ${O} out at ${T}`,`${T} swaps ${O} for ${P}`]],
+        swap&&['sg_sw',[`${P} swaps regions, joins ${T}`,`Going global: ${T} signs ${P}`,`${T} imports ${P} from ${esc(REG[fromReg])}`]],
+        x.k==='fa'&&['sg_oq',[`${T} plucks ${P} from the open qualifiers`,`${T} gives ${P} a shot at the top level`,`From the open qualifiers to ${T}: ${P} signs`]],
+        o>=88&&['sg_star',[`Hot off the press: ${T} signs ${P}`,`Big move: ${P} joins ${T}`,`${T} lands ${P}`]]],
+        [`${T} signs ${P}`,`${T} picks up ${P}`,`${T} adds ${P}`,`${T} makes ${P} official`,`${P} joins ${T}`,`${T} snaps up ${P}`,RL&&`${T} lands ${RL} ${P}`,!O&&`${T} completes its roster with ${P}`],.55);
+      newsAdd({k:'move',reg,t:[x.t],w:3+Math.max(0,o-82)/2,h,b:`${esc(p.role)}, ${p.age}, ${o} overall${x.k==='fa'?', from the open qualifiers':', from free agency'}${x.o?`. He replaces ${nwM(x.o,x.oi)}`:''}.`})}
+    else if(x.k==='rel'&&p&&o>=82){const n=p.tnT===x.t&&p.tn>=2?p.tn:0;
+      const h=nwHead('rl',[n&&['rl_ten',[`${T} bids farewell to ${P} after ${n} seasons`,`End of an era: ${P} leaves ${T} after ${n} years`,`${P} and ${T} part ways after ${n} seasons together`]]],
+        [`${T} parts ways with ${P}`,`${T} releases ${P}`,`${P} leaves ${T}`,`${P} hits free agency after ${T} exit`,`${T} drops ${P}`,`${P} and ${T} part ways`],.7);
+      newsAdd({k:'move',reg:S.teams[x.t].reg,t:[x.t],w:3+Math.max(0,o-82)/2,h,b:`${esc(p.role)}, ${p.age}, ${o} overall. He is now a free agent.`})}
+    else if(x.k==='promote'&&p&&dpot(p)>=84)newsAdd({k:'move',reg:S.teams[x.t].reg,t:[x.t],w:3,h:nwPick('pro',[`${T} promotes ${P} from academy`,`${P} gets the call-up at ${T}`,`${T} elevates ${P} to the main roster`,`${T} gives academy talent ${P} a shot`,`${P} graduates to the ${esc(S.teams[x.t].short)} main roster`]),b:`${esc(p.role)}, ${p.age}. One of the region's most promising prospects.`});
+    else if(x.k==='ret'&&p&&(o>=76||(p.car||[]).length>=6)){const yrs=new Set((p.car||[]).map(c=>c.y)).size;
+      const h=nwHead('rt',[(yrs>=6||o>=85)&&['rt_big',[`End of an era: ${P} retires`,yrs&&`Farewell, ${P}: veteran retires after ${yrs} seasons`,`${P} hangs it up after a decorated career`]],yrs>=2&&['rt_y',[`${P} retires after ${yrs} seasons`,`${P} calls it a day after ${yrs} years`]]],
+        [`${P} calls it a day`,`${P} hangs up the mouse`,`${P} announces retirement`,`${P} steps away from competitive play`,`${P} retires`],.6);
+      newsAdd({k:'ret',reg:S.teams[x.t].reg,t:[x.t],w:3+Math.max(0,o-76)/3,h,b:`He leaves ${nwT(x.t)} at ${p.age}${yrs?` after ${yrs} season${yrs>1?'s':''} in the game`:''}.`})}
     else if(x.k!=='buy'&&x.k!=='acad'&&x.k!=='trade'&&x.k!=='sale'&&x.i)minor.push(x)}
   if(minor.length){const sh=minor.slice(-6).map(x=>`${esc(S.teams[x.t].short)} ${x.k==='rel'||x.k==='acrel'?'release':x.k==='ret'?'lose':x.k==='promote'?'promote':x.k==='demote'?'send down':'sign'} ${nwM(x.i,x.ii)}`).join(' · ');
-    newsAdd({k:'wire',reg:null,t:[...new Set(minor.map(x=>x.t))],w:1,h:`${minor.length} more move${minor.length>1?'s':''} around the league`,b:`${sh}${minor.length>6?' …':''}`})}}
+    const n=minor.length,ts=[...new Set(minor.map(x=>x.t))],mv=`move${n>1?'s':''}`;
+    const h=n===1?nwPick('w1',[`One more move around the league`,`Roster wire: ${esc(S.teams[ts[0]].short)} makes a change`]):nwPick('w',[`Transfer roundup: ${n} more ${mv}`,`Around the league: ${n} more roster ${mv}`,`Roster shuffle: ${n} ${mv} you may have missed`,`Rapid fire: ${n} smaller ${mv} across the circuit`,ts.length>=3&&`Roster wire: ${esc(S.teams[ts[0]].short)}, ${esc(S.teams[ts[1]].short)} and ${ts.length-2} more make changes`]);
+    newsAdd({k:'wire',reg:null,t:ts,w:1,h,b:`${sh}${minor.length>6?' …':''}`})}}
 function nwAwards(){const y=SYEAR();const pl=Object.values(S.players).filter(p=>!p.ret&&p.st&&p.st.m);const S1=p=>pstat(p);
   const mvp=pl.filter(p=>p.st.m>=25).map(p=>[p,S1(p)]).filter(x=>x[1].rt!=null).sort((a,b)=>b[1].rt-a[1].rt)[0];
-  if(mvp){const [p,st]=mvp;newsAdd({k:'award',reg:S.teams[p.team]?S.teams[p.team].reg:null,t:[p.team].filter(Boolean),w:8,h:`${nwP(p.id)} is the ${y} MVP`,b:`The best rating in the league over ${st.m} maps: ${r2(st.rt)}, with ${Math.round(st.acs)} ACS.${p.team?` He plays for ${nwT(p.team)}.`:''}`})}
+  if(mvp){const [p,st]=mvp,P=nwP(p.id);newsAdd({k:'award',reg:S.teams[p.team]?S.teams[p.team].reg:null,t:[p.team].filter(Boolean),w:8,h:nwPick('aw_mvp',[`${P} named ${y} MVP`,`${P} takes home ${y} MVP`,`${P} is the ${y} MVP`,`Season's best: ${P} claims MVP`,`${r2(st.rt)} rating, one trophy: ${P} is ${y} MVP`]),b:`The best rating in the league over ${st.m} maps: ${r2(st.rt)}, with ${Math.round(st.acs)} ACS.${p.team?` He plays for ${nwT(p.team)}.`:''}`})}
   const yp=pl.filter(p=>p.st.m>=15&&p.age<=20).map(p=>[p,S1(p)]).filter(x=>x[1].rt!=null).sort((a,b)=>b[1].rt-a[1].rt)[0];
-  if(yp){const [p,st]=yp;newsAdd({k:'award',reg:S.teams[p.team]?S.teams[p.team].reg:null,t:[p.team].filter(Boolean),w:6,h:`${nwP(p.id)} is Young Player of the Year`,b:`At ${p.age} he rated ${r2(st.rt)} over ${st.m} maps${p.team?` for ${nwT(p.team)}`:''}.`})}
+  if(yp){const [p,st]=yp,P=nwP(p.id);newsAdd({k:'award',reg:S.teams[p.team]?S.teams[p.team].reg:null,t:[p.team].filter(Boolean),w:6,h:nwPick('aw_yp',[`${P} named Young Player of the Year`,`${P} wins Young Player of the Year at ${p.age}`,`The future is now: ${P} is Young Player of the Year`,`${p.age} and already elite: ${P} takes Young Player of the Year`]),b:`At ${p.age} he rated ${r2(st.rt)} over ${st.m} maps${p.team?` for ${nwT(p.team)}`:''}.`})}
   const xr=S.xr||xRanks();const co=Object.values(S.teams).map(T=>[T,aRank(T)-(xr[T.id]||aRank(T))]).sort((a,b)=>a[1]-b[1]||(S.pts[b[0].id]||0)-(S.pts[a[0].id]||0))[0];
-  if(co&&co[1]<=-2){const [T,d]=co,C=coachOf(T);newsAdd({k:'award',reg:T.reg,t:[T.id],w:6,h:`${esc(C.name)} is Coach of the Year`,b:`${nwT(T.id)} finished ${ordinal(aRank(T)+1)} in ${esc(REG[T.reg]||T.reg)}, ${-d} places above where their roster was expected to finish.`})}}
+  if(co&&co[1]<=-2){const [T,d]=co,C=coachOf(T),CN=esc(C.name),TT=nwT(T.id);newsAdd({k:'award',reg:T.reg,t:[T.id],w:6,h:nwPick('aw_co',[`${CN} named Coach of the Year`,`${CN} guides ${TT} to Coach of the Year honors`,`${CN} takes Coach of the Year after ${TT}'s surprise season`,`Coach of the Year: ${CN} gets the most out of ${TT}`]),b:`${nwT(T.id)} finished ${ordinal(aRank(T)+1)} in ${esc(REG[T.reg]||T.reg)}, ${-d} places above where their roster was expected to finish.`})}}
 function newsScan(){if(!S||!S.teams)return;const N=S.nws=S.nws||{ev:{},tx:null,cm:null,aw:{}};
   if(N.tx==null){const t=S.tx||[];let i=t.length;while(i>0&&t[i-1].y===SYEAR())i--;N.tx=i;N.cm=(S.cmv||[]).length}
   const y=SYEAR();
   for(const id of S.order||[]){const ev=S.events[id];if(!ev||!ev.done||!ev.place)continue;const key=y+':'+id;if(N.ev[key])continue;N.ev[key]=1;try{nwEvent(ev)}catch(e){console.error(e)}}
   const t=S.tx||[];if(N.tx>t.length)N.tx=t.length;if(N.tx<t.length){nwMoves(t.slice(N.tx));N.tx=t.length}
-  const cm=S.cmv||[];if(N.cm>cm.length)N.cm=cm.length;for(const c of cm.slice(N.cm)){const T=S.teams[c.t];if(!T)continue;newsAdd({k:'coach',reg:T.reg,t:[c.t],w:4,h:`${nwT(c.t)} hire ${esc(c.n)} as head coach`,b:`${esc(c.o)} is out${c.why?` (${esc(c.why)})`:''}.`})}N.cm=cm.length;
+  const cm=S.cmv||[];if(N.cm>cm.length)N.cm=cm.length;for(const c of cm.slice(N.cm)){const T=S.teams[c.t];if(!T)continue;newsAdd({k:'coach',reg:T.reg,t:[c.t],w:4,h:nwPick('co',[`${nwT(c.t)} appoints ${esc(c.n)} as head coach`,`${nwT(c.t)} hands coaching reins to ${esc(c.n)}`,`${esc(c.n)} named head coach of ${nwT(c.t)}`,`New era at ${nwT(c.t)}: ${esc(c.n)} takes charge`,c.o&&`${nwT(c.t)} parts ways with head coach ${esc(c.o)}, turns to ${esc(c.n)}`,c.o&&`${esc(c.n)} replaces ${esc(c.o)} at ${nwT(c.t)}`]),b:`${esc(c.o)} is out${c.why?` (${esc(c.why)})`:''}.`})}N.cm=cm.length;
   if(S.over&&!N.aw[y]){N.aw[y]=1;try{nwAwards()}catch(e){console.error(e)}}
   const ks=Object.keys(N.ev);if(ks.length>200)for(const k of ks)if(+k.split(':')[0]<y-1)delete N.ev[k]}
 const nwMine=x=>!!S.user&&(x.t||[]).includes(S.user);
