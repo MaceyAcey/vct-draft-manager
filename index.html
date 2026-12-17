@@ -812,6 +812,8 @@ const TGLOW={g2:'#5a5a60',vit:'#ffff00',kc:'#00ccff',tl:'#001538',fut:'#1d1d22',
 const tglow=id=>TGLOW[id]||(DARK.includes(id)?'#6c7591':tcol(id));
 // Bars and fills on dark panels: a team colour too dark to see (black, navy, graphite) shows as white instead.
 const lum=c=>{const h=String(c).replace('#','');if(h.length<6)return 1;const f=i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(0)+.7152*f(2)+.0722*f(4)};
+// Win-chance bar: filled from the favourite's side, in the favourite's colour.
+const edgeBar=(pa,a,b,lbl)=>`<div class="bar ebar" aria-label="${lbl}">${pa>=50?`<i style="width:${pa}%;background:${tbar(a)}"></i>`:`<i style="width:${100-pa}%;margin-left:auto;background:${tbar(b)}"></i>`}</div>`;
 const tbar=id=>{const c=tglow(id);return id==='g2'||lum(c)<.05?'#e6e6ea':c};
 const chip=(t,cls='',light=false)=>`<span class="logo ${cls}"><img class="${light?'':dk(t.id)}" src="logos/${esc(t.id)}.png" alt="${esc(t.short)}" loading="lazy"></span>`;
 const flag=c=>`<img class="flag" src="flags/${FLAGS.has(c)?c:'un'}.png" alt="" title="${FLAGS.has(c)&&c!=='un'?c.toUpperCase():'Unknown'}" loading="lazy">`;
@@ -3135,7 +3137,7 @@ function viewHome(){
       <div class="rsb nxm"><div class="rst">${chip(T,"lg")}<div><b>${esc(T.name)}</b><small>Team rating <em>${dStr(T).toFixed(1)}</em></small></div></div>
         <div class="rsc"><div><i>VS</i></div></div>
         <div class="rst r"><div><b>${tLink(O.id,esc(O.name))}</b><small>Team rating <em>${dStr(O).toFixed(1)}</em></small></div>${chip(O,"lg")}</div></div>
-      <div class="edge"><span>${pct}%</span><div class="bar" aria-label="Win chance before tactics"><i style="width:${pct}%"></i></div><span>${100-pct}%</span></div><p class="note">Pre-match edge about ${pct}% before tactics. Scouting says ${esc(O.name)} usually play <b>${STYLE[O.style].toLowerCase()}</b>${(T.tacH||[]).length>=2?`, but they study your recent plans and often prepare a counter (you've mostly used ${STYLE[(()=>{const c={};for(const t of T.tacH)c[t]=(c[t]||0)+1;return Object.keys(c).sort((x,y)=>c[y]-c[x])[0]})()].toLowerCase()})`:''}.</p>
+      <div class="edge"><span>${pct}%</span>${edgeBar(pct,T.id,O.id,'Win chance before tactics')}<span>${100-pct}%</span></div><p class="note">Pre-match edge about ${pct}% before tactics. Scouting says ${esc(O.name)} usually play <b>${STYLE[O.style].toLowerCase()}</b>${(T.tacH||[]).length>=2?`, but they study your recent plans and often prepare a counter (you've mostly used ${STYLE[(()=>{const c={};for(const t of T.tacH)c[t]=(c[t]||0)+1;return Object.keys(c).sort((x,y)=>c[y]-c[x])[0]})()].toLowerCase()})`:''}.</p>
       <div class="lbl">Your game plan</div><div class="row">${Object.keys(STYLE).map(k=>`<button data-tac="${k}" class="${S.tactic===k?'on':''}">${STYLE[k]}</button>`).join('')}</div>
       <p class="note">${tacNote(O.style)} Against their usual style, that is.</p>
       <div class="lbl">Training focus between matches</div><div class="row">${Object.keys(FOCUS).map(k=>`<button data-foc="${k}" class="${S.focus===k?'on':''}">${FOCUS[k]}</button>`).join('')}</div>
@@ -3601,7 +3603,7 @@ function viewPreview(ev,m,a,b){
       <div class="mside sb win">${tLink(b,`<span class="lgw">${chip(B,'xl')}</span><span class="mnm">${esc(B.name)}</span>`)}</div></div>
     <div class="mveto">${esc(A.short)} play ${STYLE[A.style].toLowerCase()} · ${esc(B.short)} play ${STYLE[B.style].toLowerCase()}</div></div>`;
   const edge=`<div class="pvedge"><div class="pvt">${mini(a)}<b>${esc(A.short)}</b><span>Team rating ${dStr(A).toFixed(1)}</span></div>
-    <div class="pvmid"><div class="edge"><span>${pa}%</span><div class="bar" aria-label="Win chance by team rating"><i style="width:${pa}%"></i></div><span>${100-pa}%</span></div><small>Win chance by team rating, before tactics and vetoes</small></div>
+    <div class="pvmid"><div class="edge"><span>${pa}%</span>${edgeBar(pa,a,b,'Win chance by team rating')}<span>${100-pa}%</span></div><small>Win chance by team rating, before tactics and vetoes</small></div>
     <div class="pvt r"><span>Team rating ${dStr(B).toFixed(1)}</span><b>${esc(B.short)}</b>${mini(b)}</div></div>`;
   const maps=`<div class="pvmaps">${MAPS.map(mp=>{const x=A.maps[mp]||0,y=B.maps[mp]||0,d=x-y;const fav=Math.abs(d)<.3?'':d>0?'a':'b';
     return `<div class="${fav}"><span>${esc(mp)}</span><div class="pvmr"><em class="${fav==='a'?'w':''}">${mini(a)}${fmt(x)}</em><em class="${fav==='b'?'w':''}">${mini(b)}${fmt(y)}</em></div><small>${fav?`Edge ${esc((fav==='a'?A:B).short)}`:'Even'}</small></div>`}).join('')}</div>`;
