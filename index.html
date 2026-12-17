@@ -969,7 +969,7 @@ const dStr=T=>{const st=T.starters.map(id=>S.players[id]).filter(Boolean);return
 // Development type, hidden everywhere except the player's own page: 80% boom (grow into their potential), 15% average, 5% bust.
 // This offseason's development roll, from the player's own odds.
 // Players 22 and under get +5 boom chance (taken from average): young players break out more often.
-// Performance Coach: +3 boom and -3 bust per level (Normal 1, Elite 2).
+// Performance Coach: +6 boom and -6 bust per level (Normal 1, Elite 2).
 let devRoll=x=>{const [b0,a]=devPct(x),y=x&&x.age<=22?Math.min(5,a):0,pcl=x&&x.team&&S&&S.teams[x.team]?cbl(S.teams[x.team],'pc')*3:0,b=b0+y+pcl,q=Math.random()*100;return q<b?'boom':q<b0+a+pcl*0?'avg':q<b0+a+pcl?'avg':'bust'};
 const devType=x=>{const [b,a,u]=devPct(x);return b>=a&&b>=u?'boom':a>=u?'avg':'bust'};
 const devTxt=x=>{const [b,a,u]=devPct(x);return `<span class="dvt boom">${b}%</span> / <span class="dvt">${a}%</span> / <span class="dvt bust">${u}%</span>`};
@@ -1073,7 +1073,7 @@ function promoteProspect(tid,pid){const T=S.teams[tid],A=acadOf(T),p=S.players[p
 const ACGROW=1.0,ACB=15;
 // Academy cap: in the academy a player's growth slows from 71 and stops at 74 (ACCAP). Anyone already above it keeps his
 // overall but doesn't grow. Potential is untouched: he grows normally again once promoted.
-const ACCAP=74,acCapF=o=>o>=ACCAP?0:o>=ACCAP-3?(ACCAP-o)/4:1,inAcadNow=p=>!!(p&&p.acad&&!p.team);
+const ACCAP=74,acCapOf=p=>ACCAP+.5*cbl(p&&S.teams[p.acad],'sf'),acCapF=(o,c=ACCAP)=>o>=c?0:o>=c-3?(c-o)/4:1,inAcadNow=p=>!!(p&&p.acad&&!p.team);
 const acRate=(o,gap,age)=>(ACGROW+(age<=18?.15:0))*Math.exp(-(o-60)/ACB)*(1-Math.exp(-gap/3));
 // Called at the end of every stage: each prospect grows toward potential, faster in a better academy.
 // Growth is set in displayed OVR: up to about +1 per stage (+5 a season) for a young prospect far from his potential,
@@ -1082,11 +1082,11 @@ const acAgeF=a=>a<=18?1.2:a<=20?1:a<=22?.8:a<=24?.5:.25;
 function growAcademies(){for(const T of Object.values(S.teams)){const A=T.acad;if(!A||!A.lvl)continue;fillAcad(T.id);const g=ACAD[A.lvl].g;
   for(const id of A.ids){const p=S.players[id];if(!p)continue;const o=ovr(p),d0=dov(p),gap=dpot(p)-d0;if(gap<=0)continue;
     const [b,a,u]=devPct(p),dev=(b*1.35+a*1+u*.4)/100;
-    if(d0>=ACCAP)continue;const want=.8*g*ACGROW*acAgeF(p.age??20)*(1-Math.exp(-gap/6))*dev*acCapF(d0);
+    if(d0>=acCapOf(p))continue;const want=.8*g*ACGROW*acAgeF(p.age??20)*(1-Math.exp(-gap/6))*dev*acCapF(d0);
     const e=eovr(p),slope=Math.max(.3,dO(e+1)-dO(e));const d=want/slope;
     // Each attribute grows by d on average (random rounding keeps small gains small instead of rounding them up).
     for(const [k] of ATTRS){const x=Math.max(0,d+rnd(-.5,.5));p[k]=clamp(p[k]+Math.floor(x)+(Math.random()<x%1?1:0),20,97)}
-    while(dov(p)>dpot(p)||dov(p)>Math.max(ACCAP,d0)){const k=ATTRS[Math.floor(Math.random()*ATTRS.length)][0];p[k]--}
+    while(dov(p)>dpot(p)||dov(p)>Math.max(acCapOf(p),d0)){const k=ATTRS[Math.floor(Math.random()*ATTRS.length)][0];p[k]--}
     p.acg=(p.acg||0)+dov(p)-d0}}}
 const money=v=>v>=1e6?'$'+(v/1e6).toFixed(2).replace(/0$/,'')+'M':'$'+(v%1000&&v<1e5?(v/1000).toFixed(1):Math.round(v/1000))+'k';
 // Potential tops out at 92: anything above 87 is squeezed (each point above 87 counts half), so only the very best prospects reach 91-92.
@@ -1136,8 +1136,8 @@ function lockBudgets(){if(S.locked)return;for(const T of Object.values(S.teams))
 const COACH0={"sen": ["Ewok", "za"], "g2": ["JoshRT", "us"], "nrg": ["bonkar", "se"], "100t": ["Nbs", "lt"], "loud": ["Romanilly", "ar"], "lev": ["Onur", "ar"], "kru": ["ZONYK", "cl"], "mibr": ["Happy", "fr"], "fnc": ["ANGE1", "ua"], "vit": ["Scuttt", "ie"], "th": ["neilzinho", "gb"], "tl": ["LohaN", "pt"], "kc": ["ZE1SH", "eg"], "fut": ["Mavera", "tr"], "gm": ["kaplan", "us"], "bbl": ["KEY", "tr"], "prx": ["alecks", "fr"], "t1": ["Sacy", "br"], "gen": ["solo", "kr"], "rrq": ["Faded", "us"], "zeta": ["Astell", "kr"], "fs": ["Crws", "th"], "cr": ["Vorz", "jp"], "gam": ["Platoon", "ca"], "edg": ["Autumn", "kr"], "blg": ["Itopata", "bg"], "xlg": ["steady", "ru"], "te": ["AfteR", "tw"], "ag": ["Fayde", "my"], "jdg": ["bail", "kr"], "tyl": ["hypnotizing", "cn"], "wbg": ["Milan", "nl"]};
 const CPOOL0=[["GUNTER", "gb"], ["shhhack", "sk"], ["mitch", "us"], ["d00mbr0s", "se"], ["Bati", "pt"], ["Jhein", "ar"], ["ShadoW", "se"], ["slk", "ru"], ["weber", "gb"], ["yaotziN.", "pl"], ["simoz", "it"], ["Bambino", "gb"], ["Desmo", "dk"], ["sungmin", "kr"], ["HSK", "kr"], ["pho", "us"], ["XQQ", "jp"], ["JUNiOR", "jp"], ["THEELOVEFAMILY", "th"], ["NorthernLights", "jp"], ["Indigo", "kr"], ["signed", "nz"], ["YaoXie", "cn"], ["destroyeR", "cn"], ["Viva", "cn"], ["Muggle", "cn"], ["3water", "cn"], ["Septem7", "cn"], ["ANXiOS", "ru"], ["Desire", "cn"], ["Jexen", "cn"], ["sword9", "cn"], ["Stardust", "cn"]];
 const BADGES={cd:['Aim Trainer','A flat boost to every player\'s Aim and Headshot while this coach has the badge.'],gs:['Mastermind','A flat boost to every player\'s Game sense, Utility and Clutch while this coach has the badge.'],en:['Firestarter','A flat boost to every player\'s Entry and Firepower while this coach has the badge.'],ma:['Map Architect','Map practice builds faster.'],ve:['Veto Expert','A small edge on maps your team picks in the veto.'],
-  mg:['Mind Games','A bigger edge when your game plan counters theirs.'],td:['Talent Developer','Extra offseason growth for players 22 and under.'],pe:['Prime Extender','Slower decline for players 28 and older.'],
-  vm:['Vibe Merchant','Chemistry builds faster and drops less after roster moves.'],sg:['Student of the Game','Agent training takes fewer matches, and new agents swing less.'],
+  mg:['Mind Games','A bigger edge when your game plan counters theirs.'],td:['Talent Developer','Extra offseason growth for players 22 and under.'],pe:['Prime Extender','Players 28 and older decline slower and play a little better.'],
+  vm:['Vibe Merchant','Chemistry builds faster, drops less after roster moves, and can go higher.'],sg:['Student of the Game','Agent training takes fewer matches, new agents swing less, and off-pool agents hurt less.'],
   pc:['Performance Coach','Better boom odds and lower bust odds.'],sf:['Diamond Polisher','Academy prospects develop faster.'],sc:['Stud Finder','Scouts see the true potential grade of other teams\' players and free agents more often.']};
 const BKEYS=Object.keys(BADGES),CSLOTS=5,CB_NEW=100000,CB_ELITE=200000,CBUYMAX=2;
 const bName=(k,l)=>(l>=2?'Elite ':'')+BADGES[k][0];
@@ -1166,15 +1166,15 @@ function aiCoachBuys(){for(const T of Object.values(S.teams)){if(isHuman(T.id))c
 
 // Exact effect per tier (Normal, Elite), shown on coach profiles.
 const BFX={cd:['+0.7 Aim and Headshot for every player.','+1.4 Aim and Headshot for every player.'],gs:['+0.4 Game sense, Utility and Clutch for every player.','+0.8 Game sense, Utility and Clutch for every player.'],en:['+0.9 Entry and Firepower for every player.','+1.8 Entry and Firepower for every player.'],
-  ma:['Each practice session adds 0.12 more map rating.','Each practice session adds 0.24 more map rating.'],
+  ma:['Each practice session adds 0.2 more map rating.','Each practice session adds 0.4 more map rating.'],
   ve:['+0.8 strength on maps your team picks.','+1.6 strength on maps your team picks.'],
-  mg:['Countering their game plan is worth +1 more strength (2.5 total).','Countering their game plan is worth +2 more strength (3.5 total).'],
-  td:['Players 22 and under grow +0.6 more each offseason.','Players 22 and under grow +1.2 more each offseason.'],
-  pe:['Players 28 and older decline 20% slower.','Players 28 and older decline 40% slower.'],
-  vm:['Chemistry builds 60% faster after matches, and roster moves cost 30% less of it.','Chemistry builds 120% faster after matches, and roster moves cost 60% less of it.'],
-  sg:['Agent training takes 2 fewer matches (25%), and new agents swing 25% less, including agents learned at agent camp.','Agent training takes 4 fewer matches (50%), and new agents swing 50% less, including agents learned at agent camp.'],
+  mg:['Countering their game plan is worth +0.5 more strength (2.0 total).','Countering their game plan is worth +1 more strength (2.5 total).'],
+  td:['Players 22 and under grow +1.2 more each offseason.','Players 22 and under grow +2.4 more each offseason.'],
+  pe:['Players 28 and older decline 45% slower, and players 27 and older play +1 better in every stat.','Players 28 and older decline 90% slower, and players 27 and older play +2 better in every stat.'],
+  vm:['Chemistry builds +0.3 more per match, roster moves cost 45% less of it, and max chemistry is 0.09 higher.','Chemistry builds +0.6 more per match, roster moves cost 90% less of it, and max chemistry is 0.18 higher.'],
+  sg:['Agent training takes 2 fewer matches (25%), new agents swing 25% less (agent camp included), and off-pool agents cost 40% less.','Agent training takes 4 fewer matches (50%), new agents swing 50% less (agent camp included), and off-pool agents cost 80% less.'],
   pc:['Boom chance +3%, bust chance -3% for every player.','Boom chance +6%, bust chance -6% for every player.'],
-  sf:['Academy players grow +0.7 more each offseason.','Academy players grow +1.4 more each offseason.'],sc:['Potential grades are exactly right 65% of the time, up from 45%.','Potential grades are exactly right 85% of the time, up from 45%.']};
+  sf:['Academy players grow +2.5 more each offseason, and the academy growth cap is 0.5 higher.','Academy players grow +5 more each offseason, and the academy growth cap is 1 higher (75).'],sc:['Potential grades are exactly right 65% of the time, up from 45%.','Potential grades are exactly right 85% of the time, up from 45%.']};
 // Badge art: a dark shield with a lime (Normal) or red (Elite) rim and glyph.
 const BGLYPH={gs:'<path d="M50 24c-12 0-21 9-21 20 0 8 5 13 9 17v7h24v-7c4-4 9-9 9-17 0-11-9-20-21-20z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M40 76h20M50 40v14M44 48l6 6 6-6" fill="none" stroke-width="4.5" stroke-linecap="round"/>',en:'<path d="M50 22c4 12 18 18 18 34a18 18 0 0 1-36 0c0-9 5-14 9-18 0 7 3 10 6 11-2-10 0-19 3-27z" fill="none" stroke-width="5" stroke-linejoin="round"/>',cd:'<circle cx="50" cy="52" r="20" fill="none" stroke-width="5"/><path d="M50 22v14M50 68v14M20 52h14M66 52h14" stroke-width="7"/><circle cx="50" cy="52" r="4.5" stroke="none"/>',
   ma:'<path d="M24 34l16-6 20 6 16-6v42l-16 6-20-6-16 6z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M40 28v42M60 34v42" stroke-width="4"/>',
@@ -1713,19 +1713,19 @@ function beginOffseason(){
     // From 29 the decline is real and speeds up every year, and playing well can only slow it a little (vets can't out-perform age).
     // The boom bonus only counts as much as he played to it: none at 0.10+ below his expected rating, full at 0.05+ above (half without 8 maps).
     const pq=rt==null?.5:clamp((rt-xr+.1)/.15,0,1);
-    const CT=S.teams[p.team||p.acad],vet=p.age>=28,vd=vet?-(1+Math.max(0,p.age-28)*.5)*(1-.2*cbl(CT,'pe')):0,vup=p.age>=31?.2:vet?.4:1,yg=p.age<=23;
+    const CT=S.teams[p.team||p.acad],vet=p.age>=28,vd=vet?-(1+Math.max(0,p.age-28)*.5)*(1-.45*cbl(CT,'pe')):0,vup=p.age>=31?.2:vet?.4:1,yg=p.age<=23;
     let d=(vet?vd:aa*(rt!=null?1-(yg?.25:.6)*Math.min(1,st.m/20):1))+sp*(sp>=0?AGEUP[ab]*vup:AGEDN[ab])+rnd(-.6,.6)+(dt==='boom'?pq*(yg?1.5+gap*.5:p.age<=25?1+gap*.35:1+gap*.15):dt==='bust'?-.5:0);
     // Breakout: a boom year at 23 or younger that he actually played well in also lifts his ceiling by 2.
     if(dt==='boom'&&yg&&pq>=.5)p.dp=Math.min(99,p.dp+2);
     // Coach badges: Talent Developer (22 and under) and Stud Finder (academy players) add growth.
-    if(p.age<=22)d+=.6*cbl(CT,'td');if(p.acad&&!p.team)d+=.7*cbl(CT,'sf');
+    if(p.age<=22)d+=1.2*cbl(CT,'td');if(p.acad&&!p.team)d+=2.5*cbl(CT,'sf');
     // One offseason can add at most 8 (20 and under), 6 (21-23) or 4 (older).
     d=Math.min(d,p.age<=20?8:yg?6:4);
     // A boom year also closes part of the gap to potential (about 30% of it at 25 and under, 15% after), so high-potential
     // players who boom reach their peak sooner.
     if(dt==='bust')p.dp=Math.max(od,p.dp-2);
     if(d>0)d=Math.min(d*clamp(yg?(98-od)/10:(95-od)/12,.1,1),Math.max(0,p.dp-od)+.4);
-    if(d>0&&inAcadNow(p))d=Math.min(d*acCapF(od),Math.max(0,ACCAP-od));
+    if(d>0&&inAcadNow(p))d=Math.min(d*acCapF(od,acCapOf(p)),Math.max(0,acCapOf(p)-od));
     // Then this season's stats move next season's odds: every 0.01 of rating above or below 1.00 (8+ maps) shifts the boom
     // chance by about 0.4 points (up to ±8), mostly against the bust chance. The new odds stick.
     let bbd=0;if(rt!=null){const [b0,a0,u0]=devPct(p);bbd=Math.round(clamp((rt-xr)*50,-8,8)*Math.min(1,st.m/20));
@@ -1892,7 +1892,7 @@ function aiUpgrade(T,maxMoves,minGain){let done=0;
     if(!ok){if(!w.team)signPro(T.id,w.id,1);if(T.players.includes(w.id)&&!T.starters.includes(w.id))T.starters.push(w.id);break}
     const nid=c.k==='fa'?faId(c.id):c.id;if(!T.starters.includes(nid)){T.starters=T.starters.filter(x=>x!==nid);if(T.starters.length<5)T.starters.push(nid)}
     while(T.starters.length<5){const b=T.players.find(x=>!T.starters.includes(x));if(!b)break;T.starters.push(b)}
-    T.chem=clamp(T.chem*.9,0,2.5);logMove(T.id,c.k,nm,w.name,null,nid,w.id);done++}
+    T.chem=clamp(T.chem*.9,0,chCap(T));logMove(T.id,c.k,nm,w.name,null,nid,w.id);done++}
   return done}
 // Between stages, struggling AI teams sometimes make a move.
 // AI teams left short (after a trade or a sale) fill up before their next match, or when the pre/offseason ends:
@@ -2068,7 +2068,7 @@ function applyTrade(a,b,give,get,mA,mB){const A=S.teams[a],B=S.teams[b];mA=Math.
   const lostAc=[A,B].filter(T=>(T===A?give:get).some(id=>inAcad(T,id)));
   give.forEach(id=>mv(id,A,B));get.forEach(id=>mv(id,B,A));
   for(const T of lostAc)if(!isHuman(T.id))fillAcad(T.id);
-  for(const T of [A,B]){for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id);T.chem=clamp(T.chem*(1-.1*(1-.3*cbl(T,'vm'))),0,2.5)}
+  for(const T of [A,B]){for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id);T.chem=clamp(T.chem*(1-.1*(1-.45*cbl(T,'vm'))),0,chCap(T))}
   const nm=ids=>ids.map(id=>S.players[id].name);const desc={a,b,ga:nm(give),gb:nm(get),ia:give.slice(),ib:get.slice(),ma:mA,mb:mB};
   logMove(a,'trade',null,null,desc);logMove(b,'trade',null,null,desc)}
 // AI teams carry five players. Extras go: anyone 82+ is sold to a team he'd start for (for money), the rest are released.
@@ -2367,7 +2367,7 @@ function resolveWeek(){if(!fwOpen())return;const F=S.fw;F.off=F.off||{};F.st=F.s
     delete F.off[key];delete F.st[key];const w=offers[0],T=S.teams[w.t];
     if(w.ac){const ok=c.pid?signAcadPro(T.id,c.pid):signAcad(T.id,c.vid);items.push({n:c.name,id:ok?(c.pid||faId(c.vid)):null,o:c.o,t:ok?T.id:null,ac:true,k:offers.length,you:youBid?(ok&&w.t===S.user?'won':ok?'lost':'void'):null,ys:0});continue}
     if(w.drop)releaseAny(T.id,w.drop.id);const id=signCand(T.id,c,w.sal,w.yrs);if(!id){if(youBid)items.push({n:c.name,o:c.o,t:null,you:'void'});continue}
-    if(!isHuman(T.id))T.starters=bestFive(T);else if(T.starters.length<5)T.starters.push(id);T.chem=clamp(T.chem*(1-.07*(1-.3*cbl(T,'vm'))),0,2.5);
+    if(!isHuman(T.id))T.starters=bestFive(T);else if(T.starters.length<5)T.starters.push(id);T.chem=clamp(T.chem*(1-.07*(1-.45*cbl(T,'vm'))),0,chCap(T));
     const yb=all.find(b=>b.t===S.user);items.push({n:c.name,id,o:c.o,t:T.id,sal:w.sal,yrs:w.yrs,k:offers.length,war:st&&st.ph==='war',you:youBid?(w.t===S.user?'won':'lost'):null,ys:yb?yb.sal:null})}
   // Nobody bid: his asking price drops 10% for next week.
   if(!last){const hit=new Set(keys.map(x=>x[0]));for(const c of fwCands())if(!hit.has(c.key)&&!F.st[c.key])F.am[c.key]=Math.max(.7,fwAm(c.key)*.9)}
@@ -2526,7 +2526,7 @@ function series(a,b,bo,isU,veto){
   let sa=strength(A),sb=strength(B);
   const ta=(setOf(a)||{}).tactic||aiTactic(A,B),tb=(setOf(b)||{}).tactic||aiTactic(B,A);
   for(const [T,t] of [[A,ta],[B,tb]]){T.tacH=(T.tacH||[]).concat(t).slice(-6)}
-  if(BEATS[ta]===tb)sa+=1.5+cbl(A,'mg');if(BEATS[tb]===ta)sb+=1.5+cbl(B,'mg');
+  if(BEATS[ta]===tb)sa+=1.5+.5*cbl(A,'mg');if(BEATS[tb]===ta)sb+=1.5+.5*cbl(B,'mg');
   const V=veto||autoVeto(A,B,bo);
   const need=Math.ceil(bo/2);let x=0,y=0;const maps=[];
   while(x<need&&y<need){
@@ -2559,10 +2559,11 @@ function engCur(){if(S.eng&&S.eng.s===S.season&&S.eng.v===1)return S.eng.k;const
   for(const a in ENGREF){const v=ps.map(p=>p[a]??75),m=v.length?v.reduce((x,y)=>x+y,0)/v.length:ENGREF[a][0],sd=v.length?Math.sqrt(v.reduce((x,y)=>x+(y-m)**2,0)/v.length):ENGREF[a][1];k[a]=[m,Math.max(sd,ENGREF[a][1])]}
   S.eng={s:S.season,v:1,k};return k}
 function engA(p,a){const c=engCur()[a],r=ENGREF[a],x=p[a]??75;return c?r[0]+(x-c[0])*r[1]/c[1]:x}
-const BATTR={cd:['aim','hsr'],gs:['iq','util','clu'],en:['ent','dmg']};const CBUFF={cd:.71,gs:.4,en:.91};const cbStr=T=>{const b=coachOf(T).b||{};let x=0;for(const k in BATTR)if(b[k])x+=b[k]*CBUFF[k]*BATTR[k].reduce((s,a)=>s+OVW[a],0);return x};
-function cbBuff(pl,a){const T=pl&&pl.team&&S.teams[pl.team];if(!T)return 0;const b=coachOf(T).b||{};let x=0;for(const k in BATTR)if(b[k]&&BATTR[k].includes(a))x+=CBUFF[k]*b[k];return x}
+const chCap=T=>2.5+.09*cbl(T,'vm');
+const BATTR={cd:['aim','hsr'],gs:['iq','util','clu'],en:['ent','dmg']};const CBUFF={cd:.71,gs:.4,en:.91};const cbStr=T=>{const b=coachOf(T).b||{};let x=0;for(const k in BATTR)if(b[k])x+=b[k]*CBUFF[k]*BATTR[k].reduce((s,a)=>s+OVW[a],0);if(b.pe&&T.starters.length)x+=b.pe*T.starters.filter(id=>(S.players[id]||{}).age>=27).length/T.starters.length;return x};
+function cbBuff(pl,a){const T=pl&&pl.team&&S.teams[pl.team];if(!T)return 0;const b=coachOf(T).b||{};let x=0;for(const k in BATTR)if(b[k]&&BATTR[k].includes(a))x+=CBUFF[k]*b[k];if(b.pe&&pl.age>=27)x+=b.pe;return x}
 function engP(pl){const o={...pl};for(const a in ENGREF)if(pl[a]!=null)o[a]=engA(pl,a)+cbBuff(pl,a);return o}
-const agComfort=(pl,a)=>!pl||!a||(pl.ag||[]).includes(a)?0:pl.role==='Flex'||roleOf(a)===pl.role?-5:-10;
+const agComfort=(pl,a)=>!pl||!a||(pl.ag||[]).includes(a)?0:(pl.role==='Flex'||roleOf(a)===pl.role?-5:-10)*(1-.4*cbl(S.teams[pl.team],'sg'));
 function playMap(A,B,sa,sb,keep,map,ca,cb){
   S.mapPlays[map]=(S.mapPlays[map]||0)+1;for(const c of [ca,cb])for(const k in c)S.agentPicks[c[k]]=(S.agentPicks[c[k]]||0)+1;
   const p=1/(1+Math.exp(-(sa-sb)/22));let a=0,b=0;const seq=[];
@@ -2641,11 +2642,11 @@ function lines(T,X,R,comp){
 // Maps you aren't practicing slip back toward +2 (0.1 per match), so a team can only keep one or two maps at the very top.
 function mapFade(T,keep){for(const m of MAPS)if(m!==keep&&T.maps[m]>2)T.maps[m]=Math.max(2,Math.round((T.maps[m]-.1)*100)/100)}
 // AI teams get the same between-match work as a manager: chemistry, map practice and a training focus, chosen sensibly.
-function aiAfterMatch(id,m){const T=S.teams[id];if(!T)return;T.chem=clamp(T.chem+.1+.06*cbl(T,'vm'),0,2.5);
+function aiAfterMatch(id,m){const T=S.teams[id];if(!T)return;T.chem=clamp(T.chem+.1+.3*cbl(T,'vm'),0,chCap(T));
   // Practice: the best map in the pool that isn't maxed yet, so teams build a strong pick.
   // One practice map per stage, like a manager: its best map that isn't maxed yet.
   if(!T.prac||T.pracPh!==S.phase+'/'+SYEAR()){T.prac=MAPS.filter(x=>T.maps[x]<4).sort((x,y)=>T.maps[y]-T.maps[x])[0]||MAPS[0];T.pracPh=S.phase+'/'+SYEAR()}
-  T.maps[T.prac]=clamp(T.maps[T.prac]+.25+.12*cbl(T,'ma'),-3,4);mapFade(T,T.prac);
+  T.maps[T.prac]=clamp(T.maps[T.prac]+.25+.2*cbl(T,'ma'),-3,4);mapFade(T,T.prac);
   // Focus: rest when form is poor, otherwise train the starters' weakest area.
   if(T.form<-.6){T.form=clamp(T.form+.4,-1.5,1.5);return}
   const avg=ks=>T.starters.reduce((x,pid)=>x+ks.reduce((y,k)=>y+(S.players[pid][k]??70),0)/ks.length,0);const f=['aim','util','iq'].sort((x,y)=>avg(FOCUSA[x])-avg(FOCUSA[y]))[0];
@@ -2656,10 +2657,10 @@ function aiTactic(T,O){const h=O.tacH||[];const r=Math.random();
   if(r<.9)return T.style;return Object.keys(STYLE)[Math.floor(Math.random()*3)]}
 function afterHumanMatch(id,m){
   const T=S.teams[id];const won=m.res.w===id;const st=setOf(id)||{};const focus=FOCUS[st.focus]?st.focus:'aim',practice=MAPS.includes(st.practice)?st.practice:MAPS[0];
-  T.chem=clamp(T.chem+.1+.06*cbl(T,'vm'),0,2.5);
+  T.chem=clamp(T.chem+.1+.3*cbl(T,'vm'),0,chCap(T));
   if(focus==="rest")T.form=clamp(T.form+.4,-1.5,1.5);
   else for(const pid of T.starters){if(S.agTrain&&S.agTrain.pid===pid&&T.id===S.user)continue;const p=S.players[pid];for(const k of FOCUSA[focus]||[focus])p[k]=clamp(Math.round(((p[k]??70)+(Math.random()<.12?1:0))),20,97)}
-  T.maps[practice]=clamp(T.maps[practice]+.25+.12*cbl(T,'ma'),-3,4);mapFade(T,practice);
+  T.maps[practice]=clamp(T.maps[practice]+.25+.2*cbl(T,'ma'),-3,4);mapFade(T,practice);
   if(id===S.user&&S.agTrain){const g=S.agTrain,p=S.players[g.pid];if(!p||!T.players.includes(g.pid)||(g.out?!p.ag.includes(g.out):p.ag.length>=5)||p.ag.includes(g.in))S.agTrain=null;else if(++g.prog>=g.need){const r0=p.role;agSwap(p,g.out,g.in);teamLog(id,`${p.name} finished training ${g.in}${g.out?`, replacing ${g.out}`:''}.${p.role!==r0?` He's now a ${p.role}.`:''}`);S.agDone={pid:g.pid,in:g.in,out:g.out,role:p.role!==r0?p.role:null};S.agTrain=null}}
   const opp=S.teams[won?m.res.l:m.res.w];
   teamLog(id,`${won?'Win':'Loss'} vs ${opp.name}, ${m.res.sc[m.ta===id?0:1]}–${m.res.sc[m.ta===id?1:0]}.`);
@@ -3616,7 +3617,7 @@ function applySet(tid,raw,mine){
   for(const v of sig)if(faTeam(v)!==tid)signFA(tid,v);
   if(mine){S.signQ=sig;S.relQ=rel}
   const o=cleanSet(raw,T);
-  if(o.starters){if(o.starters.join()!==T.starters.join()){T.starters=o.starters;if(!mine)T.chem=clamp(T.chem*.8,0,2.5)}}
+  if(o.starters){if(o.starters.join()!==T.starters.join()){T.starters=o.starters;if(!mine)T.chem=clamp(T.chem*.8,0,chCap(T))}}
   T.comps=o.comps;
   for(const [pid,e] of Object.entries(o.edits)){const p=S.players[pid];if(e.name&&e.name!==p.name){p.name=e.name;p.trial=false}if(e.role)p.role=e.role;if(e.ag&&e.ag.length)p.ag=e.ag}
   const st={tactic:o.tactic,focus:o.focus,practice:o.practice,ban:o.ban,pick:o.pick};
@@ -4033,7 +4034,7 @@ app.addEventListener('click',e=>{
   if(d.ssort){if(STV.sort===d.ssort)STV.dir*=-1;else{STV.sort=d.ssort;STV.dir=-1}render();return}
   if(d.fareg){FAV.reg=d.fareg;FAV.page=0;render();return}
   if(d.fapage){FAV.page=+d.fapage;render();window.scrollTo(0,0);return}
-  if(d.sign&&S&&S.user){const T=S.teams[S.user];if(signFA(S.user,d.sign,T.starters.length<5)){const q=S.players[faId(d.sign)];if(q)logMove(S.user,'fa',q.name,null,null,q.id);T.chem=clamp(T.chem*.9,0,2.5);S.signQ=(S.signQ||[]).filter(v=>v!==d.sign).concat(d.sign);S.relQ=(S.relQ||[]).filter(x=>x!==faId(d.sign))}render();return}
+  if(d.sign&&S&&S.user){const T=S.teams[S.user];if(signFA(S.user,d.sign,T.starters.length<5)){const q=S.players[faId(d.sign)];if(q)logMove(S.user,'fa',q.name,null,null,q.id);T.chem=clamp(T.chem*.9,0,chCap(T));S.signQ=(S.signQ||[]).filter(v=>v!==d.sign).concat(d.sign);S.relQ=(S.relQ||[]).filter(x=>x!==faId(d.sign))}render();return}
   if(d.rel&&S&&S.user){const p=S.players[d.rel];if(releaseP(S.user,d.rel)){if(p.fa){S.signQ=(S.signQ||[]).filter(v=>v!==p.vid)}S.relQ=(S.relQ||[]).filter(x=>x!==d.rel).concat(d.rel)}render();return}
   if(d.practice&&S&&MAPS.includes(d.practice)){S.practice=d.practice;render();return}
   if(d.schc!=null&&S){SCHC[d.schc]=!SCHC[d.schc];render();return}
@@ -4050,7 +4051,7 @@ app.addEventListener('click',e=>{
   if(d.preg){S.ptsReg=d.preg;render();return}
   if(d.start){const T=S.teams[S.user];const i=T.starters.indexOf(d.start);
     if(i>=0){if(T.starters.length<=1)return;T.starters.splice(i,1)}else{if(T.starters.length>=5)T.starters.shift();T.starters.push(d.start)}
-    T.chem=clamp(T.chem*.8,0,2.5);render();return}
+    T.chem=clamp(T.chem*.8,0,chCap(T));render();return}
   if(d.ren){renId=d.ren;const p=S.players[renId];const f=$('renf');f.hidden=false;$('renin').value=p.name;$('renrole').value=p.role;for(let i=0;i<5;i++)$('renag'+i).value=p.ag[i]||'';$('renh').textContent='Edit '+p.name;f.scrollIntoView({block:'nearest'});$('renin').focus();return}
   if(d.veto){const V=S.veto;if(V&&!V.done){const ord=vetoOrder(V.bo);V.steps.push({t:S.user,act:ord[V.steps.length],map:d.veto})}render();return}
   const a=d.act;if(!a||a==='noop')return;
