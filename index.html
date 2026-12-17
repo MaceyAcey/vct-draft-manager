@@ -3547,7 +3547,17 @@ const CTRY=(()=>{const x={en:'England',eu:'Europe',un:'Unknown',xk:'Kosovo',sct:
   const m=new Map();return c=>{c=String(c||'un');if(!m.has(c)){let n=x[c];if(!n){try{n=dn&&dn.of(c.toUpperCase())}catch(e){}}m.set(c,n&&n!==c.toUpperCase()?n:c.toUpperCase())}return m.get(c)}})();
 // Sign dropdowns: only one open at a time, and a click outside closes them.
 if(document.addEventListener){document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.classList&&d.classList.contains('sdd')&&d.open)document.querySelectorAll('details.sdd[open]').forEach(x=>{if(x!==d)x.open=false})},true);
-document.addEventListener('click',e=>{if(!(e.target.closest&&e.target.closest('.sdd')))document.querySelectorAll('details.sdd[open]').forEach(x=>x.open=false)});}
+document.addEventListener('click',e=>{if(!(e.target.closest&&e.target.closest('.sdd')))document.querySelectorAll('details.sdd[open]').forEach(x=>x.open=false)});
+// A dropdown inside a sideways-scrolling table (phones, narrow windows) is clipped by the table, so an open one is pinned to the
+// screen under its button instead (above it if there is no room below), and follows the button while the page scrolls.
+function sddPlace(d){const m=d.querySelector(':scope>.sddm');if(!m)return;const sc=d.closest('.scroll');
+  if(!sc||getComputedStyle(sc).overflowX==='visible'){m.style.cssText='';return}
+  const r=d.getBoundingClientRect(),W=window.innerWidth,H=window.innerHeight;m.style.position='fixed';m.style.right='auto';m.style.zIndex='60';
+  const w=m.offsetWidth,h=m.offsetHeight;m.style.left=Math.max(8,Math.min(r.right-w,W-w-8))+'px';
+  m.style.top=(r.bottom+4+h<=H-8||r.top-4-h<8?Math.max(8,Math.min(r.bottom+4,H-h-8)):r.top-4-h)+'px'}
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.matches&&d.matches('details.sdd')&&d.open)sddPlace(d)},true);
+const sddAll=()=>document.querySelectorAll('details.sdd[open]').forEach(sddPlace);
+document.addEventListener('scroll',sddAll,true);window.addEventListener('resize',sddAll);}
 function viewFA(){
   const T=S.teams[S.user];if(!FAV||FAV.team!==T.id)FAV={team:T.id,reg:T.reg,role:'all',ctry:'all',q:'',sort:'ovr',page:0};if(!FAV.ctry)FAV.ctry='all';
   if(!FA.length)return `<h2>Free agents</h2><p class="note">${FAREADY?'The free agent list could not be loaded. Reload the page to try again.':'Loading free agents…'}</p>`;
