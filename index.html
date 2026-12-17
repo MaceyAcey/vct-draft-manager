@@ -336,7 +336,7 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .sub{margin-left:6px;font-size:10.5px;color:var(--mute);border:1px solid var(--line);border-radius:5px;padding:0 4px}
 @media(max-width:700px){.phero{flex-wrap:wrap;padding:18px}.phero h1{font-size:26px}.pport .agi{width:60px;height:60px}.pag{grid-template-columns:26px 5.5em minmax(0,1fr) 6.5em}}
 .fag{display:flex;gap:2px;margin-top:2px}.fag .agi{width:22px;height:22px;margin:0}.pag2{grid-template-columns:26px minmax(0,1fr) auto}
-.ptiles small{font-size:12px;color:var(--mute);font-weight:500;margin-left:1px}
+.ptiles small{font-size:12px;color:var(--mute);font-weight:500;margin-left:1px}.ptiles small.ln{display:block;margin:2px 0 0;font-family:Inter,sans-serif;white-space:nowrap}.rtiles{grid-template-columns:repeat(7,minmax(0,1fr))!important}.rtiles span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media (max-width:900px){.rtiles{grid-template-columns:repeat(4,minmax(0,1fr))!important}}@media (max-width:520px){.rtiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 .rtab td{padding:7px 4px}.rtab th{padding-left:4px;padding-right:4px}.rtab th.pc,.rtab td.pc{min-width:132px!important}.rtab .tgs{flex-wrap:wrap!important}
 .rtab td.mag{white-space:nowrap;padding-right:6px}.rtab .agi{width:22px;height:22px;margin-right:2px;border-radius:7px}.rtab .agi img{border-radius:7px}
 .rtab .mbar{min-width:26px}.rtab .mbar i{width:26px}
@@ -3661,7 +3661,7 @@ function acadHtml(T){const A=acadOf(T),L=ACAD[A.lvl],open=acadOpen(),full=T.play
 function viewRoster(){
   const T=S.teams[S.user];
   const avg=T.starters.length?Math.round(T.starters.reduce((x,id)=>x+dov(S.players[id]),0)/T.starters.length):0;
-  const tiles=[['Starters avg',avg],['Chemistry',`${T.chem.toFixed(1)}<small>/2.5</small>`],['Form',(T.form>0?'+':'')+T.form.toFixed(1)],['Status',esc(STATUS[T.status])],['Roster',`${T.players.length}<small>/${ROSTERMAX}</small>`],['Imports',`${importsOf(T)}<small>/${MAXIMP}</small>`],['Budget used',`${money(spentOf(T))}<small>/${money(budget(T))}</small>`],['Prize money',`${money(T.prizeY||0)}<small>${T.lastPrize?` · ${money(T.lastPrize)} last yr`:' this season'}</small>`],['Academy',`${acadOf(T).lvl?'On':'Off'}<small>${acadCost(T)?' · '+money(acadCost(T)):''}</small>`]].map(([n,v])=>`<div><span>${n}</span><b>${v}</b></div>`).join('');
+  const tiles=[['Roster',`${T.players.length}<small>/${ROSTERMAX}</small>`],['Imports',`${importsOf(T)}<small>/${MAXIMP}</small>`],['Team overall',avg],['Chemistry',`${T.chem.toFixed(1)}<small>/${chCap(T).toFixed(1).replace(/\.0$/,'')}</small>`],['Form',(T.form>0?'+':'')+T.form.toFixed(1)],['Budget used',`${money(spentOf(T))}<small class="ln">of ${money(budget(T))}</small>`],['Prize money',`${money(T.prizeY||0)}<small class="ln">${T.lastPrize?`${money(T.lastPrize)} last year`:'this season'}</small>`]].map(([n,v])=>`<div><span>${n}</span><b>${v}</b></div>`).join('');
   const ids=T.players.slice().sort((a,b)=>(T.starters.includes(b)-T.starters.includes(a))||eovr(S.players[b])-eovr(S.players[a]));
   const rows=ids.map(id=>{const p=S.players[id];const on=T.starters.includes(id);const s=pstat(p);
     const tags=[p.trial?'<span class="tg">Trialist</span>':'',p.fa&&!p.t1?`<span class="tg">${p.tag?esc(p.tag)+' · ':''}${esc(evName(p.ev))}</span>`:'',isImport(p,T)?`<span class="tg imp" title="Residency: ${esc(rzTxt(resOf(p)))}">Import</span>`:''].join('');
@@ -3675,7 +3675,7 @@ function viewRoster(){
   return `<div class="phero" style="--ca:${tglow(T.id)}"><span class="lgw">${chip(T,'xl')}</span><div class="pwho"><small>${esc(REG[T.reg])} · ${esc(T.short)}</small><h1>Team</h1><p>Tick 5 starters. Changing the lineup costs some chemistry.</p></div>
     <div class="row">${MODE==='league'?`<span class="note" data-savenote>${saveNote()}</span>`:''}${T.players.length<5&&FA.length?'<button class="pri" data-act="autofill">Fill open slots for me</button>':''}<button data-tab="fa">Free agents</button></div></div>
   ${T.players.length<5?`<div class="banner">You have ${5-T.players.length} open slot${5-T.players.length>1?'s':''}. Sign ${5-T.players.length>1?'players':'a player'} before your next match: you can't play or sim until you have 5.</div>`:''}
-  <div class="ptiles">${tiles}</div>
+  <div class="ptiles rtiles">${tiles}</div>
   <div class="mteam" style="margin-top:12px"><div class="scroll"><table class="mtab rtab"><thead><tr><th class="stc">Start</th><th class="pc">Player</th><th>Role</th><th>Agents</th><th class="n">OVR</th><th class="n">Age</th><th class="n" title="Potential">POT</th><th class="n">Salary</th><th class="n" title="Contract years left">Yrs</th>${ATTRS.map(([k,n,a])=>`<th class="n" title="${n}">${a}</th>`).join('')}<th class="n">Maps</th><th class="n">R</th><th class="n">ACS</th><th class="n">K:D</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
   ${coachCard(T)}
   <form id="renf" hidden class="panel" style="margin-top:14px"><h3 id="renh">Edit player</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:10px">
