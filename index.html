@@ -369,6 +369,16 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .clf{display:inline-flex;flex-direction:column;line-height:1.1;font-size:11.5px}.clf b{border-bottom:1px solid var(--mute);font-weight:600}.clf i{font-style:normal;color:var(--mute)}
 .bm.click,.rl{cursor:pointer;transition:border-color .15s,transform .15s}.bm.click:hover{border-color:#5a5a62;transform:translateY(-1px)}
 .rlist{max-height:240px;overflow:auto;display:grid;gap:2px;margin-top:4px}
+.rrx{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.rrx>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;font:700 12.5px Archivo,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#e6e6ea}.rrx>summary::-webkit-details-marker{display:none}
+.rrx>summary small{margin-left:auto;font:500 12px Inter,sans-serif;text-transform:none;letter-spacing:0;color:var(--mute)}.rrx>summary .schcv{width:16px;height:16px;fill:none;stroke:var(--mute);stroke-width:2;transition:transform .15s}.rrx[open]>summary .schcv{transform:rotate(180deg)}.rrx>summary:hover{background:rgba(255,255,255,.03)}
+.rrw{display:flex;flex-direction:column;gap:4px;padding:2px 10px 12px;max-height:420px;overflow:auto}
+.rrh{margin:8px 4px 2px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);font-weight:700}
+.rrm{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr) 62px;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;background:var(--card2);border:1px solid transparent;cursor:pointer;font-size:13px;transition:border-color .15s}
+.rrm:hover{border-color:#3a3a40}.rrm.me{border-color:rgba(215,243,74,.35)}
+.rrt{display:flex;align-items:center;gap:6px;min-width:0;color:#d6d6d8}.rrt b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rrm>.rrt:first-child{justify-content:flex-end}.rrt.w{color:#fff}.rrt.l{color:var(--mute)}.rrt.l img{opacity:.6}
+.rrs{text-align:center;font:800 14px Archivo,sans-serif;font-variant-numeric:tabular-nums}.rrs i{font-style:normal;color:var(--mute);margin:0 3px;font-weight:600}.rrm.up .rrs i{font:600 12px Inter,sans-serif;text-transform:uppercase}
+.rrk{text-align:right;font-size:11.5px;font-weight:700;color:var(--mute)}.rrm:hover .rrk,.rrm.up .rrk{color:var(--acc)}
 .rl{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;padding:5px 8px;border-radius:8px;color:#c8c8cc}.rl:hover{background:var(--card2)}
 .rl i{font-style:normal;color:var(--mute);margin:0 2px}.rl b.w2{color:var(--ink)}.rl span b{font-weight:600}.rl img.mini{margin-right:4px}
 .mhero{position:relative;border-radius:22px;padding:20px 26px 18px;background:linear-gradient(100deg,color-mix(in srgb,var(--ca) 62%,#26262a) 0%,color-mix(in srgb,var(--ca) 16%,#1c1c1f) 42%,color-mix(in srgb,var(--cb) 16%,#1c1c1f) 58%,color-mix(in srgb,var(--cb) 62%,#26262a) 100%);box-shadow:0 22px 44px -22px rgba(0,0,0,.55);text-shadow:0 2px 16px rgba(8,6,18,.32),0 1px 4px rgba(8,6,18,.12);overflow:hidden}
@@ -3641,11 +3651,21 @@ function viewEvent(){
   ${(()=>{const bh=bracketHtml(ev);return bh?`<div class="bwrap">${swissHtml(ev)}${gslHtml(ev)}${bh}</div>`:`<div class="bracket">${stages.map(s=>`<div class="bcol"><h4>${esc(s.n)}${s.ms[0].bo===5?' · Bo5':''}</h4>${s.ms.map(m=>mcard(ev,m)).join('')}</div>`).join('')}</div>`})()}
   ${ev.done?`<div class="bwrap plw"><div class="bsec"><h3>Final placings</h3><ol class="plg">${ev.place.map((id,i)=>`<li class="bm ${id===S.user?'mine':''}"><div class="bt ${i===0?'won':''} ${i>0&&i<3?'pod':''} ${id===S.user?'me':''}">${mini(id)}<span class="nm2">${tLink(id,esc(S.teams[id].name))}</span><span class="prz">${prizeAt(ev,i)?money(prizeAt(ev,i)):''}</span><span class="sc ${placeRange(ev,i)[0]!==placeRange(ev,i)[1]?'tie':''}">${placeLabel(ev,i)}</span></div></li>`).join('')}</ol></div></div>`:''}`;
 }
+// Group matches (Stage 1/2 Cup round robins): a collapsed "Show matches" list, played and upcoming, grouped by week.
+// Played matches open their stats; upcoming ones open the match preview. Open/closed is remembered for the visit.
+const RRX=new Set();
 function roundsList(ev,g){
-  const played=ev.ord.map(id=>ev.m[id]).filter(m=>m.g===g&&m.res).reverse();
-  if(!played.length)return'';
-  return `<div class="lbl">Results · click a match for stats</div><div class="rlist">${played.map(m=>`<div class="rl" data-match="${esc(ev.id)}|${esc(m.id)}" role="button" tabindex="0"><span>${mini(m.ta)}<b class="${m.res.w===m.ta?'w2':''}">${esc(S.teams[m.ta].short)}</b> <i>vs</i> ${mini(m.tb)}<b class="${m.res.w===m.tb?'w2':''}">${esc(S.teams[m.tb].short)}</b></span><b>${m.res.sc[0]}–${m.res.sc[1]}</b></div>`).join('')}</div>`;
+  const ms=ev.ord.map(id=>ev.m[id]).filter(m=>m&&m.g===g);if(!ms.length)return'';
+  const k=ev.id+'|'+g,np=ms.filter(m=>m.res).length;
+  const wk=m=>{const x=String(m.stage||'').match(/week\s*(\d+)/i);return x?+x[1]:0};
+  const byW=[];for(const m of ms){const w=wk(m);let b=byW.find(x=>x.w===w);if(!b){b={w,ms:[]};byW.push(b)}b.ms.push(m)}
+  const row=m=>{const a=m.ta||src(ev,m.a),b=m.tb||src(ev,m.b);if(!S.teams[a]||!S.teams[b])return'';const r=m.res,mine=a===S.user||b===S.user;
+    const t=(id,side)=>`<span class="rrt ${r?(r.w===id?'w':'l'):''}">${side?'':mini(id)}<b>${esc(S.teams[id].short)}</b>${side?mini(id):''}</span>`;
+    return `<div class="rrm ${mine?'me':''} ${r?'':'up'}" data-match="${esc(ev.id)}|${esc(m.id)}" role="button" tabindex="0">${t(a,0)}<span class="rrs">${r?`${r.sc[0]}<i>–</i>${r.sc[1]}`:`<i>vs</i>`}</span>${t(b,1)}<span class="rrk">${r?'Stats':'Preview'} ›</span></div>`};
+  return `<details class="rrx" data-rrx="${esc(k)}" ${RRX.has(k)?'open':''}><summary><span>Show matches</span><small>${np} of ${ms.length} played</small><svg class="schcv" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></summary>
+    <div class="rrw">${byW.map(b=>`${b.w?`<div class="rrh">Week ${b.w}</div>`:''}${b.ms.map(row).join('')}`).join('')}</div></details>`;
 }
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.matches&&d.matches('details.rrx')){const k=d.dataset.rrx;d.open?RRX.add(k):RRX.delete(k)}},true);
 const PHS={kick:'KICKOFF',m1:'M1',cup1:'S1',m2:'M2',cup2:'S2',ch:'CH'};
 function ptsBreak(id){const out=[];for(const eid of S.order){const ev=S.events[eid];let p=0;if(ev.done&&ev.place){const i=ev.place.indexOf(id);p+=i>=0?((PTS[ev.f]||[])[i]||0):0}
   if(ev.f==='cup')for(const k of ev.ord){const m=ev.m[k];if(m.g&&m.res&&m.res.w===id)p+=GWP}if(p)out.push([PHS[PH[ev.ph].k]||'',p])}return out}
