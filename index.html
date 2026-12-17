@@ -256,6 +256,7 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .nwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;margin-top:8px}
 .nwi{position:relative;padding:14px 16px;border:1px solid var(--line);border-radius:11px;background:var(--card)}.nwi h4{margin:5px 0 6px;font-size:15px;line-height:1.3}.nwi p{margin:0;color:var(--mute);font-size:13px;line-height:1.5}
 .nwi.me::before,.nwh.me::before{content:'';position:absolute;left:-1px;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.nwc{cursor:pointer;transition:border-color .15s,background-color .15s}.nwc:hover{border-color:#3a3a40;background-color:#1b1b1e}.nwm{display:inline-block;margin-top:9px;font-size:12px;font-weight:700;color:var(--acc)}
 .nwk{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:700}.k-result .nwk,.k-upset .nwk,.k-chal .nwk,.nwh .nwk{color:var(--acc)}
 .nwi .plink,.nwh .plink,.nwi .mpn,.nwh .mpn{display:inline}.nwi .mpn img.mini,.nwh .mpn img.mini{margin-right:4px;vertical-align:-3px}.nwh h2 .mpn b,.nwi h4 .mpn b{font:inherit}.nwh h2 .mpn img.mini{width:24px;height:24px;vertical-align:-3px}.nwi .lgs{display:inline}
 @media (max-width:640px){.nwh{grid-template-columns:1fr;padding:18px}.nwh h2{font-size:21px}.nwhl .logo{width:44px;height:44px}.nwg{grid-template-columns:1fr}}
@@ -2861,13 +2862,13 @@ function nwEvent(ev){if(!ev.place||!ev.place.length)return;const intl=!ev.reg,W=
   const gf=ms.filter(m=>m.res.w===W&&m.res.l===L).pop()||ms.filter(m=>m.res.w===W).pop();
   if(gf){const sa=gf.ta===W?'a':'b',sb=sa==='a'?'b':'a',mw=nwLines(gf.res.maps,sa),ml=nwLines(gf.res.maps,sb),sc=(gf.res.sc||[]).slice().sort((p,q)=>q-p);
     const mv=mw[0],s2=mw[1],lb=ml[0];
-    newsAdd({k:'result',reg:ev.reg||null,t:[W,L],w:ev.f==='ch'||ev.id==='ch'?10:intl?9:6,
+    newsAdd({k:'result',mt:ev.id+'|'+gf.id,reg:ev.reg||null,t:[W,L],w:ev.f==='ch'||ev.id==='ch'?10:intl?9:6,
       h:`${nwT(W)} win ${esc(ev.name)}`,
       b:`${nwT(W)} beat ${nwT(L)} ${sc[0]}–${sc[1]} in the ${esc((gf.stage||'final').toLowerCase())}.${mv?` ${nwP(mv.id)} led the way (${nwLine(mv)})${s2?`, with ${nwP(s2.id)} adding ${s2.k}/${s2.d}`:''}.`:''}${lb?` ${nwP(lb.id)} was the best player for ${esc(S.teams[L]?S.teams[L].short:'')} in defeat (${nwLine(lb)}).`:''}`})}
   // Biggest upset of the event: the winner's lineup rated well below the loser's.
   let up=null;for(const m of ms){const w=m.res.w,l=m.res.l;if(!S.teams[w]||!S.teams[l])continue;const g=teamOvr(S.teams[l])-teamOvr(S.teams[w]);if(g>=4&&(!up||g>up.g))up={m,g,w,l}}
   if(up&&!(gf&&up.m===gf)){const m=up.m,sw=m.ta===up.w?'a':'b',b=nwLines(m.res.maps,sw)[0],sc=(m.res.sc||[]).slice().sort((p,q)=>q-p);
-    newsAdd({k:'upset',reg:ev.reg||null,t:[up.w,up.l],w:3+Math.min(2.5,up.g/3),h:`${nwT(up.w)} stun ${nwT(up.l)} at ${esc(ev.name)}`,
+    newsAdd({k:'upset',mt:ev.id+'|'+m.id,reg:ev.reg||null,t:[up.w,up.l],w:3+Math.min(2.5,up.g/3),h:`${nwT(up.w)} stun ${nwT(up.l)} at ${esc(ev.name)}`,
       b:`On paper ${esc(S.teams[up.w].short)} were about ${up.g} points weaker, but they won ${sc[0]}–${sc[1]}${m.stage?` in the ${esc(m.stage.toLowerCase())}`:''}.${b?` ${nwP(b.id)} carried them (${nwLine(b)}).`:''}`})}
   // Big individual maps: 1.85+ rating or 32+ kills. One per regional event, two per international.
   const bg=[];for(const m of ms)for(const mp of m.res.maps||[]){const R=mp.a+mp.b;for(const [L,sd] of [[mp.la,'a'],[mp.lb,'b']])for(const x of L||[]){const rt=lineRating(x[1],x[2],x[6],x[7],R)||0;
@@ -2875,7 +2876,7 @@ function nwEvent(ev){if(!ev.place||!ev.place.length)return;const intl=!ev.reg,W=
   bg.sort((a,b)=>b.sc-a.sc);const seen=new Set();let n=0;
   for(const o of bg){if(n>=(intl?2:1))break;if(seen.has(o.x[0]))continue;seen.add(o.x[0]);n++;const p=S.players[o.x[0]];if(!p)continue;
     const me=o.sd==='a'?o.m.ta:o.m.tb,op=o.sd==='a'?o.m.tb:o.m.ta,won=o.sd==='a'?o.mp.a>o.mp.b:o.mp.b>o.mp.a;
-    newsAdd({k:'perf',reg:ev.reg||null,t:[me,op],w:4+(intl?1:0)+Math.max(0,o.rt-1.85)*3,
+    newsAdd({k:'perf',mt:ev.id+'|'+o.m.id+'|'+(o.m.res.maps.indexOf(o.mp)+1),reg:ev.reg||null,t:[me,op],w:4+(intl?1:0)+Math.max(0,o.rt-1.85)*3,
       h:o.x[1]>=32?`${nwP(p.id)} drops ${o.x[1]} kills on ${esc(o.mp.map)}`:`${nwP(p.id)} posts a ${r2(o.rt)} rating on ${esc(o.mp.map)}`,
       b:`Against ${nwT(op)} at ${esc(ev.name)}${o.m.stage?` (${esc(o.m.stage.toLowerCase())})`:''}: ${o.x[1]}/${o.x[2]}/${o.x[5]}, ${o.x[3]} ACS, ${r2(o.rt)} rating on ${esc(o.x[4]||'')}. ${esc(S.teams[me]?S.teams[me].short:'')} ${won?'won':'lost'} the map ${Math.max(o.mp.a,o.mp.b)}–${Math.min(o.mp.a,o.mp.b)}${won?'.':', despite it.'}`})}}
 function nwMoves(list){const minor=[];
@@ -2913,8 +2914,10 @@ function viewNews(){newsScan();const T=S.teams[S.user],all=(S.news||[]).slice();
   const flt=[['all','All'],...(T?[['reg','My region'],['mine','My team']]:[]),['moves','Transfers'],['results','Results'],['perf','Performances']].map(([k,n])=>`<button class="${f===k?'on':''}" data-nwf="${k}">${n}</button>`).join('');
   const groups=[];for(const x of list){const key=x.y+'|'+x.ph;let g=groups[groups.length-1];if(!g||g.key!==key){g={key,y:x.y,ph:x.ph,rows:[]};groups.push(g)}g.rows.push(x)}
   const hw=x=>x.w+(T&&x.reg===T.reg?.5:0)+(nwMine(x)?1.5:0);const top=groups[0]&&groups[0].rows.slice().sort((a,b)=>hw(b)-hw(a))[0];
-  const card=x=>`<article class="nwi ${nwMine(x)?'me':''} k-${x.k}"><span class="nwk">${NEWSK[x.k]||'News'}</span><h4>${nwR(x.h)}</h4><p>${nwR(x.b)}</p></article>`;
-  const hero=top?`<article class="nwh ${nwMine(top)?'me':''}" style="--tc:${tglow((top.t||[])[0]||S.user)}"><div class="nwhl">${(top.t||[]).slice(0,2).filter(id=>S.teams[id]).map(id=>chip(S.teams[id],'')).join('')}</div><div><span class="nwk">${NEWSK[top.k]||'News'} · ${esc(SLBL(top.y).split(' · ')[0])} · ${esc(top.ph)}</span><h2>${nwR(top.h)}</h2><p>${nwR(top.b)}</p></div></article>`:'';
+  const mtOk=x=>{if(!x.mt||x.y!==SYEAR())return false;const [e,m]=x.mt.split('|'),E=S.events[e];return !!(E&&E.m[m]&&E.m[m].res)};
+  const ma=x=>mtOk(x)?` data-match="${esc(x.mt)}" role="button" tabindex="0"`:'',mf=x=>mtOk(x)?`<span class="nwm">${x.k==='perf'?'Open the map':'Open the match'} ›</span>`:'';
+  const card=x=>`<article class="nwi ${nwMine(x)?'me':''} k-${x.k} ${mtOk(x)?'nwc':''}"${ma(x)}><span class="nwk">${NEWSK[x.k]||'News'}</span><h4>${nwR(x.h)}</h4><p>${nwR(x.b)}</p>${mf(x)}</article>`;
+  const hero=top?`<article class="nwh ${nwMine(top)?'me':''} ${mtOk(top)?'nwc':''}"${ma(top)} style="--tc:${tglow((top.t||[])[0]||S.user)}"><div class="nwhl">${(top.t||[]).slice(0,2).filter(id=>S.teams[id]).map(id=>chip(S.teams[id],'')).join('')}</div><div><span class="nwk">${NEWSK[top.k]||'News'} · ${esc(SLBL(top.y).split(' · ')[0])} · ${esc(top.ph)}</span><h2>${nwR(top.h)}</h2><p>${nwR(top.b)}</p>${mf(top)}</div></article>`:'';
   const body=groups.length?groups.map(g=>`<section class="hsea"><div class="hyr"><b>${esc(SLBL(g.y).split(' · ')[0])} · ${esc(g.ph)}</b><i></i><small>${g.rows.length} stor${g.rows.length>1?'ies':'y'}</small></div>
     <div class="nwg">${g.rows.filter(x=>x!==top||g.rows.length===1).sort((a,b)=>hw(b)-hw(a)).map(card).join('')}</div></section>`).join('')
     :`<p class="note" style="margin-top:18px">No news here yet. Stories are written as events finish, as teams sign, trade and change coaches, and at the end of each season.</p>`;
@@ -3533,7 +3536,7 @@ function viewMatch(){
       <div class="msc"><small>Final</small><div><b class="${aw?'w':''}">${r.sc[0]}</b><i>:</i><b class="${aw?'':'w'}">${r.sc[1]}</b></div><small>Bo${m.bo}</small></div>
       <div class="mside sb ${aw?'':'win'}">${tLink(B.id,`<span class="lgw">${chip(B,'xl')}</span><span class="mnm">${esc(B.name)}</span>`)}</div></div>
     ${vtxt?`<div class="mveto">${vtxt}</div>`:''}</div>`;
-  return `<div class="row" style="margin-bottom:14px"><button data-act="mback">← Back to ${MRET==='home'?'Match day':esc(ev.name)}</button></div>${hero}
+  return `<div class="row" style="margin-bottom:14px"><button data-act="mback">← Back to ${MRET==='home'?'Match day':MRET==='news'?'News':esc(ev.name)}</button></div>${hero}
   <div class="mmaps">${maps.map((mp,i)=>`<div class="${(mp.a>mp.b)?'a':'b'}"><span>Map ${i+1}</span><b>${esc(mp.map)}</b><em><i class="${mp.a>mp.b?'w':''}">${mp.a}</i>–<i class="${mp.b>mp.a?'w':''}">${mp.b}</i></em></div>`).join('')}</div>
   <h3 class="mlbl">Maps and stats</h3>
   ${has?subs+tabs+(MSUB==='p'?perf():MSUB==='r'?rounds():table()):`<div class="panel"><p class="note" style="margin:0">${MODE==='league'?'Player stats are kept only for each team\'s latest match in the shared league, to keep the league small enough to save.':'Player stats were not recorded for this match. Matches played from now on keep full stats.'}</p></div>`}`;
@@ -3566,7 +3569,7 @@ function viewPreview(ev,m,a,b){
       return `<tr class="${T.id===S.user?'me':''}"><td class="pc">${pLink(p.id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}</td><td class="mag">${topAg(p).map(agIcon).join('')}</td><td class="note">${esc(p.role||'')}</td><td class="n"><b>${dov(p)}</b></td><td class="n">${p.st?p.st.m||0:0}</td>
       <td class="n"><span class="cb rt" style="${q&&q.rt!=null?heat(q.rt,...SRNG.rt):''}">${q?d(q.rt,2):'–'}</span></td><td class="n">${q?d(q.acs,0):'–'}</td><td class="n">${q?d(q.kd,2):'–'}</td><td class="n">${q&&q.kast!=null?Math.round(q.kast)+'%':'–'}</td><td class="n">${q?d(q.adr,1):'–'}</td></tr>`}).join('')}</tbody>`};
   const roster=`<div class="mteam"><div class="scroll"><table class="mtab"><thead>${head}</thead>${sect(A)}${sect(B)}</table></div></div><p class="note" style="margin-top:-6px">Season stats for each starting five.</p>`;
-  return `<div class="row" style="margin-bottom:14px"><button data-act="mback">← Back to ${MRET==='home'?'Match day':esc(ev.name)}</button>${mine&&MRET!=='home'&&!S.over?`<button data-tab="home">Set your game plan on Match day</button>`:''}</div>${hero}
+  return `<div class="row" style="margin-bottom:14px"><button data-act="mback">← Back to ${MRET==='home'?'Match day':MRET==='news'?'News':esc(ev.name)}</button>${mine&&MRET!=='home'&&!S.over?`<button data-tab="home">Set your game plan on Match day</button>`:''}</div>${hero}
   ${edge}
   <h3 class="mlbl">Map pools</h3>${maps}
   <h3 class="mlbl">Recent form</h3><div class="pvgrid">${form(A)}${form(B)}</div>${h2h}
@@ -4218,7 +4221,7 @@ app.addEventListener('click',e=>{
   {const fo=e.target.closest('[data-fwoff]');if(fo&&S){FWOFF=fo.dataset.fwoff;render();return}}
   if(e.target.closest('[data-act="cfwoff"]')&&e.target.closest('button')){FWOFF=null;render();return}
   const pr=e.target.closest('[data-prof]');if(pr&&S){e.preventDefault();const [k,...r]=pr.dataset.prof.split(':');const id=r.join(':');if((k==='t'&&S.teams[id])||(k==='p'&&S.players[id])||(k==='f'&&FAMAP.has(id))||(k==='c'&&coachById(id))){if(k==='c')CBSEL=null;PSTACK.push({prof:VIEWP,msel:MSEL,tab:S.tab,y:window.scrollY||0});VIEWP={k,id};render();window.scrollTo(0,0)}return}
-  const mc=e.target.closest('[data-match]');if(mc&&S){if(!MSEL)MRETY=VIEWP?0:window.scrollY||0;MRET=S.tab==='home'&&!VIEWP?'home':MSEL?MRET:null;VIEWP=null;const [ev,m]=mc.dataset.match.split('|');const E=S.events[ev],M=E&&E.m[m];if(M&&(M.res||(src(E,M.a)&&src(E,M.b)))){MSEL={ev,m};MTAB=0;S.tab='event';render();window.scrollTo(0,0)}return}
+  const mc=e.target.closest('[data-match]');if(mc&&S){if(!MSEL)MRETY=VIEWP?0:window.scrollY||0;MRET=(S.tab==='home'||S.tab==='news')&&!VIEWP?S.tab:MSEL?MRET:null;VIEWP=null;const [ev,m,mt]=mc.dataset.match.split('|');const E=S.events[ev],M=E&&E.m[m];if(M&&(M.res||(src(E,M.a)&&src(E,M.b)))){MSEL={ev,m};MTAB=+mt||0;S.tab='event';render();window.scrollTo(0,0)}return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.aedag){agPickTog(d.aedag,b);return}
   if(d.plrestore){const key=d.plrestore;const fn=B=>{B.removed=(B.removed||[]).filter(x=>x!==key)};fn.msg=key.startsWith('n:')?'Restored. He starts new games as a free agent; add him to a team on Starting rosters if you want.':'Restored to the free agent pool.';edSave('',null,fn);return}
