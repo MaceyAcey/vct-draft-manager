@@ -1138,7 +1138,7 @@ const CPOOL0=[["GUNTER", "gb"], ["shhhack", "sk"], ["mitch", "us"], ["d00mbr0s",
 const BADGES={cd:['Aim Trainer','A flat boost to every player\'s Aim and Headshot while this coach has the badge.'],gs:['Mastermind','A flat boost to every player\'s Game sense, Utility and Clutch while this coach has the badge.'],en:['Firestarter','A flat boost to every player\'s Entry and Firepower while this coach has the badge.'],ma:['Map Architect','Map practice builds faster.'],ve:['Veto Expert','A small edge on maps your team picks in the veto.'],
   mg:['Mind Games','A bigger edge when your game plan counters theirs.'],td:['Talent Developer','Extra offseason growth for players 22 and under.'],pe:['Prime Extender','Players 28 and older decline slower and play a little better.'],
   vm:['Vibe Merchant','Chemistry builds faster, drops less after roster moves, and can go higher.'],sg:['Student of the Game','Agent training takes fewer matches, new agents swing less, and off-pool agents hurt less.'],
-  pc:['Performance Coach','Better boom odds and lower bust odds.'],sf:['Diamond Polisher','Academy prospects develop faster.'],sc:['Stud Finder','Scouts see the true potential grade of other teams\' players and free agents more often.']};
+  pc:['Performance Coach','Better boom odds and lower bust odds.'],sf:['Diamond Polisher','Academy prospects develop faster.'],pr:['Silver Tongue','Can talk a player who wants a move into staying one more year.'],sc:['Stud Finder','Scouts see the true potential grade of other teams\' players and free agents more often.']};
 const BKEYS=Object.keys(BADGES),CSLOTS=5,CB_NEW=100000,CB_ELITE=200000,CBUYMAX=2;
 const bName=(k,l)=>(l>=2?'Elite ':'')+BADGES[k][0];
 function genCoach(seed){const r=seeded('cg'+seed),pick=a=>a[Math.floor(r()*a.length)];const n=pick(['Kade','Mirko','Ressa','Tavo','Lune','Bram','Oskar','Yuri','Dax','Noor','Ilya','Sen'])+(r()<.5?pick(['','x','o','zz','7']):'');return{name:n,flag:gcFlag(seed),b:{}}}
@@ -1165,7 +1165,7 @@ function aiCoachBuys(){for(const T of Object.values(S.teams)){if(isHuman(T.id))c
 
 
 // Exact effect per tier (Normal, Elite), shown on coach profiles.
-const BFX={cd:['+0.7 Aim and Headshot for every player.','+1.4 Aim and Headshot for every player.'],gs:['+0.4 Game sense, Utility and Clutch for every player.','+0.8 Game sense, Utility and Clutch for every player.'],en:['+0.9 Entry and Firepower for every player.','+1.8 Entry and Firepower for every player.'],
+const BFX={pr:['Persuade a player who wants out to stay 1 more year: 50% chance. One try per player, never two years in a row.','Persuade a player who wants out to stay 1 more year: 90% chance. One try per player, never two years in a row.'],cd:['+0.7 Aim and Headshot for every player.','+1.4 Aim and Headshot for every player.'],gs:['+0.4 Game sense, Utility and Clutch for every player.','+0.8 Game sense, Utility and Clutch for every player.'],en:['+0.9 Entry and Firepower for every player.','+1.8 Entry and Firepower for every player.'],
   ma:['Each practice session adds 0.2 more map rating.','Each practice session adds 0.4 more map rating.'],
   ve:['+0.8 strength on maps your team picks.','+1.6 strength on maps your team picks.'],
   mg:['Countering their game plan is worth +0.5 more strength (2.0 total).','Countering their game plan is worth +1 more strength (2.5 total).'],
@@ -1176,7 +1176,7 @@ const BFX={cd:['+0.7 Aim and Headshot for every player.','+1.4 Aim and Headshot 
   pc:['Boom chance +3%, bust chance -3% for every player.','Boom chance +6%, bust chance -6% for every player.'],
   sf:['Academy players grow +2.5 more each offseason, and the academy growth cap is 0.5 higher.','Academy players grow +5 more each offseason, and the academy growth cap is 1 higher (75).'],sc:['Potential grades are exactly right 65% of the time, up from 45%.','Potential grades are exactly right 85% of the time, up from 45%.']};
 // Badge art: a dark shield with a lime (Normal) or red (Elite) rim and glyph.
-const BGLYPH={gs:'<path d="M50 24c-12 0-21 9-21 20 0 8 5 13 9 17v7h24v-7c4-4 9-9 9-17 0-11-9-20-21-20z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M40 76h20M50 40v14M44 48l6 6 6-6" fill="none" stroke-width="4.5" stroke-linecap="round"/>',en:'<path d="M50 22c4 12 18 18 18 34a18 18 0 0 1-36 0c0-9 5-14 9-18 0 7 3 10 6 11-2-10 0-19 3-27z" fill="none" stroke-width="5" stroke-linejoin="round"/>',cd:'<circle cx="50" cy="52" r="20" fill="none" stroke-width="5"/><path d="M50 22v14M50 68v14M20 52h14M66 52h14" stroke-width="7"/><circle cx="50" cy="52" r="4.5" stroke="none"/>',
+const BGLYPH={pr:'<path d="M26 34h48a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H48l-12 10v-10h-10a6 6 0 0 1-6-6V40a6 6 0 0 1 6-6z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M36 51h28" stroke-width="5" stroke-linecap="round"/>',gs:'<path d="M50 24c-12 0-21 9-21 20 0 8 5 13 9 17v7h24v-7c4-4 9-9 9-17 0-11-9-20-21-20z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M40 76h20M50 40v14M44 48l6 6 6-6" fill="none" stroke-width="4.5" stroke-linecap="round"/>',en:'<path d="M50 22c4 12 18 18 18 34a18 18 0 0 1-36 0c0-9 5-14 9-18 0 7 3 10 6 11-2-10 0-19 3-27z" fill="none" stroke-width="5" stroke-linejoin="round"/>',cd:'<circle cx="50" cy="52" r="20" fill="none" stroke-width="5"/><path d="M50 22v14M50 68v14M20 52h14M66 52h14" stroke-width="7"/><circle cx="50" cy="52" r="4.5" stroke="none"/>',
   ma:'<path d="M24 34l16-6 20 6 16-6v42l-16 6-20-6-16 6z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M40 28v42M60 34v42" stroke-width="4"/>',
   ve:'<path d="M26 34l20 20M46 34L26 54" stroke-width="6"/><path d="M52 58l8 9 16-20" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
   mg:'<path d="M20 52c8-14 18-20 30-20s22 6 30 20c-8 14-18 20-30 20s-22-6-30-20z" fill="none" stroke-width="5"/><circle cx="50" cy="52" r="9" stroke="none"/>',
@@ -1190,7 +1190,7 @@ function bIcon(k,l,sz=40){const c=l>=2?'#ff3b30':'#c8f03c';return `<svg class="b
 const bIcons=(b,sz=26)=>Object.keys(b||{}).map(k=>`<span title="${esc(bName(k,b[k]))}">${bIcon(k,b[k],sz)}</span>`).join('');
 function coachById(id){if(S.teams[id])return coachOf(S.teams[id]);if(String(id).startsWith('pool:'))return coachPool().find(c=>c.name===String(id).slice(5))||null;return null}
 const cLink=(id,inner)=>profLink('c',id,inner);
-let CBSEL=null,CVW={sel:null,pick:null};
+let OFFMSG='',CBSEL=null,CVW={sel:null,pick:null};
 function viewCoachProf(id){const C=coachById(id);if(!C){VIEWP=null;return viewHome()}const T=S.teams[id],ks=Object.keys(C.b);const sel=ks.includes(CBSEL)?CBSEL:ks[0];
   const list=ks.map(k=>`<button type="button" class="cbl${k===sel?' on':''}" data-act="cbsel" data-k="${k}">${bIcon(k,C.b[k],34)}<span>${esc(bName(k,C.b[k]).toUpperCase())}</span></button>`).join('')+Array.from({length:CSLOTS-ks.length},()=>`<div class="cbl empty"><span class="cbe"></span><span>EMPTY SLOT</span></div>`).join('');
   const det=sel?`<div class="cbd"><div class="cbdh">${bIcon(sel,C.b[sel],86)}<div class="cbdt"><h2>${esc(bName(sel,C.b[sel]).toUpperCase())}</h2><span class="badge ${C.b[sel]>=2?'i':'c'}">${C.b[sel]>=2?'Elite':'Normal'}</span></div></div><div class="cbdl"></div>
@@ -1219,8 +1219,12 @@ function leaveP(p,T,ctx){if(ctx.won)return 0;const r=regRank(T),starter=T.starte
   let q=champs?0:.1+.3*r;if(dov(p)>=teamOvr(T)+3)q+=champs?.05:.15;if(!starter)q+=.25;
   if((p.tn||1)>=3&&champs)q*=.3;return clamp(q,0,.6)}
 const wantsOut=p=>!!(p&&p.wo===SYEAR());
+// Silver Tongue: a player who wants out can be talked into one more year (50% Normal, 90% Elite), one try a year,
+// and never two years running: if he was persuaded last year and wants out again, he leaves.
+const PRCH=[0,.5,.9],prBlocked=p=>p.prY===SYEAR()-1,canPersuade=(T,p)=>!!(T&&p&&wantsOut(p)&&cbl(T,'pr')>0&&!prBlocked(p)&&p.prT!==SYEAR());
+function persuade(T,p){if(!canPersuade(T,p))return null;p.prT=SYEAR();if(Math.random()<PRCH[cbl(T,'pr')]){p.wo=null;p.prY=SYEAR();p.pr1=SYEAR();return true}return false}
 // Winning raises a player's price: on a team that won an event this year he asks 20% more at re-signing.
-const askRe=p=>Math.round(salFor(eovr(p))*(wantsOut(p)?1.3:1)*(p.ttl===SYEAR()?1.2:1)/5000)*5000;
+const askRe=p=>Math.round(salFor(eovr(p))*(wantsOut(p)||p.pr1===SYEAR()?1.3:1)*(p.ttl===SYEAR()?1.2:1)/5000)*5000;
 // Rich AI teams can buy out a player with time left on his deal at another AI team, but only one who wants the move:
 // the buyer must be clearly stronger (3+ team overall) and his current team missed Champions or he has outgrown it.
 // The fee is steep: 1.5x what is left on his contract, at least $400k, and the seller must not need him for a title push.
@@ -1768,14 +1772,15 @@ function beginOffseason(){
    for(const T of Object.values(S.teams))for(const id of T.players){const p=S.players[id];if(p&&won.has(T.id))p.ttl=SYEAR();if(p&&p.con&&p.con.yrs<=0&&!p.trial&&Math.random()<leaveP(p,T,{won:won.has(T.id),champs:cht.has(T.id)}))p.wo=SYEAR()}}
   for(const T of Object.values(S.teams)){if(isHuman(T.id))continue;const avg=teamOvr(T);
     for(const id of T.players.slice()){const p=S.players[id];if(!p.con||p.con.yrs>0)continue;const ask=askRe(p);
-      if(!p.trial&&!wantsOut(p)&&ovr(p)>=avg-5&&payroll(T)-p.con.sal+ask<=budget(T))p.con={sal:ask,yrs:1+Math.floor(Math.random()*3)};else releaseAny(T.id,id)}}
+      if(!p.trial&&wantsOut(p)&&ovr(p)>=avg-2&&canPersuade(T,p)&&persuade(T,p)){const a2=askRe(p);if(payroll(T)-p.con.sal+a2<=budget(T)){p.con={sal:a2,yrs:1};continue}}
+      if(!p.trial&&!wantsOut(p)&&p.pr1!==SYEAR()&&ovr(p)>=avg-5&&payroll(T)-p.con.sal+ask<=budget(T))p.con={sal:ask,yrs:1+Math.floor(Math.random()*3)};else releaseAny(T.id,id)}}
   for(const T of Object.values(S.teams))for(const id of ((T.acad||{}).ids||[])){const p=S.players[id];if(p){p.acg=0}}
   for(const T of Object.values(S.teams))for(const m of MAPS)T.maps[m]=Math.round(T.maps[m]*.6*4)/4;
   S.off={step:1,dev,ret:rets,qret,v2:1,v3:1};S.off.patch=rotatePool();faDev();rookieClass();
 }
 const inAcadAny=p=>!!(p&&p.acad&&!p.team);
 function expiring(T){return T.players.filter(id=>{const c=S.players[id].con;return c&&c.yrs<=0})}
-function resign(tid,pid,yrs){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!p.con||p.con.yrs>0)return false;const ask=askRe(p);if(payroll(T)+ask>budget(T))return false;p.con={sal:ask,yrs:clamp(yrs,1,3)};return true}
+function resign(tid,pid,yrs){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!p.con||p.con.yrs>0||wantsOut(p))return false;if(p.pr1===SYEAR())yrs=1;const ask=askRe(p);if(payroll(T)+ask>budget(T))return false;p.con={sal:ask,yrs:clamp(yrs,1,3)};return true}
 
 // ---------- rookie classes ----------
 // Every offseason each region gets 10–15 new 16–18 year olds for next season: about half generated, the rest low-rated
@@ -2813,9 +2818,9 @@ function viewOffseason(){
       <div class="actions"><button class="pri" data-offstep="4">Next: contracts</button></div>`}
   else if(v===4){const ex=expiring(T);
     const rows=ex.map(id=>{const p=S.players[id],ask=askRe(p),fits=payroll(T)-p.con.sal+ask<=budget(T);
-      return `<tr><td class="pc">${pLink(id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}${wantsOut(p)?'<small class="sub" title="He wants a team that can push his career further. Re-signing him costs 30% more.">Wants a move</small>':''}</td><td>${esc(p.role)}</td><td class="n">${p.age}</td><td class="n">${dov(p)}</td><td class="n">${potG(p)}</td><td class="n">${money(p.con.sal)}</td><td class="n"><b>${money(ask)}</b></td><td class="ract">${[1,2,3].map(y=>`<button class="edit" data-resign="${id}:${y}" ${fits?'':'disabled'}>${y} yr</button>`).join('')}<button class="edit" data-rel="${id}">Release</button></td></tr>`}).join('');
+      return `<tr><td class="pc">${pLink(id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}${wantsOut(p)?'<small class="sub" title="He wants a team that can push his career further. He leaves in free agency unless your coach persuades him.">Wants a move</small>':p.pr1===SYEAR()?'<small class="sub" title="Persuaded to stay one more year. Only a 1-year deal, at 30% more.">Persuaded · 1 more year</small>':''}</td><td>${esc(p.role)}</td><td class="n">${p.age}</td><td class="n">${dov(p)}</td><td class="n">${potG(p)}</td><td class="n">${money(p.con.sal)}</td><td class="n"><b>${money(ask)}</b></td><td class="ract">${wantsOut(p)?(canPersuade(T,p)?`<button class="edit" data-act="persuade" data-pid="${id}">Persuade · ${Math.round(PRCH[cbl(T,'pr')]*100)}%</button>`:`<span class="note">${p.prT===SYEAR()?'Refused. Leaving':prBlocked(p)?'Persuaded last year. Leaving':'Leaving'} in free agency</span>`):(p.pr1===SYEAR()?[1]:[1,2,3]).map(y=>`<button class="edit" data-resign="${id}:${y}" ${fits?'':'disabled'}>${y} yr</button>`).join('')}<button class="edit" data-rel="${id}">Release</button></td></tr>`}).join('');
     const signed=T.players.filter(id=>!ex.includes(id)).map(id=>{const p=S.players[id];return `<span class="tag">${esc(p.name)} · ${money(p.con.sal)} · ${p.con.yrs} yr${p.con.yrs>1?'s':''} left</span>`}).join('');
-    body=`${cap}<p class="note">${ex.length?`${ex.length} contract${ex.length>1?'s':''} expired. Re-sign at the player's new asking salary, based on their new overall, or release them to free agency. Anyone left unsigned leaves when the season starts.`:'No contracts expired this year.'}</p>
+    body=`${cap}${OFFMSG?`<div class="banner" style="margin-bottom:10px">${esc(OFFMSG)}</div>`:''}<p class="note">${ex.length?`${ex.length} contract${ex.length>1?'s':''} expired. Re-sign at the player's new asking salary, based on their new overall, or release them to free agency. Anyone left unsigned leaves when the season starts.`:'No contracts expired this year.'}</p>
       ${ex.length?`<div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th>Role</th><th class="n">Age</th><th class="n">OVR</th><th class="n">POT</th><th class="n">Old salary</th><th class="n">Asks</th><th>Re-sign</th></tr></thead><tbody>${rows}</tbody></table></div></div>`:''}
       <div class="tags" style="margin:10px 0">${signed}</div><div class="actions"><button class="pri" data-offstep="5">Next: free agency</button></div>`}
   else if(v!==6){const pro=proFAs().sort((a,b)=>eovr(b)-eovr(a)).slice(0,12);
@@ -4011,7 +4016,7 @@ app.addEventListener('click',e=>{
   if(d.pick){if(!FAREADY)return;newGame(d.pick);S.tab='home';render();window.scrollTo(0,0);return}
   if(d.tab){if(!S)return;S.tab=d.tab;MSEL=null;MRET=null;VIEWP=null;PSTACK=[];render();window.scrollTo(0,0);return}
   if(d.mtab){MTAB=+d.mtab||0;render();return}
-  if(d.offstep&&S&&S.off){offStep(+d.offstep);save();render();return}
+  if(d.offstep&&S&&S.off){OFFMSG="";offStep(+d.offstep);save();render();return}
   if(d.resign&&S&&S.off){const [pid,y]=d.resign.split(':');resign(S.user,pid,+y);save();render();return}
   if(d.acl!=null&&d.acl!==''&&S&&S.user){setAcad(S.user,+d.acl);save();render();return}
   if(d.trg&&S&&S.user&&TRV){const [k,...r]=d.trg.split(':');const id=r.join(':');const L=k==='g'?TRV.give:TRV.get;const i=L.indexOf(id);if(i>=0)L.splice(i,1);else L.push(id);TRMSG='';render();return}
@@ -4132,6 +4137,7 @@ app.addEventListener('click',e=>{
   if(a==='agtstop'){S.agTrain=null;save();render();return}
   if(a==='agtok'){S.agDone=null;save();render();return}
   if(a==='cbsel'){CBSEL=d.k;render();return}
+  if(a==='persuade'&&S&&S.off&&S.user){const T=S.teams[S.user],p=S.players[d.pid];const r=persuade(T,p);if(r!=null){OFFMSG=r?`${p.name} agreed to stay one more year. Re-sign him on a 1-year deal.`:`${p.name} turned your coach down. He leaves in free agency.`;save();render()}return}
   if(a==='cvsel'){CVW.sel=d.k;CVW.pick=null;render();return}
   if(a==='cvnew'){CVW.sel='new';render();return}
   if(a==='cvpick'){CVW.sel='new';CVW.pick=d.k;render();return}
