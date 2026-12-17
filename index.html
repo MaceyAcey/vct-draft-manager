@@ -995,7 +995,7 @@ const importsOf=T=>T.players.filter(id=>isImport(S.players[id],T)).length;
 const faTeam=v=>{if(S&&S.rkUsed&&S.rkUsed[v])return'pro';const p=S.players[faId(v)];return p?(p.ret?'pro':p.team||p.acad||(p.t1?'pro':null)):null};
 function signFA(tid,v,starter=true){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid)||T.players.length>=ROSTERMAX)return false;if(fImp(f,T)&&importsOf(T)>=MAXIMP)return false;const fm=faMeta(f);if(capRoom(T)<fm.ask)return false;
   const id=faId(f.vid);const old=S.players[id];
-  if(old){old.team=tid;old.from=f.reg;if(!rzClean(old.rz).length)old.rz=faRz(f).slice()}else S.players[id]={id,team:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,rz:faRz(f).slice(),ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.dp!=null?{dp:f.dp}:{})};
+  if(old){old.team=tid;old.from=f.reg;if(!rzClean(old.rz).length)old.rz=faRz(f).slice()}else S.players[id]={id,team:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,rz:faRz(f).slice(),ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.arch?{arch:f.arch}:{}),...(f.dp!=null?{dp:f.dp}:{})};
   {const q=S.players[id];if(q.age==null){q.age=fm.age;q.pot=fm.pot}q.con={sal:fm.ask,yrs:2};q.t1=true;lockNew(q);charge(T,fm.ask);(q.hist=q.hist||[]).push([tid,hiL(),null,hiY()])}
   T.players.push(id);if(starter&&T.starters.length<5)T.starters.push(id);return true}
 const SYEAR=()=>(S&&S.season)||2027,SNUM=y=>(y||SYEAR())-2026,SLBL=y=>`Season ${SNUM(y)} · ${y||SYEAR()}`;
@@ -1041,7 +1041,7 @@ function scoutProspect(tid){const T=S.teams[tid],A=T.acad||(T.acad={lvl:0,ids:[]
 // Academy players are signed from the open qualifier free agents for a flat $40k slot each.
 function signAcad(tid,v){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid))return false;const A=acadOf(T);if(!A.lvl||A.ids.length>=ACSZ)return false;
   const fm=faMeta(f),id=faId(f.vid);const old=S.players[id];
-  if(old){old.team=null;old.acad=tid;old.from=f.reg;if(!rzClean(old.rz).length)old.rz=faRz(f).slice()}else S.players[id]={id,team:null,acad:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,rz:faRz(f).slice(),ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.dp!=null?{dp:f.dp}:{})};
+  if(old){old.team=null;old.acad=tid;old.from=f.reg;if(!rzClean(old.rz).length)old.rz=faRz(f).slice()}else S.players[id]={id,team:null,acad:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,rz:faRz(f).slice(),ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.arch?{arch:f.arch}:{}),...(f.dp!=null?{dp:f.dp}:{})};
   const q=S.players[id];if(q.age==null){q.age=fm.age;q.pot=fm.pot}q.con=null;q.acg=0;q.since=SYEAR();A.ids.push(id);logMove(tid,'acsign',q.name,null,null,id);return true}
 // Released tier 1 players can also take an academy offer if they're 23 or younger and 74 OVR or lower.
 const proAcOk=p=>!!p&&(p.age??24)<=23&&dovN(ovr(p))<=74;
@@ -1410,7 +1410,7 @@ function applyBase(S0){const B=BASEROS;if(!B||!B.teams)return;const byName={};fo
   for(const [tid,T] of Object.entries(S0.teams)){const L=B.teams[tid];if(!Array.isArray(L))continue;const ids=[];
     for(const e of L.slice(0,ROSTERMAX)){let pid=null;
       if(e&&typeof e.n==='string'&&byName[e.n])pid=byName[e.n];
-      else if(e&&typeof e.f==='string'){const fr=FAMAP.get(e.f);if(fr){pid=faId(fr.vid);const fm=faMeta(fr);if(!S0.players[pid])S0.players[pid]={age:fm.age,pot:fm.pot,id:pid,team:tid,name:fr.name,flag:fr.flag,fa:true,vid:fr.vid,tag:fr.tag,from:fr.reg,rz:faRz(fr).slice(),ev:fr.ev,role:fr.role,ag:fr.ag.slice(),aim:fr.aim,util:fr.util,iq:fr.iq,hsr:fr.hsr,ent:fr.ent,dmg:fr.dmg,clu:fr.clu,st:{m:0,k:0,d:0,a:0},t1:true,...(fr.bb?{bb:fr.bb.slice()}:{}),...(fr.dp!=null?{dp:fr.dp}:{})}}}
+      else if(e&&typeof e.f==='string'){const fr=FAMAP.get(e.f);if(fr){pid=faId(fr.vid);const fm=faMeta(fr);if(!S0.players[pid])S0.players[pid]={age:fm.age,pot:fm.pot,id:pid,team:tid,name:fr.name,flag:fr.flag,fa:true,vid:fr.vid,tag:fr.tag,from:fr.reg,rz:faRz(fr).slice(),ev:fr.ev,role:fr.role,ag:fr.ag.slice(),aim:fr.aim,util:fr.util,iq:fr.iq,hsr:fr.hsr,ent:fr.ent,dmg:fr.dmg,clu:fr.clu,st:{m:0,k:0,d:0,a:0},t1:true,...(fr.bb?{bb:fr.bb.slice()}:{}),...(fr.arch?{arch:fr.arch}:{}),...(fr.dp!=null?{dp:fr.dp}:{})}}}
       if(pid&&!used.has(pid)){used.add(pid);ids.push(pid)}}
     T.players=ids;T.starters=ids.slice(0,5)}
   for(const p of Object.values(S0.players)){if(used.has(p.id)){const T=Object.values(S0.teams).find(t=>t.players.includes(p.id));p.team=T.id;continue}
@@ -1767,7 +1767,9 @@ function beginOffseason(){
     // Breakout: a boom year at 23 or younger that he actually played well in also lifts his ceiling by 2.
     if(dt==='boom'&&yg&&pq>=.5&&rt!=null)p.dp=Math.min(99,p.dp+2);
     // Coach badges: Talent Developer (22 and under) and Stud Finder (academy players) add growth.
-    if(p.age<=22)d+=1.2*cbl(CT,'td');if(p.acad&&!p.team)d+=2.5*cbl(CT,'sf');
+    if(p.age<=22)d+=1.2*cbl(CT,'td');
+    // Late bloomers grow at half speed until 19, then get an extra point a year from 20 to 22.
+    if(p.arch==='late'){if(p.age<=19&&d>0)d*=.5;else if(p.age<=22)d+=1}if(p.acad&&!p.team)d+=2.5*cbl(CT,'sf');
     // One offseason can add at most 8 (20 and under), 6 (21-23) or 4 (older).
     d=Math.min(d,p.age<=20?8:yg?6:4);if(bench)d=Math.min(d,p.age<=20?3:2);
     // A boom year also closes part of the gap to potential (about 30% of it at 25 and under, 15% after), so high-potential
@@ -1829,7 +1831,7 @@ function expiring(T){return T.players.filter(id=>{const c=S.players[id].con;retu
 function resign(tid,pid,yrs){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!p.con||p.con.yrs>0||wantsOut(p))return false;if(p.pr1===SYEAR())yrs=1;const ask=askRe(p);if(payroll(T)+ask>budget(T))return false;p.con={sal:ask,yrs:clamp(yrs,1,3)};return true}
 
 // ---------- rookie classes ----------
-// Every offseason each region gets 10–15 new 16–18 year olds for next season: about half generated, the rest low-rated
+// Every offseason each region gets a class of 16–21 year olds for next season (8 to 18 players, by its hidden theme): about half generated, the rest low-rated
 // qualifier players brought back as teenagers with fresh ratings (the original entry leaves the pool). They join the free agent list.
 const RKROOT=['frost','nova','blaze','echo','drift','haze','lynx','vortex','zero','kai','ryu','sky','storm','ghost','viper','shade','flux','pulse','spark','rift','nox','jinx','yume','sora','hiro','akira','leo','max','neo','rex','zed','ash','koi','luna','nyx','orion','pixel','raven','sage','talon','volt','wisp','yuki','zen','kenji','milo','theo','nico','juno','axel','cruz','dante','enzo','felix','gabe','ivy','jace','kane','lucas','mako','noah','otto','remy','silas','toby','vico','wren','yago','zane','bran','cyx','dusk','ember','fang','grim','hawk','iris','jolt','kuro','lumi','mist','nero','onyx','prism','quake','reign','slate','tide','unix','vale','warp','xeno','yeti'];
 const RKREG={AM:['tito','rafa','gui','davi','caio','leon','mateo','kauã','pedro','vini','luk','bruh','chase','tyler','jayy','dre'],EM:['lukas','emil','arda','kerem','mert','olek','sasha','timo','jonas','hugo','enzo','matis','ilya','kirill','nils','kubi'],PA:['minseo','jun','hyuk','woo','jinny','haru','ren','sota','yuto','kenta','miguel','jao','bayu','ratu','arif','tama'],CN:['xiao','jie','haoyu','chen','lin','zhi','kang','ming','bai','yuan','tian','qing','feng','long','wen','shu']};
@@ -1850,28 +1852,48 @@ function metaApply(){const M=(BASEROS&&BASEROS.meta)||{},MW=(BASEROS&&BASEROS.ma
   for(const m of ALLMAPS){const L=metaOkList(M[m]);META[m]=L.length?L:JSON.parse(JSON.stringify(META0[m]||[]))}
   for(const m of ALLMAPS){METATOT[m]=(META[m]||[]).reduce((s,x)=>s+x[1],0)||1;const n={};for(const [c,w] of META[m]||[])for(const a of c)n[a]=(n[a]||0)+w;MAPFAV[m]=Object.keys(n).sort((a,b)=>n[b]-n[a]).slice(0,5)}
   for(const a in AGPOP)delete AGPOP[a];for(const m of MAPS)for(const [c,w] of META[m]||[])for(const a of c)AGPOP[a]=(AGPOP[a]||0)+w;if(typeof ACC!=='undefined')ACC.clear()}
-function rkAgents(r,role){const wpick=(pool,ex)=>{const c=pool.filter(a=>!ex.includes(a));const w=c.map(a=>Math.pow((AGPOP[a]||1)+5,1.2));let t=w.reduce((x,y)=>x+y,0)*r();for(let i=0;i<c.length;i++){t-=w[i];if(t<=0)return c[i]}return c[c.length-1]};
+function rkAgents(r,role,ex2=1.2){const wpick=(pool,ex)=>{const c=pool.filter(a=>!ex.includes(a));const w=c.map(a=>Math.pow((AGPOP[a]||1)+5,ex2));let t=w.reduce((x,y)=>x+y,0)*r();for(let i=0;i<c.length;i++){t-=w[i];if(t<=0)return c[i]}return c[c.length-1]};
   const ag=[];const main=role==='Flex'?[...AG.Initiator,...AG.Controller,...AG.Sentinel]:AG[role];
   while(ag.length<3)ag.push(wpick(main,ag));
   ag.push(wpick(r()<.25?ALLAG:main,ag));ag.push(wpick(r()<.25?ALLAG:main,ag));return ag}
-function rkRatings(r,role,q){const t=clamp(Math.round(60+(r()+r())/2*16+q),50,84);const fl={Duelist:{aim:3,ent:4,dmg:2,iq:-2,util:-3},Initiator:{util:3,iq:1,ent:-1},Controller:{util:3,iq:3,ent:-4,aim:-1},Sentinel:{clu:3,iq:2,ent:-3},Flex:{}}[role]||{};
-  const o={};for(const [k] of ATTRS)o[k]=Math.round(t+(fl[k]||0)+(r()-.5)*12);const sh=t-ovr(o);for(const [k] of ATTRS)o[k]=clamp(o[k]+sh,20,90);return o}
+function rkRatings(r,role,q,ar,age=17){const t=clamp(Math.round(60+(r()+r())/2*16+q+(age-17)*1.3+(ARCHT[ar]||0)),50,84);const fl={Duelist:{aim:3,ent:4,dmg:2,iq:-2,util:-3},Initiator:{util:3,iq:1,ent:-1},Controller:{util:3,iq:3,ent:-4,aim:-1},Sentinel:{clu:3,iq:2,ent:-3},Flex:{}}[role]||{},sh2=ARCHS[ar]||{};
+  const o={};for(const [k] of ATTRS)o[k]=Math.round(t+(fl[k]||0)+(sh2[k]||0)+(r()-.5)*12);const sh=t-ovr(o);for(const [k] of ATTRS)o[k]=clamp(o[k]+sh,20,90);return o}
 // Qualifier stats for a rookie, borrowed from real players in the region with a similar overall (with noise), nudged up for high potential.
 function rkStats(r,reg,o,pot){const like=FA.filter(f=>!f.rk&&f.rt!=null&&f.acs!=null&&f.maps>=4&&Math.abs(f.ovr-o)<=2);const reg2=like.filter(f=>f.reg===reg);const pool=reg2.length>=5?reg2:like;
   const b=pool.length?pool[Math.floor(r()*pool.length)]:{rt:.6+o*.006,acs:120+o*1.6,kd:.5+o*.008};const up=1+Math.max(0,pot-o-8)*.004,nz=()=>1+(r()-.5)*.08;
   return{maps:4+Math.floor(r()*22),rt:Math.round(b.rt*up*nz()*100)/100,acs:Math.round(b.acs*up*nz()*10)/10,kd:Math.round(b.kd*up*nz()*100)/100}}
+// Prospect archetypes shape a rookie's ratings, ceiling, boom/bust odds and growth curve.
+const ARCHN={aim:'Aim prodigy',tac:'Tactician',raw:'Raw talent',pol:'Polished',late:'Late bloomer'};
+const ARCHD={aim:'Mechanics well ahead of his game sense.',tac:'Reads the game and uses utility like a veteran; his aim is still catching up.',raw:'Low floor, very high ceiling. Big swings from year to year.',pol:'Older and close to finished: good now, not much higher to go.',late:'Develops slowly until about 20, then grows quickly.'};
+const ARCHS={aim:{aim:8,hsr:8,dmg:3,iq:-6,util:-6},tac:{iq:7,util:7,clu:3,aim:-6,hsr:-6}},ARCHT={raw:-5,pol:4,late:-2};
+const archOf=p=>p&&(p.arch||(p.vid!=null&&(FAMAP.get(String(p.vid))||{}).arch))||null;
+// Each region's class rolls a hidden theme every year. Nothing in the game names it; you find out by scouting the class.
+const RKTH=[['norm',24],['gold',8],['deep',20],['thin',14],['wave',22],['meta',12]];
 function rookieClass(){S.seed=S.seed||String(Math.floor(Math.random()*1e9));S.rookies=S.rookies||[];S.rkUsed=S.rkUsed||{};const y=SYEAR()+1;if(S.rookies.some(x=>x.rk===y))return;
-  const used=new Set([...Object.values(S.players).map(p=>p.name.toLowerCase()),...FA.map(f=>f.name.toLowerCase())]);
-  for(const reg of RK){const r=seeded('rk'+y+reg+(S.seed||''));const pool=(FAREG[reg]||[]).filter(f=>!f.rk).sort((a,b)=>a.ovr-b.ovr);const n=10+Math.floor(r()*6);const q=(r()+r()+r()-1.5)*7,gem=clamp(.1+q/50,.02,.25);S.rkQ=S.rkQ||{};S.rkQ[y+reg]=Math.round(q*10)/10;
+  const used=new Set([...Object.values(S.players).map(p=>p.name.toLowerCase()),...FA.map(f=>f.name.toLowerCase())]);S.rkTh=S.rkTh||{};
+  for(const reg of RK){const r=seeded('rk'+y+reg+(S.seed||''));const pool=(FAREG[reg]||[]).filter(f=>!f.rk).sort((a,b)=>a.ovr-b.ovr);
+    let tr=r()*100,th='norm';for(const [k,w] of RKTH){if((tr-=w)<=0){th=k;break}}
+    const n=th==='gold'?15+Math.floor(r()*4):th==='deep'?14+Math.floor(r()*4):th==='thin'?8+Math.floor(r()*3):10+Math.floor(r()*6);
+    let q=(r()+r()+r()-1.5)*7;q=th==='gold'?Math.max(q,0)+3:th==='thin'?Math.min(q,0)-3:q;const gem=th==='gold'?.3:th==='thin'?.02:clamp(.1+q/50,.02,.25);
+    // A role wave favours one role; a meta wave favours the roles and agents that are strongest in the current meta.
+    const mr=(()=>{const c={};for(const a in AGPOP)for(const R of ROLES)if((AG[R]||[]).includes(a))c[R]=(c[R]||0)+AGPOP[a];return Object.keys(c).sort((x,z)=>c[z]-c[x])[0]})();
+    const wr=th==='wave'?ROLES[Math.floor(r()*4)]:th==='meta'?mr:null;
+    S.rkQ=S.rkQ||{};S.rkQ[y+reg]=Math.round(q*10)/10;S.rkTh[y+reg]=wr?th+':'+wr:th;
     const tags=[...new Set(pool.map(f=>f.tag).filter(t=>t&&/^[A-Z0-9]{2,5}$/.test(t)&&/[A-Z]/.test(t)&&!Object.values(S.teams).some(T=>T.short.toUpperCase()===t)))],evs=[...new Set(pool.map(f=>f.ev))];const nRe=Math.round(n*(.35+r()*.25));
     const cut=(pool[Math.floor(pool.length*.4)]||{}).ovr||0;
     const low=pool.filter(f=>f.ovr<=cut&&!S.players[faId(f.vid)]&&!S.rkUsed[f.vid]);
-    for(let i=0;i<n;i++){const age=r()<.45?16:r()<.64?17:18;let row;
+    for(let i=0;i<n;i++){let row;
       const src=i<nRe&&low.length?low.splice(Math.floor(r()*low.length),1)[0]:null;
-      const role=src?src.role:r()<.08?'Flex':ROLES[Math.floor(r()*4)];
-      const at=rkRatings(r,role,q);const o=ovr(at);const pot=Math.max(o+5,potCap(o+4+r()*r()*22+(r()<gem?7:0)));
+      const role=src?src.role:wr&&r()<.55?wr:r()<.08?'Flex':ROLES[Math.floor(r()*4)];
+      const ka=r();const ar=ka<.35?null:ka<.48?'aim':ka<.61?'tac':ka<.74?'raw':ka<.87?'pol':'late';
+      // Ages 16-21: polished players come in older, raw talents and late bloomers young.
+      const ka2=r();const age=ar==='pol'?19+Math.floor(r()*3):ar==='raw'?16+(r()<.5?0:1):ar==='late'?16+Math.floor(r()*3):ka2<.28?16:ka2<.54?17:ka2<.74?18:ka2<.87?19:ka2<.96?20:21;
+      const at=rkRatings(r,role,q,ar,age);const o=ovr(at);
+      let pot=ar==='pol'?o+2+Math.round(r()*5):Math.max(o+5,potCap(o+4+r()*r()*22+(r()<gem?7:0)+(ar==='raw'?6:ar==='late'?3:0)-Math.max(0,age-17)*2));
+      if(th==='deep')pot=Math.max(pot,Math.min(o+10,potCap(o+10)));pot=Math.round(pot);
       if(src)S.rkUsed[src.vid]=y;
-      row={vid:'rk'+y+'_'+reg+i,name:src?src.name:rkName(r,reg,used),flag:src&&src.flag&&src.flag!=='un'?src.flag:(ACFL[reg]||['us'])[Math.floor(r()*(ACFL[reg]||['us']).length)],tag:src&&src.tag?src.tag:(tags.length?tags[Math.floor(r()*tags.length)]:'FA'),reg,ev:src?src.ev:(evs[Math.floor(r()*evs.length)]||'rk'+y),role,ag:src?src.ag.slice(0,5):rkAgents(r,role),...rkStats(r,reg,o,pot),...at,rk:y,rkA:age,rkP:pot,re:src?src.vid:null};
+      const vid='rk'+y+'_'+reg+i;let bb=null;if(ar==='raw'||ar==='pol'){const [b0,,u0]=devPct({vid});const b=clamp(b0+(ar==='raw'?10:-5),3,40),u=clamp(u0+(ar==='raw'?8:-5),2,40);bb=[b,100-b-u,u]}
+      row={vid,name:src?src.name:rkName(r,reg,used),flag:src&&src.flag&&src.flag!=='un'?src.flag:(ACFL[reg]||['us'])[Math.floor(r()*(ACFL[reg]||['us']).length)],tag:src&&src.tag?src.tag:(tags.length?tags[Math.floor(r()*tags.length)]:'FA'),reg,ev:src?src.ev:(evs[Math.floor(r()*evs.length)]||'rk'+y),role,ag:src?src.ag.slice(0,5):rkAgents(r,role,th==='meta'?2.2:1.2),...rkStats(r,reg,o,pot),...at,rk:y,rkA:age,rkP:pot,re:src?src.vid:null,...(ar?{arch:ar}:{}),...(bb?{bb}:{})};
       if(row.ag.length<5)for(const a of rkAgents(r,role)){if(row.ag.length>=5)break;if(!row.ag.includes(a))row.ag.push(a)}
       S.rookies.push(row)}}
   injectRookies(S)}
@@ -1890,7 +1912,7 @@ function faApplyDev(s){const fad=(s&&s.fad)||{};for(const f of FA){if(f.rk)conti
 function faDev(){S.fad=S.fad||{};const y=SYEAR();
   for(const f of FA){if(faTeam(f.vid)||S.players[faId(f.vid)])continue;const m=faMeta(f),a=m.age,gap=Math.max(0,(m.pot||f.ovr)-f.ovr),r=seeded('fd'+f.vid+y),q=r();
     let d=(a<=19?1.5:a<=21?1.2:a<=23?.7:a<=25?.3:a<=27?0:a<=30?-.7:-1.2)+(r()-.5);
-    if(q<.15)d+=1+gap*.35;else if(q>.88)d=Math.min(d,0)-r()*.5;if(d>0)d=Math.min(d,gap+.4);
+    if(q<.15)d+=1+gap*.35;else if(q>.88)d=Math.min(d,0)-r()*.5;if(f.arch==='late'){if(a<=19&&d>0)d*=.5;else if(a<=22)d+=1}if(d>0)d=Math.min(d,gap+.4);
     const n=Math.floor(d)+(r()<d-Math.floor(d)?1:0);if(!n)continue;
     if(f.rk){const x=(S.rookies||[]).find(z=>z.vid===f.vid);for(const [k] of ATTRS)if(f[k]!=null){f[k]=clamp(f[k]+n,20,95);if(x&&x[k]!=null)x[k]=f[k]}f.ovr=ovr(f);continue}
     S.fad[f.vid]=(S.fad[f.vid]||0)+n}
@@ -3159,7 +3181,7 @@ function viewPlayerProf(pid){
   const logH=log.length?log.map(x=>{const tid=p.team&&(x.m.ta===p.team||x.m.tb===p.team)?p.team:x.m.ta;const opp=x.m.ta===tid?x.m.tb:x.m.ta;const won=x.m.res.w===tid;
     return `<button type="button" class="prr" data-match="${esc(x.ev.id)}|${esc(x.k)}"><span class="res ${won?'w':'l'}">${won?'W':'L'}</span><span class="pvs">vs ${mini(opp)}${esc(S.teams[opp].short)}</span><span class="pla">${x.ag.map(agIcon).join('')}</span><b>${x.K}/${x.D}/${x.A}</b><small>${Math.round(x.acs)} ACS</small></button>`}).join(''):'<p class="note" style="margin:0">No matches yet.</p>';
   return `<div class="phero" style="--ca:${T?tglow(T.id):'#5c4f94'}">${!(p.ag&&p.ag[0])?`<span class="pbig">${flag(p.flag)}</span>`:`<span class="pport">${agIcon(p.ag[0])}</span>`}
-    <div class="pwho"><small>${pfl(p)} ${esc(p.role)}${T?` · ${tLink(T.id,`${mini(T.id)}${esc(T.name)}`)}`:p.acad&&S.teams[p.acad]?` · ${tLink(p.acad,`${mini(p.acad)}${esc(S.teams[p.acad].short)} Academy`)}`:p.ret?` · Retired in ${p.ret}`:' · Free agent'}</small><h1>${esc(p.name)}</h1><p>${p.t1?(p.rookie?'Tier 1 player · academy graduate':'Tier 1 player · signed from the open qualifiers'):p.fa?'Open qualifier player':p.trial?'Trialist':p.acad?`Academy prospect since ${p.since||SYEAR()}`:p.rookie?'Academy graduate':'Partner team player'}</p><p class="pmeta">${resOf(p).length?`<span title="Counts as a local in these regions and as an import everywhere else">Residency <b>${esc(rzTxt(resOf(p)))}</b></span>`:''}${p.age!=null?`<span>Age <b>${p.age}</b></span><span>Potential <b>${potG(p)}</b></span><span title="Chance each offseason to boom (grow toward potential), develop normally, or bust">Boom / Avg / Bust <b>${devTxt(p)}</b></span>`:''}${p.con&&p.team?`<span>Contract <b>${money(p.con.sal)}</b> · ${p.con.yrs<=0?'expired':p.con.yrs+' yr'+(p.con.yrs>1?'s':'')+' left'}</span>`:p.team?'':p.ret?`<span>Retired after the ${p.ret} season</span>`:p.acad?`<span>Academy prospect · promotes at <b>${money(rookieSal(eovr(p)))}</b></span>`:`<span>Free agent · asks <b>${money(fwOpen()?fwAsk('p:'+pid,salFor(eovr(p))):salFor(eovr(p)))}</b></span>`}</p></div>
+    <div class="pwho"><small>${pfl(p)} ${esc(p.role)}${T?` · ${tLink(T.id,`${mini(T.id)}${esc(T.name)}`)}`:p.acad&&S.teams[p.acad]?` · ${tLink(p.acad,`${mini(p.acad)}${esc(S.teams[p.acad].short)} Academy`)}`:p.ret?` · Retired in ${p.ret}`:' · Free agent'}</small><h1>${esc(p.name)}</h1><p>${p.t1?(p.rookie?'Tier 1 player · academy graduate':'Tier 1 player · signed from the open qualifiers'):p.fa?'Open qualifier player':p.trial?'Trialist':p.acad?`Academy prospect since ${p.since||SYEAR()}`:p.rookie?'Academy graduate':'Partner team player'}</p><p class="pmeta">${archOf(p)?`<span title="${esc(ARCHD[archOf(p)])}">Prospect type <b>${ARCHN[archOf(p)]}</b></span>`:''}${resOf(p).length?`<span title="Counts as a local in these regions and as an import everywhere else">Residency <b>${esc(rzTxt(resOf(p)))}</b></span>`:''}${p.age!=null?`<span>Age <b>${p.age}</b></span><span>Potential <b>${potG(p)}</b></span><span title="Chance each offseason to boom (grow toward potential), develop normally, or bust">Boom / Avg / Bust <b>${devTxt(p)}</b></span>`:''}${p.con&&p.team?`<span>Contract <b>${money(p.con.sal)}</b> · ${p.con.yrs<=0?'expired':p.con.yrs+' yr'+(p.con.yrs>1?'s':'')+' left'}</span>`:p.team?'':p.ret?`<span>Retired after the ${p.ret} season</span>`:p.acad?`<span>Academy prospect · promotes at <b>${money(rookieSal(eovr(p)))}</b></span>`:`<span>Free agent · asks <b>${money(fwOpen()?fwAsk('p:'+pid,salFor(eovr(p))):salFor(eovr(p)))}</b></span>`}</p></div>
     <div class="povr"><span>Overall</span><b>${dov(p)}</b></div></div>
   ${!T&&!p.acad&&fwOpen()&&fwCand('p:'+pid)?offPanel('p:'+pid,proAct(pid,1)):''}
   <div class="pgrid"><div><h3 class="mlbl">Attributes</h3><div class="panel">${ATTRS.map(([k,n])=>attr(n,dat(p,k))).join('')}<div class="pool"><span>Agent pool</span>${p.ag.map(agIcon).join('')}</div></div></div>
@@ -3200,7 +3222,7 @@ function viewFAProf(vid){
   const T=S.teams[S.user];const imp=T&&fImp(f,T);
   const attr=(n,v)=>`<div class="pat"><span>${n}</span><div class="bar"><i style="width:${clamp((v-20)/77*100,0,100)}%"></i></div><b>${v}</b></div>`;
   return `<div class="phero" style="--ca:#5c4f94">${f.ag&&f.ag[0]?`<span class="pport">${agIcon(f.ag[0])}</span>`:`<span class="pbig">${flag(f.flag)}</span>`}
-    <div class="pwho"><small>${flag(f.flag)} ${esc(f.role)} · Free agent${f.tag?' · '+esc(f.tag):''}</small><h1>${esc(f.name)}</h1><p>${esc(evName(f.ev))}${' · '+tierTxt(f.ev)}${f.vct26?' · Played VCT 2026':''}${imp?' · Import for your team':''}</p><p class="pmeta">${(m=>`<span>Age <b>${m.age}</b></span><span>Potential <b>${potG(f)}</b></span><span title="Chance each offseason to boom (grow toward potential), develop normally, or bust">Boom / Avg / Bust <b>${devTxt(f)}</b></span><span>Asks <b>${money(fwOpen()?fwAsk('f:'+f.vid,m.ask):m.ask)}</b></span>`)(faMeta(f))}</p></div>
+    <div class="pwho"><small>${flag(f.flag)} ${esc(f.role)} · Free agent${f.tag?' · '+esc(f.tag):''}</small><h1>${esc(f.name)}</h1><p>${esc(evName(f.ev))}${' · '+tierTxt(f.ev)}${f.vct26?' · Played VCT 2026':''}${imp?' · Import for your team':''}</p><p class="pmeta">${archOf(f)?`<span title="${esc(ARCHD[archOf(f)])}">Prospect type <b>${ARCHN[archOf(f)]}</b></span>`:''}${(m=>`<span>Age <b>${m.age}</b></span><span>Potential <b>${potG(f)}</b></span><span title="Chance each offseason to boom (grow toward potential), develop normally, or bust">Boom / Avg / Bust <b>${devTxt(f)}</b></span><span>Asks <b>${money(fwOpen()?fwAsk('f:'+f.vid,m.ask):m.ask)}</b></span>`)(faMeta(f))}</p></div>
     <div class="povr"><span>Overall</span><b>${dov(f)}</b></div></div>
   ${!faTeam(f.vid)&&fwOpen()&&fwCand('f:'+f.vid)?offPanel('f:'+f.vid,faAct(f,1)):`<div class="row" style="margin:0 0 6px">${faAct(f)}</div>`}
   <div class="pgrid"><div><h3 class="mlbl">Attributes</h3><div class="panel">${ATTRS.map(([k,n])=>attr(n,dat(f,k))).join('')}</div></div>
