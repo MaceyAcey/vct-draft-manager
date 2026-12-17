@@ -1773,6 +1773,7 @@ function beginOffseason(){
   for(const T of Object.values(S.teams))for(const m of MAPS)T.maps[m]=Math.round(T.maps[m]*.6*4)/4;
   S.off={step:1,dev,ret:rets,qret,v2:1,v3:1};S.off.patch=rotatePool();faDev();rookieClass();
 }
+const inAcadAny=p=>!!(p&&p.acad&&!p.team);
 function expiring(T){return T.players.filter(id=>{const c=S.players[id].con;return c&&c.yrs<=0})}
 function resign(tid,pid,yrs){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!p.con||p.con.yrs>0)return false;const ask=askRe(p);if(payroll(T)+ask>budget(T))return false;p.con={sal:ask,yrs:clamp(yrs,1,3)};return true}
 
@@ -2037,6 +2038,7 @@ function tradeEval(a,b,give,get,mA,mB,fair){const A=S.teams[a],B=S.teams[b];cons
   give=give||[];get=get||[];mA=Math.max(0,Math.round(+mA||0));mB=Math.max(0,Math.round(+mB||0));
   if(!give.length&&!get.length&&!mA&&!mB){r.why='Add players or money to the deal.';return r}
   if(give.some(id=>!owns(A,id))||get.some(id=>!owns(B,id))){r.why='A player in this deal is no longer on that team.';return r}
+  {const xp=[...give,...get].map(id=>S.players[id]).find(p=>p&&p.con&&p.con.yrs<=0&&!inAcadAny(p));if(xp){r.why=`${xp.name}'s contract has expired. He can only be re-signed or let go to free agency, not traded.`;return r}}
   {const lp=[...give,...get].map(id=>S.players[id]).find(isLocked);if(lp){r.why=`${lp.name} only just joined ${S.teams[lp.team]?S.teams[lp.team].short:'the team'}. ${lockTxt(lp)}.`;return r}}
   const na=A.players.length-give.filter(id=>!inAcad(A,id)).length+get.length,nb=B.players.length-get.filter(id=>!inAcad(B,id)).length+give.length;
   const lowOk=T=>MODE==='solo';if((na<5&&!lowOk(A))||(nb<5&&!lowOk(B))){r.why=`${na<5&&!lowOk(A)?A.short:B.short} would have fewer than 5 players.`;return r}
