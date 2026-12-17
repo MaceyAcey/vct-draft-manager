@@ -2976,7 +2976,7 @@ function viewNews(){newsScan();const T=S.teams[S.user],all=(S.news||[]).slice();
 function renderGame(){
   const T=S.teams[S.user],P=PH[S.phase];
   const L=MODE==='league';
-  const mine=[['home','Match day','home'],['roster','Team','roster'],['fa','Free agents','fa'],['trades',`Trades${MODE==='solo'&&(pruneOffers(),S.offers||[]).length?` <i class="nbc">${S.offers.length}</i>`:''}`,'trades'],['maps','Maps and agents','maps'],['coach','Coach','coach']];
+  const mine=[['home','Match day','home'],['roster','Team','roster'],['fa','Free agents','fa'],['trades',`Trades${MODE==='solo'&&(pruneOffers(),S.offers||[]).length?` <i class="nbc">${S.offers.length}</i>`:''}`,'trades'],['maps','Comps','maps'],['coach','Coach','coach']];
   const circ=[['news',`News${newsUnread()&&S.tab!=='news'?` <i class="nbc">${Math.min(99,newsUnread())}</i>`:''}`,'news'],['event','Event','event'],['season','Season','season'],['teams','Teams','teams'],['rosters','Roster','plist'],['transactions','Transactions','tx'],['stats','Stats','stats'],['history','History','history']];
   const all=(T?mine:[]).concat(circ,L?[['league','League','league']]:[]);
   if(!all.some(t=>t[0]===S.tab))S.tab=all[0][0];
