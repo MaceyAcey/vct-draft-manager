@@ -309,7 +309,14 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .hrc .hmvp{background:rgba(0,0,0,.25)}.hrc .hmvp em{color:var(--mute)}
 .hcabp{display:grid;gap:0;padding:6px 14px;max-height:372px;overflow-y:auto;align-content:start;scrollbar-width:thin;scrollbar-color:#3a3a40 transparent}.hcabp::-webkit-scrollbar{width:6px}.hcabp::-webkit-scrollbar-thumb{background:#3a3a40;border-radius:6px}.hcr{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.hcr:last-child{border:0}.hcn{width:18px;color:var(--mute);font-size:12px;font-weight:700;text-align:right}.hct{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .htr{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--card2);color:#cfd4e3;white-space:nowrap}.htr.c{background:rgba(242,193,78,.16);color:#ffcf6b}.htr.m{background:rgba(215,243,74,.12);color:var(--acc)}
-.cbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:14px}.cbs{border:1px solid #2a2a30;border-radius:12px;padding:12px;background:#17171b;display:flex;flex-direction:column;gap:8px}.cbs.el{border-color:var(--acc);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 30%,transparent)}.cbs.empty{border-style:dashed;opacity:.9}.cbs .note{margin:0}.cbh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:14px}.cbs{border:1px solid #2a2a30;border-radius:12px;padding:12px;background:#17171b;display:flex;flex-direction:column;gap:8px}.cbs.el{border-color:#ff3b30aa;box-shadow:inset 0 0 0 1px #ff3b3033}.cbs.empty{border-style:dashed;opacity:.9}.cbs .note{margin:0}.cbh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bico{display:inline-block;vertical-align:middle;flex:none}.ccb{display:inline-flex;gap:3px;align-items:center;flex-wrap:wrap}
+.ccard{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 6px;padding:10px 14px;border:1px solid #2a2a30;border-radius:12px;background:#17171b}.ccard .ccb{margin-left:auto}
+.cbwrap{display:grid;grid-template-columns:minmax(220px,340px) 1fr;gap:0;border:1px solid #2a2a30;border-radius:14px;overflow:hidden;background:#0d0d10}@media(max-width:720px){.cbwrap{grid-template-columns:1fr}}
+.cblist{display:flex;flex-direction:column;border-right:1px solid #2a2a30;background:#0a0a0c}.cbl{display:flex;align-items:center;gap:12px;padding:10px 14px;border:0;border-bottom:1px solid #1d1d22;background:none;color:#e9e9ec;font:700 14px Archivo,sans-serif;letter-spacing:.03em;text-align:left;cursor:pointer}
+.cbl:hover{background:#16161a}.cbl.on{background:linear-gradient(90deg,#3a3a42,#2a2a30);color:#fff}.cbl.empty{color:#5f5f66;cursor:default}.cbe{width:34px;height:37px;border:2px dashed #3a3a40;border-radius:6px 6px 16px 16px}
+.cbd{padding:22px 26px;background:radial-gradient(120% 90% at 80% 0%,#1b1b2e 0%,#0d0d10 60%)}.cbdh{display:flex;align-items:center;gap:18px}.cbdt h2{margin:0 0 6px;font-size:26px;letter-spacing:.02em}.cbdl{height:2px;margin:18px 0;background:linear-gradient(90deg,transparent,#d9d9de,transparent)}
+.cbd p{font-size:16px;line-height:1.5;margin:0 0 10px}.cbd .cbfx{font-weight:700;color:#fff}
 /* Standard dropdown: give every new <select> class="dd" */
 .dd{appearance:none;-webkit-appearance:none;min-height:38px;height:38px;font-size:13px;font-weight:700;padding:6px 34px 6px 12px;border-radius:9px;border:1px solid var(--line);background:var(--card2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c9cdd8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;color:var(--ink);cursor:pointer;transition:border-color .15s}.dd:hover{border-color:#3a3a40}.dd option{background:var(--card2);color:var(--ink);font-weight:500}
 .mtab .tg{vertical-align:middle}.pnr{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}.impm{font-style:normal;font-size:9px;font-weight:700;letter-spacing:.04em;color:#ffcf6b;background:rgba(242,193,78,.14);border-radius:4px;padding:1px 4px;margin-left:4px;vertical-align:1px}.pcard .impm{background:rgba(0,0,0,.4)}.pcard .tag.imp{color:#ffcf6b;border-color:rgba(242,193,78,.35);background:rgba(242,193,78,.1)}
@@ -1142,6 +1149,42 @@ function aiCoachBuys(){for(const T of Object.values(S.teams)){if(isHuman(T.id))c
   const C=coachOf(T),r=Math.random();const own=Object.keys(C.b),open=own.length<CSLOTS;const k=open&&(r<.6||!own.some(x=>C.b[x]<2))?BKEYS.filter(x=>!C.b[x]).sort(()=>Math.random()-.5)[0]:own.filter(x=>C.b[x]<2).sort(()=>Math.random()-.5)[0];
   if(!k)break;const cost=cbCost(T,k);if(cost==null||capRoom(T)<cost+300000)break;cbBuy(T.id,k)}}}
 
+
+// Exact effect per tier (Normal, Elite), shown on coach profiles.
+const BFX={cd:['Aim and headshot training gains are 70% more likely.','Aim and headshot training gains are 140% more likely.'],
+  ma:['Each practice session adds 0.12 more map rating.','Each practice session adds 0.24 more map rating.'],
+  ve:['+0.8 strength on maps your team picks.','+1.6 strength on maps your team picks.'],
+  mg:['Countering their game plan is worth +1 more strength (2.5 total).','Countering their game plan is worth +2 more strength (3.5 total).'],
+  td:['Players 22 and under grow +0.6 more each offseason.','Players 22 and under grow +1.2 more each offseason.'],
+  pe:['Players 28 and older decline 20% slower.','Players 28 and older decline 40% slower.'],
+  vm:['Chemistry builds 60% faster after matches, and roster moves cost 30% less of it.','Chemistry builds 120% faster after matches, and roster moves cost 60% less of it.'],
+  sg:['Agent training takes 2 fewer matches, and new agents swing 30% less.','Agent training takes 4 fewer matches, and new agents swing 60% less.'],
+  pc:['Boom chance +3%, bust chance -3% for every player.','Boom chance +6%, bust chance -6% for every player.'],
+  sf:['Academy players grow +0.7 more each offseason.','Academy players grow +1.4 more each offseason.']};
+// Badge art: a dark shield with a lime (Normal) or red (Elite) rim and glyph.
+const BGLYPH={cd:'<circle cx="50" cy="52" r="20" fill="none" stroke-width="5"/><path d="M50 22v14M50 68v14M20 52h14M66 52h14" stroke-width="7"/><circle cx="50" cy="52" r="4.5" stroke="none"/>',
+  ma:'<path d="M24 34l16-6 20 6 16-6v42l-16 6-20-6-16 6z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M40 28v42M60 34v42" stroke-width="4"/>',
+  ve:'<path d="M26 34l20 20M46 34L26 54" stroke-width="6"/><path d="M52 58l8 9 16-20" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
+  mg:'<path d="M20 52c8-14 18-20 30-20s22 6 30 20c-8 14-18 20-30 20s-22-6-30-20z" fill="none" stroke-width="5"/><circle cx="50" cy="52" r="9" stroke="none"/>',
+  td:'<path d="M50 80V48" stroke-width="5"/><path d="M50 52c-2-12-12-18-24-16 2 12 12 18 24 16zM50 46c2-14 12-20 26-18-2 14-12 20-26 18z" stroke="none"/>',
+  pe:'<path d="M32 26h36M32 78h36M36 26c0 16 28 16 28 26S36 62 36 78M64 26c0 16-28 16-28 26s28 10 28 26" fill="none" stroke-width="5"/><path d="M42 74h16l-8-8z" stroke="none"/>',
+  vm:'<circle cx="50" cy="52" r="24" fill="none" stroke-width="5"/><circle cx="41" cy="46" r="3.5" stroke="none"/><circle cx="59" cy="46" r="3.5" stroke="none"/><path d="M38 58c6 8 18 8 24 0" fill="none" stroke-width="5" stroke-linecap="round"/>',
+  sg:'<path d="M50 36c-8-6-18-7-28-5v40c10-2 20-1 28 5 8-6 18-7 28-5V31c-10-2-20-1-28 5z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M50 36v40" stroke-width="4"/>',
+  pc:'<path d="M20 54h14l6-16 10 32 8-22 5 6h17" fill="none" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>',
+  sf:'<circle cx="45" cy="47" r="17" fill="none" stroke-width="5"/><path d="M57 59l16 16" stroke-width="7" stroke-linecap="round"/><path d="M45 37l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6-4.5-4 6-1z" stroke="none"/>'};
+function bIcon(k,l,sz=40){const c=l>=2?'#ff3b30':'#c8f03c';return `<svg class="bico" width="${sz}" height="${Math.round(sz*1.1)}" viewBox="0 0 100 110" aria-label="${esc(bName(k,l))}" role="img"><defs><linearGradient id="bg${k}${l}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c1f"/><stop offset="1" stop-color="#0e0e10"/></linearGradient></defs><path d="M50 6c-14 6-28 8-42 8 0 44 8 70 42 90 34-20 42-46 42-90-14 0-28-2-42-8z" fill="url(#bg${k}${l})" stroke="${c}" stroke-width="4"/><g fill="${c}" stroke="${c}" transform="translate(0 2)">${BGLYPH[k]||''}</g></svg>`}
+const bIcons=(b,sz=26)=>Object.keys(b||{}).map(k=>`<span title="${esc(bName(k,b[k]))}">${bIcon(k,b[k],sz)}</span>`).join('');
+function coachById(id){if(S.teams[id])return coachOf(S.teams[id]);if(String(id).startsWith('pool:'))return coachPool().find(c=>c.name===String(id).slice(5))||null;return null}
+const cLink=(id,inner)=>profLink('c',id,inner);
+let CBSEL=null;
+function viewCoachProf(id){const C=coachById(id);if(!C){VIEWP=null;return viewHome()}const T=S.teams[id],ks=Object.keys(C.b);const sel=ks.includes(CBSEL)?CBSEL:ks[0];
+  const list=ks.map(k=>`<button type="button" class="cbl${k===sel?' on':''}" data-act="cbsel" data-k="${k}">${bIcon(k,C.b[k],34)}<span>${esc(bName(k,C.b[k]).toUpperCase())}</span></button>`).join('')+Array.from({length:CSLOTS-ks.length},()=>`<div class="cbl empty"><span class="cbe"></span><span>EMPTY SLOT</span></div>`).join('');
+  const det=sel?`<div class="cbd"><div class="cbdh">${bIcon(sel,C.b[sel],86)}<div class="cbdt"><h2>${esc(bName(sel,C.b[sel]).toUpperCase())}</h2><span class="badge ${C.b[sel]>=2?'i':'c'}">${C.b[sel]>=2?'Elite':'Normal'}</span></div></div><div class="cbdl"></div>
+    <p>${esc(BADGES[sel][1])}</p><p class="cbfx">${esc(BFX[sel][C.b[sel]>=2?1:0])}</p>${C.b[sel]<2?`<p class="note">Elite: ${esc(BFX[sel][1])}</p>`:''}</div>`:`<div class="cbd"><p class="note">This coach has no badges yet.</p></div>`;
+  const sal=30000+Object.values(C.b).reduce((x,l)=>x+l*15000,0);
+  return `<div class="phero" style="--ca:${T?tglow(T.id):'#3a3a40'}">${T?`<span class="lgw">${chip(T,'xl')}</span>`:''}<div class="pwho"><small>Head coach${T?' · '+esc(T.short):' · Coach market'}</small><h1>${flag(C.flag)} ${esc(C.name)}</h1><p>${T?tLink(T.id,esc(T.name)):'Free agent coach'} · Salary ${money(sal)} · ${ks.length} of ${CSLOTS} badges${T&&T.id===S.user?` · <button class="linkb" data-tab="coach">Manage badges</button>`:''}</p></div></div>
+  <h3 class="mlbl">Badges</h3><div class="cbwrap"><div class="cblist">${list}</div>${det}</div>`}
+const coachCard=T=>{const C=coachOf(T);return `<div class="ccard">${cLink(T.id,`<span class="mpn">${flag(C.flag)}<b>${esc(C.name)}</b></span>`)}<small class="note">Head coach</small><span class="ccb">${bIcons(C.b,24)||'<span class="note">No badges</span>'}</span></div>`};
 // Wealth: how far a team's budget is above the yearly allowance (0 = just the allowance, 1 = double).
 const wealth=T=>clamp((budget(T)-CAP)/CAP,0,1.5);
 // Moving on: when a contract runs out, a player only wants a new team for career reasons.
@@ -2980,6 +3023,7 @@ function viewTeamProf(tid){
   const maps=MAPS.map(m=>`<div class="pmap"><span>${m}</span><div class="bar"><i style="width:${(T.maps[m]+3)/7*100}%"></i></div><b class="${T.maps[m]>=0?'w':'l'}">${fmt(T.maps[m])}</b></div>`).join('');
   return `<div class="phero" style="--ca:${tglow(tid)}"><span class="lgw">${chip(T,'xl')}</span><div class="pwho"><small>${esc(REG[T.reg])} · ${esc(T.short)}</small><h1>${esc(T.name)}</h1><p>${tid===S.user?'Your team':isHuman(tid)?'Managed by a friend':'AI managed'}${T.style?` · plays ${esc(T.style)}`:''}</p></div></div>
   <div class="ptiles">${tiles}</div>
+  ${coachCard(T)}
   <h3 class="mlbl">Roster</h3>
   <div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th>Residency</th><th>Role</th><th>Agents</th><th class="n">OVR</th>${ATTRS.map(([k,n,a])=>`<th class="n" title="${n}">${a}</th>`).join('')}<th class="n">Maps</th><th class="n">R</th><th class="n">ACS</th><th class="n">K:D</th></tr></thead><tbody>${rows}</tbody></table></div></div>
   ${teamMovesHtml(T)}
@@ -3115,7 +3159,7 @@ function viewTeams(){
   <div class="pills">${[['ovr','OVR'],['pts','Points'],['wins','Wins'],['rt','Avg R'],['str','Strength']].map(([k,n])=>`<button data-tvsort="${k}" class="${TVW.sort===k?'on':''}">${n}</button>`).join('')}</div></div></div>
   <div class="tgrid pickg">${cards}</div>`;
 }
-function viewProfile(){return `<div class="row" style="margin-bottom:14px"><button data-act="pback">← Back</button></div>`+(VIEWP.k==='t'?viewTeamProf(VIEWP.id):VIEWP.k==='f'?viewFAProf(VIEWP.id):viewPlayerProf(VIEWP.id))}
+function viewProfile(){return `<div class="row" style="margin-bottom:14px"><button data-act="pback">← Back</button></div>`+(VIEWP.k==='t'?viewTeamProf(VIEWP.id):VIEWP.k==='c'?viewCoachProf(VIEWP.id):VIEWP.k==='f'?viewFAProf(VIEWP.id):viewPlayerProf(VIEWP.id))}
 // MRET: the tab to return to when a match was opened from somewhere other than the Event tab (Match day).
 let MRETY=0,MRET=null,MSEL=null,MTAB=0,MSUB='o',MKT='all',MRND=null;
 // Performance breakdown for one map, rebuilt the same way every time from the saved player lines (seeded), so saves stay small.
@@ -3349,6 +3393,7 @@ function viewRoster(){
     +Array.from({length:Math.max(0,5-T.players.length)},()=>`<tr class="open"><td class="stc"><span class="sel"></span></td><td colspan="20"><span class="note">Open slot</span> <button class="edit" data-tab="fa">Sign a free agent</button></td></tr>`).join('');
   return `<div class="phero" style="--ca:${tglow(T.id)}"><span class="lgw">${chip(T,'xl')}</span><div class="pwho"><small>${esc(REG[T.reg])} · ${esc(T.short)}</small><h1>Team</h1><p>Tick 5 starters. Changing the lineup costs some chemistry.</p></div>
     <div class="row">${MODE==='league'?`<span class="note" data-savenote>${saveNote()}</span>`:''}${T.players.length<5&&FA.length?'<button class="pri" data-act="autofill">Fill open slots for me</button>':''}<button data-tab="fa">Free agents</button></div></div>
+    ${coachCard(T)}
   ${T.players.length<5?`<div class="banner">You have ${5-T.players.length} open slot${5-T.players.length>1?'s':''}. Sign ${5-T.players.length>1?'players':'a player'} before your next match: you can't play or sim until you have 5.</div>`:''}
   <div class="ptiles">${tiles}</div>
   <div class="mteam" style="margin-top:12px"><div class="scroll"><table class="mtab rtab"><thead><tr><th class="stc">Start</th><th class="pc">Player</th><th>Role</th><th>Agents</th><th class="n">OVR</th><th class="n">Age</th><th class="n" title="Potential">POT</th><th class="n">Salary</th><th class="n" title="Contract years left">Yrs</th>${ATTRS.map(([k,n,a])=>`<th class="n" title="${n}">${a}</th>`).join('')}<th class="n">Maps</th><th class="n">R</th><th class="n">ACS</th><th class="n">K:D</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
@@ -3407,17 +3452,17 @@ const agentOpts=(sel,extra='')=>Object.keys(AG).map(r=>`<optgroup label="${r}">$
 
 function viewCoach(){const T=S.teams[S.user],C=coachOf(T),used=cbUsed(T),left=CBUYMAX-used,room=capRoom(T),off=!!(S.off||S.over),league=MODE==='league';
   const own=Object.keys(C.b);
-  const slot=k=>{const l=C.b[k],up=l<2?CB_ELITE:null;return `<div class="cbs${l>=2?' el':''}"><div class="cbh"><b>${esc(bName(k,l))}</b><span class="badge ${l>=2?'c':'i'}">${l>=2?'Elite':'Normal'}</span></div><p class="note">${esc(BADGES[k][1])}${l>=2?' Elite doubles the effect.':''}</p>
+  const slot=k=>{const l=C.b[k],up=l<2?CB_ELITE:null;return `<div class="cbs${l>=2?' el':''}"><div class="cbh"><span class="mpn">${bIcon(k,l,30)}<b>${esc(bName(k,l))}</b></span><span class="badge ${l>=2?'i':'c'}">${l>=2?'Elite':'Normal'}</span></div><p class="note">${esc(BADGES[k][1])}${l>=2?' Elite doubles the effect.':''}</p>
     <div class="row" style="gap:6px">${up&&!league?`<button class="edit" data-act="cbup" data-k="${k}" ${left<=0||room<up+15000?'disabled':''}>Make Elite · ${money(up)}</button>`:''}${league?'':`<button class="edit" data-act="cbdrop" data-k="${k}">Remove</button>`}</div></div>`};
   const free=BKEYS.filter(k=>!C.b[k]);
   const empty=i=>`<div class="cbs empty"><div class="cbh"><b>Empty slot</b></div>${league?'<p class="note">Open slot.</p>':`<div class="row" style="gap:6px;flex-wrap:wrap"><select id="cb_new_${i}" class="dd" aria-label="Badge to add">${free.map(k=>`<option value="${k}">${esc(BADGES[k][0])}</option>`).join('')}</select><button class="edit" data-act="cbadd" data-i="${i}" ${left<=0||room<CB_NEW+15000?'disabled':''}>Add · ${money(CB_NEW)}</button></div>`}</div>`;
   const slots=own.map(slot).join('')+Array.from({length:CSLOTS-own.length},(_,i)=>empty(i)).join('');
   const P=off?coachPool():[];
   const pool=off&&!league?`<h3 class="mlbl" style="margin-top:20px">Coach market</h3><p class="note">Between seasons you can hire a different head coach. Your current coach takes his place in the market, badges and all.</p>
-    <div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Coach</th><th>Badges</th><th class="n">Salary</th><th></th></tr></thead><tbody>${P.map((c,i)=>`<tr><td class="pc"><span class="mpn">${flag(c.flag)}<b>${esc(c.name)}</b></span></td><td>${Object.keys(c.b).map(k=>`<span class="tag">${esc(bName(k,c.b[k]))}</span>`).join(' ')||'<span class="note">No badges</span>'}</td><td class="n">${money(30000+Object.values(c.b).reduce((x,l)=>x+l*15000,0))}</td><td><button class="edit" data-act="chire" data-i="${i}">Hire</button></td></tr>`).join('')}</tbody></table></div></div>`:'';
-  const lg=Object.values(S.teams).filter(t=>t.reg===T.reg).map(t=>{const c=coachOf(t);return `<tr class="${t.id===T.id?'me':''}"><td class="pc">${tLink(t.id,`<span class="mpn">${mini(t.id)}<b>${esc(t.short)}</b></span>`)}</td><td><span class="mpn">${flag(c.flag)}<b>${esc(c.name)}</b></span></td><td>${Object.keys(c.b).map(k=>`<span class="tag">${esc(bName(k,c.b[k]))}</span>`).join(' ')}</td></tr>`}).join('');
+    <div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Coach</th><th>Badges</th><th class="n">Salary</th><th></th></tr></thead><tbody>${P.map((c,i)=>`<tr><td class="pc">${cLink('pool:'+c.name,`<span class="mpn">${flag(c.flag)}<b>${esc(c.name)}</b></span>`)}</td><td><span class="ccb">${bIcons(c.b,24)||'<span class="note">No badges</span>'}</span></td><td class="n">${money(30000+Object.values(c.b).reduce((x,l)=>x+l*15000,0))}</td><td><button class="edit" data-act="chire" data-i="${i}">Hire</button></td></tr>`).join('')}</tbody></table></div></div>`:'';
+  const lg=Object.values(S.teams).filter(t=>t.reg===T.reg).map(t=>{const c=coachOf(t);return `<tr class="${t.id===T.id?'me':''}"><td class="pc">${tLink(t.id,`<span class="mpn">${mini(t.id)}<b>${esc(t.short)}</b></span>`)}</td><td>${cLink(t.id,`<span class="mpn">${flag(c.flag)}<b>${esc(c.name)}</b></span>`)}</td><td><span class="ccb">${bIcons(c.b,24)}</span></td></tr>`}).join('');
   return `<h2>Coach</h2><p class="note" style="margin-top:-6px">Your head coach has ${CSLOTS} badge slots. Each badge is a specialization: Normal, or Elite for double the effect. Badges are paid from your budget, up to ${CBUYMAX} purchases a season, and the coach's salary grows ${money(15000)} a year for each Normal badge and ${money(30000)} for each Elite one.</p>
-  <div class="panel"><div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><span class="rlab">Head coach</span><h3 style="margin:4px 0 0"><span class="mpn">${flag(C.flag)}<b>${esc(C.name)}</b></span></h3></div>
+  <div class="panel"><div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><span class="rlab">Head coach</span><h3 style="margin:4px 0 0">${cLink(T.id,`<span class="mpn">${flag(C.flag)}<b>${esc(C.name)}</b></span>`)}</h3></div>
     <div class="note">Salary <b>${money(coachSal(T))}</b> · Purchases left ${off?'for next season':'this season'} <b>${left} of ${CBUYMAX}</b> · Budget room <b>${money(Math.max(0,room))}</b></div></div>
     <div class="cbgrid">${slots}</div></div>${pool}
   <h3 class="mlbl" style="margin-top:20px">Coaches in your region</h3><div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Team</th><th>Head coach</th><th>Badges</th></tr></thead><tbody>${lg}</tbody></table></div></div>`}
@@ -3899,7 +3944,7 @@ app.addEventListener('click',e=>{
   {const pk=e.target.closest('[data-pgk]');if(pk&&S){const k=pk.dataset.pgk;if(PGSEL.has(k)&&PGSEL.size>1)PGSEL.delete(k);else PGSEL.add(k);render();return}}
   {const fo=e.target.closest('[data-fwoff]');if(fo&&S){FWOFF=fo.dataset.fwoff;render();return}}
   if(e.target.closest('[data-act="cfwoff"]')&&e.target.closest('button')){FWOFF=null;render();return}
-  const pr=e.target.closest('[data-prof]');if(pr&&S){e.preventDefault();const [k,...r]=pr.dataset.prof.split(':');const id=r.join(':');if((k==='t'&&S.teams[id])||(k==='p'&&S.players[id])||(k==='f'&&FAMAP.has(id))){PSTACK.push({prof:VIEWP,msel:MSEL,tab:S.tab,y:window.scrollY||0});VIEWP={k,id};render();window.scrollTo(0,0)}return}
+  const pr=e.target.closest('[data-prof]');if(pr&&S){e.preventDefault();const [k,...r]=pr.dataset.prof.split(':');const id=r.join(':');if((k==='t'&&S.teams[id])||(k==='p'&&S.players[id])||(k==='f'&&FAMAP.has(id))||(k==='c'&&coachById(id))){if(k==='c')CBSEL=null;PSTACK.push({prof:VIEWP,msel:MSEL,tab:S.tab,y:window.scrollY||0});VIEWP={k,id};render();window.scrollTo(0,0)}return}
   const mc=e.target.closest('[data-match]');if(mc&&S){if(!MSEL)MRETY=VIEWP?0:window.scrollY||0;MRET=S.tab==='home'&&!VIEWP?'home':MSEL?MRET:null;VIEWP=null;const [ev,m]=mc.dataset.match.split('|');const E=S.events[ev],M=E&&E.m[m];if(M&&(M.res||(src(E,M.a)&&src(E,M.b)))){MSEL={ev,m};MTAB=0;S.tab='event';render();window.scrollTo(0,0)}return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.aedag){agPickTog(d.aedag,b);return}
@@ -4044,6 +4089,7 @@ app.addEventListener('click',e=>{
   if(a==='agtstart'){const p=S.players[($('agt_p')||{}).value],o=$('agt_out'),n=$('agt_in');if(p&&o&&n&&(o.value?p.ag.includes(o.value):p.ag.length<5)&&!p.ag.includes(n.value)){S.agTrain={pid:p.id,out:o.value,in:n.value,prog:0,need:agNeed(p,n.value)};S.agDone=null;save();render()}return}
   if(a==='agtstop'){S.agTrain=null;save();render();return}
   if(a==='agtok'){S.agDone=null;save();render();return}
+  if(a==='cbsel'){CBSEL=d.k;render();return}
   if(a==='cbadd'&&S&&S.user){const el=$('cb_new_'+d.i);if(el&&cbBuy(S.user,el.value)){save();render()}return}
   if(a==='cbup'&&S&&S.user){if(cbBuy(S.user,d.k)){save();render()}return}
   if(a==='cbdrop'&&S&&S.user){if(cbDrop(S.user,d.k)){save();render()}return}
