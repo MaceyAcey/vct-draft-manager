@@ -3126,7 +3126,14 @@ function viewFAProf(vid){
 let TVW={reg:'all',sort:'ovr'};
 // League-wide roster list: every player on a partner team's main roster and in its academy.
 let RVW={show:'all',reg:'all',sort:'ovr',dir:1};
+const rvHead=txt=>`<div class="head" style="margin-bottom:14px"><div><h2 style="margin:0">Roster</h2><p class="note" style="margin:4px 0 0">${txt}</p></div>
+  <div class="row" style="flex-wrap:wrap;gap:10px"><div class="pills">${[['all','All players'],['main','Main roster'],['acad','Academy'],['coach','Coaches']].map(([k,n])=>`<button data-rvshow="${k}" class="${RVW.show===k?'on':''}">${n}</button>`).join('')}</div>
+  <div class="pills">${[['all','All regions'],...RK.map(r=>[r,REG[r]])].map(([k,n])=>`<button data-rvreg="${k}" class="${RVW.reg===k?'on':''}">${n}</button>`).join('')}</div></div></div>`;
 function viewRosters(){
+  if(RVW.show==='coach'){const ts=Object.values(S.teams).filter(t=>RVW.reg==='all'||t.reg===RVW.reg).map(t=>({t,c:coachOf(t)}));
+    const nb=x=>Object.values(x.c.b).reduce((a,l)=>a+l,0);ts.sort((a,b)=>nb(b)-nb(a)||RK.indexOf(a.t.reg)-RK.indexOf(b.t.reg)||a.t.short.localeCompare(b.t.short));
+    const body=ts.map(({t,c})=>`<tr class="${t.id===S.user?'me':''}"><td class="pc">${cLink(t.id,`<span class="mpn">${flag(c.flag)}<b>${esc(c.name)}</b></span>`)}</td><td>${tLink(t.id,`${mini(t.id)}${esc(t.short)}`)}</td><td class="note">${esc(REG[t.reg])}</td><td><span class="ccb">${bIcons(c.b,24)||'<span class="note">No badges</span>'}</span></td><td class="n">${money(coachSal(t))}</td></tr>`).join('');
+    return rvHead(`Every partner team's head coach: ${ts.length} coaches. Click a name to see his badges.`)+`<div class="mteam"><div class="scroll"><table class="mtab rtab"><thead><tr><th class="pc">Head coach</th><th>Team</th><th>Region</th><th>Badges</th><th class="n">Salary</th></tr></thead><tbody>${body}</tbody></table></div></div>`}
   const rows=[];for(const T of Object.values(S.teams)){if(RVW.reg!=='all'&&T.reg!==RVW.reg)continue;
     if(RVW.show!=='acad')for(const id of T.players){const p=S.players[id];if(p)rows.push({p,T,st:T.starters.includes(id)?'Starter':'Bench'})}
     if(RVW.show!=='main')for(const id of ((T.acad||{}).ids||[])){const p=S.players[id];if(p)rows.push({p,T,st:'Academy'})}}
@@ -3137,9 +3144,7 @@ function viewRosters(){
   const nM=rows.filter(x=>x.st!=='Academy').length,nA=rows.length-nM;
   const body=rows.map(({p,T,st})=>`<tr class="${T.id===S.user?'me':''}"><td class="pc">${pLink(p.id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}</td><td>${tLink(T.id,`${mini(T.id)}${esc(T.short)}`)}</td><td class="note">${esc(REG[T.reg])}</td><td class="note">${esc(rzTxt(resOf(p)))}${isImport(p,T)?' <span class="tg imp">Import</span>':''}</td><td>${esc(p.role||'')}</td><td class="mag">${(p.ag||[]).slice(0,5).map(agIcon).join('')}</td>
     <td class="n"><span class="cb hp" style="${heat(dov(p),60,92)}">${dov(p)}</span></td><td class="n">${p.age??'–'}</td><td class="n">${p.pot==null?'–':dpot(p)}</td><td class="n">${st==='Academy'&&!demCon(p)?`<span class="note" title="Rookie deal on promotion">${money(rookieSal(eovr(p)))}*</span>`:p.con?money(p.con.sal):'–'}</td><td><span class="tag${st==='Starter'?' c':''}">${st}</span></td></tr>`).join('');
-  return `<div class="head" style="margin-bottom:14px"><div><h2 style="margin:0">Roster</h2><p class="note" style="margin:4px 0 0">Every player on a partner team right now: ${nM} on main rosters${nA?` and ${nA} in academies`:''}. Click a column to sort, a name to see the player.</p></div>
-  <div class="row" style="flex-wrap:wrap;gap:10px"><div class="pills">${[['all','All players'],['main','Main roster'],['acad','Academy']].map(([k,n])=>`<button data-rvshow="${k}" class="${RVW.show===k?'on':''}">${n}</button>`).join('')}</div>
-  <div class="pills">${[['all','All regions'],...RK.map(r=>[r,REG[r]])].map(([k,n])=>`<button data-rvreg="${k}" class="${RVW.reg===k?'on':''}">${n}</button>`).join('')}</div></div></div>
+  return rvHead(`Every player on a partner team right now: ${nM} on main rosters${nA?` and ${nA} in academies`:''}. Click a column to sort, a name to see the player.`)+`
   <div class="mteam"><div class="scroll"><table class="mtab rtab rvt"><thead><tr>${th('name','Player','pc')}${th('team','Team')}<th>Region</th>${th('rz','Residency')}${th('role','Role')}<th>Agents</th>${th('ovr','OVR','n')}${th('age','Age','n')}${th('pot','POT','n')}${th('sal','Salary','n')}<th>Status</th></tr></thead><tbody>${body||'<tr><td class="note" colspan="11">No players.</td></tr>'}</tbody></table></div></div>
   <p class="note">* Academy players without a contract show the rookie deal they would sign if promoted.</p>`;
 }
@@ -3460,12 +3465,10 @@ function viewCoach(){const T=S.teams[S.user],C=coachOf(T),used=cbUsed(T),left=CB
   const P=off?coachPool():[];
   const pool=off&&!league?`<h3 class="mlbl" style="margin-top:20px">Coach market</h3><p class="note">Between seasons you can hire a different head coach. Your current coach takes his place in the market, badges and all.</p>
     <div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Coach</th><th>Badges</th><th class="n">Salary</th><th></th></tr></thead><tbody>${P.map((c,i)=>`<tr><td class="pc">${cLink('pool:'+c.name,`<span class="mpn">${flag(c.flag)}<b>${esc(c.name)}</b></span>`)}</td><td><span class="ccb">${bIcons(c.b,24)||'<span class="note">No badges</span>'}</span></td><td class="n">${money(30000+Object.values(c.b).reduce((x,l)=>x+l*15000,0))}</td><td><button class="edit" data-act="chire" data-i="${i}">Hire</button></td></tr>`).join('')}</tbody></table></div></div>`:'';
-  const lg=Object.values(S.teams).filter(t=>t.reg===T.reg).map(t=>{const c=coachOf(t);return `<tr class="${t.id===T.id?'me':''}"><td class="pc">${tLink(t.id,`<span class="mpn">${mini(t.id)}<b>${esc(t.short)}</b></span>`)}</td><td>${cLink(t.id,`<span class="mpn">${flag(c.flag)}<b>${esc(c.name)}</b></span>`)}</td><td><span class="ccb">${bIcons(c.b,24)}</span></td></tr>`}).join('');
   return `<h2>Coach</h2><p class="note" style="margin-top:-6px">Your head coach has ${CSLOTS} badge slots. Each badge is a specialization: Normal, or Elite for double the effect. Badges are paid from your budget, up to ${CBUYMAX} purchases a season, and the coach's salary grows ${money(15000)} a year for each Normal badge and ${money(30000)} for each Elite one.</p>
   <div class="panel"><div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><span class="rlab">Head coach</span><h3 style="margin:4px 0 0">${cLink(T.id,`<span class="mpn">${flag(C.flag)}<b>${esc(C.name)}</b></span>`)}</h3></div>
     <div class="note">Salary <b>${money(coachSal(T))}</b> · Purchases left ${off?'for next season':'this season'} <b>${left} of ${CBUYMAX}</b> · Budget room <b>${money(Math.max(0,room))}</b></div></div>
-    <div class="cbgrid">${slots}</div></div>${pool}
-  <h3 class="mlbl" style="margin-top:20px">Coaches in your region</h3><div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Team</th><th>Head coach</th><th>Badges</th></tr></thead><tbody>${lg}</tbody></table></div></div>`}
+    <div class="cbgrid">${slots}</div></div>${pool}`}
 function viewMaps(){
   const T=S.teams[S.user];const st=T.starters.map(id=>S.players[id]);
   const cards=MAPS.map(m=>{const c=getComp(T,m),info=compInfo(T,m,c);
