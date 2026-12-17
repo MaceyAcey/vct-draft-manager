@@ -251,6 +251,7 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .sttab th.pc,.sttab th:nth-child(2){padding:6px 4px 8px 10px;text-align:left}
 .sth{min-height:30px;padding:4px 3px;border:0;background:none;color:var(--mute);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;width:100%;text-align:center;border-radius:0;white-space:nowrap}
 .nwf{margin:14px 0 6px}
+.nwbox h3{display:flex;align-items:center;gap:8px}.nwsb{position:relative;display:block;padding:10px 12px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--card2,#18181b);cursor:pointer;transition:border-color .15s,background-color .15s}.nwsb:hover{border-color:#3a3a40;background-color:#1e1e21}.nwsb>b{display:block;margin-top:3px;font-size:13.5px;line-height:1.35;font-weight:700}.nwsb>b b{font:inherit}.nwsb .plink,.nwsb .mpn{display:inline}.nwsb .mpn img.mini{margin-right:4px;vertical-align:-3px}.nwsb.me::before{content:'';position:absolute;left:-1px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--acc);box-shadow:0 0 8px var(--acc)}
 .nwh{position:relative;display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;margin-top:16px;padding:22px 24px;border:1px solid var(--line);border-radius:14px;background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--tc) 26%,transparent),transparent 60%),var(--card)}
 .nwh h2{font:800 26px/1.15 Archivo,sans-serif;margin:6px 0 8px}.nwh p{margin:0;color:var(--ink2,#c9c9cf);font-size:14px;line-height:1.55}.nwhl{display:flex;gap:8px}.nwhl .logo{width:64px;height:64px}
 .nwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;margin-top:8px}
@@ -2916,6 +2917,16 @@ function newsScan(){if(!S||!S.teams)return;const N=S.nws=S.nws||{ev:{},tx:null,c
   const ks=Object.keys(N.ev);if(ks.length>200)for(const k of ks)if(+k.split(':')[0]<y-1)delete N.ev[k]}
 const nwMine=x=>!!S.user&&(x.t||[]).includes(S.user);
 function newsUnread(){const N=S.news||[];const s=(S.nws||{}).seen||0;return Math.max(0,N.length-s)}
+// Match day: the biggest few stories from the latest stage (or the last stage that had a headline), in a small panel.
+const nwMt=x=>{if(!x||!x.mt||x.y!==SYEAR())return false;const [e,m]=x.mt.split('|'),E=S.events[e];return !!(E&&E.m[m]&&E.m[m].res)};
+function newsBox(n=3){newsScan();const N=S.news||[];if(!N.length)return'';const T=S.teams[S.user];
+  const hw=x=>x.w+(T&&x.reg===T.reg?.5:0)+(nwMine(x)?1.5:0);
+  let i=N.length-1;const key=x=>x.y+'|'+x.ph;let g=key(N[i]);
+  for(let j=N.length-1;j>=0&&j>=N.length-80;j--)if(N[j].w>=4){g=key(N[j]);break}
+  const top=N.filter(x=>key(x)===g).sort((a,b)=>hw(b)-hw(a)).slice(0,n);if(!top.length)return'';
+  const row=x=>`<div class="nwsb ${nwMine(x)?'me':''}" ${nwMt(x)?`data-match="${esc(x.mt)}"`:'data-ntab="1"'} role="button" tabindex="0"><span class="nwk">${NEWSK[x.k]||'News'}</span><b>${nwR(x.h)}</b></div>`;
+  const un=newsUnread();
+  return `<div class="panel nwbox"><h3><button type="button" class="evlink" data-tab="news" title="Open the News tab">Top stories<span aria-hidden="true">›</span></button>${un?` <i class="nbc">${Math.min(99,un)} new</i>`:''}</h3><p class="note" style="margin-top:4px">${esc(top[0].ph)} · ${esc(SLBL(top[0].y).split(' · ')[0])}</p>${top.map(row).join('')}</div>`}
 function viewNews(){newsScan();const T=S.teams[S.user],all=(S.news||[]).slice();S.nws.seen=all.length;
   const f=NWV.f,ok=x=>f==='all'?true:f==='reg'?T&&x.reg===T.reg:f==='mine'?nwMine(x):(NWGRP[f]||[]).includes(x.k);
   const list=all.filter(ok).reverse();
@@ -3104,7 +3115,7 @@ function viewHome(){
   }
   if(S.off&&MODE!=='league')return `<div style="margin-top:16px">${main}</div>`;
   if(fwShow()&&S.fw.k==='pre')main=fwPanel('home')+main;
-  return `<div class="cols"><div>${main}${reportHtml()}</div><div>${sideEvent()}${scheduleHtml()}</div></div>`;
+  return `<div class="cols"><div>${main}${reportHtml()}</div><div>${sideEvent()}${newsBox()}${scheduleHtml()}</div></div>`;
 }
 const fmt=x=>(x>0?'+':'')+(+x).toFixed(1);
 function vetoState(nm){
@@ -4229,6 +4240,7 @@ app.addEventListener('click',e=>{
   {const fo=e.target.closest('[data-fwoff]');if(fo&&S){FWOFF=fo.dataset.fwoff;render();return}}
   if(e.target.closest('[data-act="cfwoff"]')&&e.target.closest('button')){FWOFF=null;render();return}
   const pr=e.target.closest('[data-prof]');if(pr&&S){e.preventDefault();const [k,...r]=pr.dataset.prof.split(':');const id=r.join(':');if((k==='t'&&S.teams[id])||(k==='p'&&S.players[id])||(k==='f'&&FAMAP.has(id))||(k==='c'&&coachById(id))){if(k==='c')CBSEL=null;PSTACK.push({prof:VIEWP,msel:MSEL,tab:S.tab,y:window.scrollY||0});VIEWP={k,id};render();window.scrollTo(0,0)}return}
+  const ntb=e.target.closest('[data-ntab]');if(ntb&&S){S.tab='news';MSEL=null;MRET=null;VIEWP=null;PSTACK=[];render();window.scrollTo(0,0);return}
   const mc=e.target.closest('[data-match]');if(mc&&S){if(!MSEL)MRETY=VIEWP?0:window.scrollY||0;MRET=(S.tab==='home'||S.tab==='news')&&!VIEWP?S.tab:MSEL?MRET:null;VIEWP=null;const [ev,m,mt]=mc.dataset.match.split('|');const E=S.events[ev],M=E&&E.m[m];if(M&&(M.res||(src(E,M.a)&&src(E,M.b)))){MSEL={ev,m};MTAB=+mt||0;S.tab='event';render();window.scrollTo(0,0)}return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.aedag){agPickTog(d.aedag,b);return}
