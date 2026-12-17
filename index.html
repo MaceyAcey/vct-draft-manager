@@ -627,6 +627,9 @@ img.flag{width:20px;height:20px;object-fit:contain;vertical-align:-5px;margin-ri
 .csr{display:grid;grid-template-columns:3em 4.6em minmax(0,1fr) auto 3.2em 4em;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;font-size:13px}.csr .csy{font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}.csr .pvs{padding-left:0;display:flex;align-items:center;gap:6px;white-space:nowrap}.csr .pvs img.mini{margin:0!important;width:18px;height:18px}.csr small{color:var(--mute);font-size:11.5px;line-height:1.4}.csr small.n{text-align:right}.csr b{font-size:12.5px;white-space:nowrap}.csr b.w{color:var(--acc)}
 .csr .cwl{font-weight:700;font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}
 .pgr{font-weight:700}.pgr.fog{border-bottom:1px dotted var(--mute);cursor:help}
+.cbl.empty.add{cursor:pointer;color:#8a8a92}.cbl.empty.add:hover .cbe{border-color:var(--acc)}.cbl span small{display:block;font:500 11px Inter,sans-serif;letter-spacing:0;color:var(--mute);text-transform:none;margin-top:2px}.cbl.cbpv svg{opacity:.75}
+.cbact{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:16px 0 4px}
+.cbpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}.cbp{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;min-height:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);font:700 11px Archivo,sans-serif;text-transform:uppercase;letter-spacing:.03em;color:#d6d6d8;text-align:center}.cbp:hover:not(:disabled){border-color:#3a3a40;background:rgba(255,255,255,.03)}.cbp.on{border-color:var(--acc)!important;background:rgba(215,243,74,.06)!important;color:#fff!important;box-shadow:0 0 8px rgba(215,243,74,.25)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1187,7 +1190,7 @@ function bIcon(k,l,sz=40){const c=l>=2?'#ff3b30':'#c8f03c';return `<svg class="b
 const bIcons=(b,sz=26)=>Object.keys(b||{}).map(k=>`<span title="${esc(bName(k,b[k]))}">${bIcon(k,b[k],sz)}</span>`).join('');
 function coachById(id){if(S.teams[id])return coachOf(S.teams[id]);if(String(id).startsWith('pool:'))return coachPool().find(c=>c.name===String(id).slice(5))||null;return null}
 const cLink=(id,inner)=>profLink('c',id,inner);
-let CBSEL=null;
+let CBSEL=null,CVW={sel:null,pick:null};
 function viewCoachProf(id){const C=coachById(id);if(!C){VIEWP=null;return viewHome()}const T=S.teams[id],ks=Object.keys(C.b);const sel=ks.includes(CBSEL)?CBSEL:ks[0];
   const list=ks.map(k=>`<button type="button" class="cbl${k===sel?' on':''}" data-act="cbsel" data-k="${k}">${bIcon(k,C.b[k],34)}<span>${esc(bName(k,C.b[k]).toUpperCase())}</span></button>`).join('')+Array.from({length:CSLOTS-ks.length},()=>`<div class="cbl empty"><span class="cbe"></span><span>EMPTY SLOT</span></div>`).join('');
   const det=sel?`<div class="cbd"><div class="cbdh">${bIcon(sel,C.b[sel],86)}<div class="cbdt"><h2>${esc(bName(sel,C.b[sel]).toUpperCase())}</h2><span class="badge ${C.b[sel]>=2?'i':'c'}">${C.b[sel]>=2?'Elite':'Normal'}</span></div></div><div class="cbdl"></div>
@@ -3477,19 +3480,29 @@ function viewFA(){
 const agentOpts=(sel,extra='')=>Object.keys(AG).map(r=>`<optgroup label="${r}">${AG[r].map(a=>`<option ${a===sel?'selected':''}>${a}</option>`).join('')}</optgroup>`).join('');
 
 function viewCoach(){const T=S.teams[S.user],C=coachOf(T),used=cbUsed(T),left=CBUYMAX-used,room=capRoom(T),off=!!(S.off||S.over),league=MODE==='league';
-  const own=Object.keys(C.b);
-  const slot=k=>{const l=C.b[k],up=l<2?CB_ELITE:null;return `<div class="cbs${l>=2?' el':''}"><div class="cbh"><span class="mpn">${bIcon(k,l,30)}<b>${esc(bName(k,l))}</b></span><span class="badge ${l>=2?'i':'c'}">${l>=2?'Elite':'Normal'}</span></div><p class="note">${esc(BADGES[k][1])}${l>=2?' Elite doubles the effect.':''}</p>
-    <div class="row" style="gap:6px">${up&&!league?`<button class="edit" data-act="cbup" data-k="${k}" ${left<=0||room<up+15000?'disabled':''}>Make Elite · ${money(up)}</button>`:''}${league?'':`<button class="edit" data-act="cbdrop" data-k="${k}">Remove</button>`}</div></div>`};
-  const free=BKEYS.filter(k=>!C.b[k]);
-  const empty=i=>`<div class="cbs empty"><div class="cbh"><b>Empty slot</b></div>${league?'<p class="note">Open slot.</p>':`<div class="row" style="gap:6px;flex-wrap:wrap"><select id="cb_new_${i}" class="dd" aria-label="Badge to add">${free.map(k=>`<option value="${k}">${esc(BADGES[k][0])}</option>`).join('')}</select><button class="edit" data-act="cbadd" data-i="${i}" ${left<=0||room<CB_NEW+15000?'disabled':''}>Add · ${money(CB_NEW)}</button></div>`}</div>`;
-  const slots=own.map(slot).join('')+Array.from({length:CSLOTS-own.length},(_,i)=>empty(i)).join('');
+  const own=Object.keys(C.b),free=BKEYS.filter(k=>!C.b[k]),canBuy=!league&&left>0;
+  if(CVW.sel!=='new'&&!own.includes(CVW.sel))CVW.sel=own[0]||(league?null:'new');if(CVW.pick&&!free.includes(CVW.pick))CVW.pick=null;
+  const adding=CVW.sel==='new',pv=adding&&CVW.pick;
+  const list=own.map(k=>`<button type="button" class="cbl${k===CVW.sel?' on':''}" data-act="cvsel" data-k="${k}">${bIcon(k,C.b[k],34)}<span>${esc(bName(k,C.b[k]).toUpperCase())}</span></button>`).join('')
+    +Array.from({length:CSLOTS-own.length},(_,i)=>i===0&&pv?`<button type="button" class="cbl on cbpv" data-act="cvnew">${bIcon(pv,1,34)}<span>${esc(bName(pv,1).toUpperCase())}<small>Preview</small></span></button>`
+      :league?`<div class="cbl empty"><span class="cbe"></span><span>EMPTY SLOT</span></div>`:`<button type="button" class="cbl empty add${i===0&&adding?' on':''}" data-act="cvnew"><span class="cbe"></span><span>EMPTY SLOT<small>Add a badge</small></span></button>`).join('');
+  const fx=(k,l)=>`<p>${esc(BADGES[k][1])}</p><p class="cbfx">${esc(BFX[k][l>=2?1:0])}</p>${l<2?`<p class="note">Elite: ${esc(BFX[k][1])}</p>`:''}`;
+  const head=(k,l,tag)=>`<div class="cbdh">${bIcon(k,l,86)}<div class="cbdt"><h2>${esc(bName(k,l).toUpperCase())}</h2><span class="badge ${l>=2?'i':'c'}">${tag||(l>=2?'Elite':'Normal')}</span></div></div><div class="cbdl"></div>`;
+  const why=c=>!canBuy?(league?'':`No purchases left ${off?'for next season':'this season'}.`):room<c+15000?`Not enough budget room (needs ${money(c+15000)}).`:'';
+  let det;
+  if(adding){const picker=`<div class="cbpick">${free.map(k=>`<button type="button" class="cbp${k===pv?' on':''}" data-act="cvpick" data-k="${k}" title="${esc(BADGES[k][0])}">${bIcon(k,1,40)}<span>${esc(BADGES[k][0])}</span></button>`).join('')}</div>`;
+    det=pv?`<div class="cbd">${head(pv,1,'Preview')}${fx(pv,1)}<div class="cbact"><button class="pri" data-act="cvok" ${why(CB_NEW)?'disabled':''}>Confirm · ${money(CB_NEW)}</button><button data-act="cvcancel">Cancel</button>${why(CB_NEW)?`<span class="note">${why(CB_NEW)}</span>`:''}</div><div class="cbdl"></div><p class="rlab" style="margin:0 0 8px">All badges</p>${picker}</div>`
+      :`<div class="cbd"><h2 style="margin:0 0 6px">ADD A BADGE</h2><p class="note" style="margin:0 0 14px">Pick a badge to read what it does. Nothing is bought until you press Confirm.</p>${picker}</div>`}
+  else if(CVW.sel){const k=CVW.sel,l=C.b[k];det=`<div class="cbd">${head(k,l)}${fx(k,l)}${league?'':`<div class="cbact">${l<2?`<button class="pri" data-act="cbup" data-k="${k}" ${why(CB_ELITE)?'disabled':''}>Level up to Elite · ${money(CB_ELITE)}</button>`:'<span class="note">Max level.</span>'}<button data-act="cbdrop" data-k="${k}">Remove</button>${l<2&&why(CB_ELITE)?`<span class="note">${why(CB_ELITE)}</span>`:''}</div>`}</div>`}
+  else det=`<div class="cbd"><p class="note">No badges yet.</p></div>`;
+  const slots=`<div class="cbwrap" style="margin-top:14px"><div class="cblist">${list}</div>${det}</div>`;
   const P=off?coachPool():[];
   const pool=off&&!league?`<h3 class="mlbl" style="margin-top:20px">Coach market</h3><p class="note">Between seasons you can hire a different head coach. Your current coach takes his place in the market, badges and all.</p>
     <div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Coach</th><th>Badges</th><th class="n">Salary</th><th></th></tr></thead><tbody>${P.map((c,i)=>`<tr><td class="pc">${cLink('pool:'+c.name,`<span class="mpn">${flag(c.flag)}<b>${esc(c.name)}</b></span>`)}</td><td><span class="ccb">${bIcons(c.b,24)||'<span class="note">No badges</span>'}</span></td><td class="n">${money(30000+Object.values(c.b).reduce((x,l)=>x+l*15000,0))}</td><td><button class="edit" data-act="chire" data-i="${i}">Hire</button></td></tr>`).join('')}</tbody></table></div></div>`:'';
   return `<h2>Coach</h2><p class="note" style="margin-top:-6px">Your head coach has ${CSLOTS} badge slots. Each badge is a specialization: Normal, or Elite for double the effect. Badges are paid from your budget, up to ${CBUYMAX} purchases a season, and the coach's salary grows ${money(15000)} a year for each Normal badge and ${money(30000)} for each Elite one.</p>
   <div class="panel"><div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><span class="rlab">Head coach</span><h3 style="margin:4px 0 0">${cLink(T.id,`<span class="mpn">${flag(C.flag)}<b>${esc(C.name)}</b></span>`)}</h3></div>
     <div class="note">Salary <b>${money(coachSal(T))}</b> · Purchases left ${off?'for next season':'this season'} <b>${left} of ${CBUYMAX}</b> · Budget room <b>${money(Math.max(0,room))}</b></div></div>
-    <div class="cbgrid">${slots}</div></div>${pool}`}
+    ${slots}</div>${pool}`}
 function viewMaps(){
   const T=S.teams[S.user];const st=T.starters.map(id=>S.players[id]);
   const cards=MAPS.map(m=>{const c=getComp(T,m),info=compInfo(T,m,c);
@@ -4114,6 +4127,11 @@ app.addEventListener('click',e=>{
   if(a==='agtstop'){S.agTrain=null;save();render();return}
   if(a==='agtok'){S.agDone=null;save();render();return}
   if(a==='cbsel'){CBSEL=d.k;render();return}
+  if(a==='cvsel'){CVW.sel=d.k;CVW.pick=null;render();return}
+  if(a==='cvnew'){CVW.sel='new';render();return}
+  if(a==='cvpick'){CVW.sel='new';CVW.pick=d.k;render();return}
+  if(a==='cvcancel'){CVW.pick=null;render();return}
+  if(a==='cvok'&&S&&S.user&&CVW.pick){const k=CVW.pick;if(cbBuy(S.user,k)){CVW.sel=k;CVW.pick=null;save();render()}return}
   if(a==='cbadd'&&S&&S.user){const el=$('cb_new_'+d.i);if(el&&cbBuy(S.user,el.value)){save();render()}return}
   if(a==='cbup'&&S&&S.user){if(cbBuy(S.user,d.k)){save();render()}return}
   if(a==='cbdrop'&&S&&S.user){if(cbDrop(S.user,d.k)){save();render()}return}
