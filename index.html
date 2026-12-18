@@ -2546,7 +2546,7 @@ function resolveWeek(){if(!fwOpen())return;const F=S.fw;F.off=F.off||{};F.st=F.s
     delete F.off[key];delete F.st[key];const w=offers[0],T=S.teams[w.t];
     if(w.ac){const ok=c.pid?signAcadPro(T.id,c.pid):signAcad(T.id,c.vid);items.push({n:c.name,id:ok?(c.pid||faId(c.vid)):null,o:c.o,t:ok?T.id:null,ac:true,k:offers.length,you:youBid?(ok&&w.t===S.user?'won':ok?'lost':'void'):null,ys:0});continue}
     if(w.drop)releaseAny(T.id,w.drop.id);const id=signCand(T.id,c,w.sal,w.yrs);if(!id){if(youBid)items.push({n:c.name,o:c.o,t:null,you:'void'});continue}
-    if(!isHuman(T.id))T.starters=bestFive(T);else if(T.starters.length<5)T.starters.push(id);T.chem=clamp(T.chem*(1-.07*(1-.45*cbl(T,'vm'))),0,chCap(T));
+    if(!isHuman(T.id))T.starters=bestFive(T);else if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id);T.chem=clamp(T.chem*(1-.07*(1-.45*cbl(T,'vm'))),0,chCap(T));
     const yb=all.find(b=>b.t===S.user);items.push({n:c.name,id,o:c.o,t:T.id,sal:w.sal,yrs:w.yrs,k:offers.length,war:st&&st.ph==='war',you:youBid?(w.t===S.user?'won':'lost'):null,ys:yb?yb.sal:null})}
   // Nobody bid: his asking price drops 10% for next week.
   if(!last){const hit=new Set(keys.map(x=>x[0]));for(const c of fwCands())if(!hit.has(c.key)&&!F.st[c.key])F.am[c.key]=Math.max(.7,fwAm(c.key)*.9)}
@@ -3766,8 +3766,9 @@ function acadHtml(T){const A=acadOf(T),L=ACAD[A.lvl],open=acadOpen(),full=T.play
   <div class="panel"><p class="note" style="margin-top:0">Sign up to ${ACSZ} players from the free agent pool into your academy (choose Academy slot in a player's Sign menu on the Free agents page). Each slot costs ${money(ACPP)} of your budget, ${money(ACPP*ACSZ)} in total, and the academy must have ${ACSZ} players: any open slots are filled with the best young free agents in your region when a stage ends. Academy players develop toward their potential after every stage, but only up to ${ACCAP} OVR: growth slows from ${ACCAP-3} and stops at ${ACCAP} until you promote them. Promote one onto a 2-year rookie deal at 60% of their asking salary, or cut them back to free agency. You can also send a benched main roster player down into an open slot with <b>To academy</b> on the roster: he keeps his contract and develops here until you move him back up. ${open?'You can open or close the academy now.':'You can open or close the academy in the preseason or offseason.'}</p>
   <div class="aclvs">${lv}</div>
   ${A.lvl?`<div class="mteam" style="margin-top:12px"><div class="scroll"><table class="mtab rtab"><thead><tr><th class="pc">Prospect</th><th>Role</th><th>Agents</th><th class="n">Age</th><th class="n">OVR</th><th class="n" title="Potential">POT</th><th class="n" title="OVR gained this season">Growth</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`:''}</div>`}
+const fixStarters=T=>{if(!T)return;const seen=new Set();T.starters=(T.starters||[]).filter(id=>T.players.includes(id)&&!seen.has(id)&&seen.add(id))};
 function viewRoster(){
-  const T=S.teams[S.user];
+  const T=S.teams[S.user];fixStarters(T);
   const avg=T.starters.length?Math.round(T.starters.reduce((x,id)=>x+dov(S.players[id]),0)/T.starters.length):0;
   const tiles=[['Roster',`${T.players.length}<small>/${ROSTERMAX}</small>`],['Imports',`${importsOf(T)}<small>/${MAXIMP}</small>`],['Team overall',avg],['Chemistry',`${T.chem.toFixed(1)}<small>/${chCap(T).toFixed(1).replace(/\.0$/,'')}</small>`],['Form',(T.form>0?'+':'')+T.form.toFixed(1)],['Budget used',`${money(spentOf(T))}<small class="ln">of ${money(budget(T))}</small>`],['Prize money',`${money(T.prizeY||0)}<small class="ln">${T.lastPrize?`${money(T.lastPrize)} last year`:'this season'}</small>`]].map(([n,v])=>`<div><span>${n}</span><b>${v}</b></div>`).join('');
   const ids=T.players.slice().sort((a,b)=>(T.starters.includes(b)-T.starters.includes(a))||eovr(S.players[b])-eovr(S.players[a]));
@@ -4417,7 +4418,7 @@ app.addEventListener('click',e=>{
   if(d.tac){S.tactic=d.tac;render();return}
   if(d.foc){S.focus=d.foc;render();return}
   if(d.preg){S.ptsReg=d.preg;render();return}
-  if(d.start){const T=S.teams[S.user];const i=T.starters.indexOf(d.start);
+  if(d.start){const T=S.teams[S.user];fixStarters(T);const i=T.starters.indexOf(d.start);
     if(i>=0){if(T.starters.length<=1)return;T.starters.splice(i,1)}else{if(T.starters.length>=5)T.starters.shift();T.starters.push(d.start)}
     T.chem=clamp(T.chem*.8,0,chCap(T));render();return}
   if(d.ren){renId=d.ren;const p=S.players[renId];const f=$('renf');f.hidden=false;$('renin').value=p.name;$('renrole').value=p.role;for(let i=0;i<5;i++)$('renag'+i).value=p.ag[i]||'';$('renh').textContent='Edit '+p.name;f.scrollIntoView({block:'nearest'});$('renin').focus();return}
