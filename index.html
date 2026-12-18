@@ -3490,7 +3490,8 @@ function viewFAProf(vid){
 }
 let TVW={reg:'all',sort:'ovr'};
 // League-wide roster list: every player on a partner team's main roster and in its academy.
-let RVW={show:'all',reg:'all',sort:'ovr',dir:1};
+let RVW={show:'all',reg:'all',sort:'ovr',dir:1,role:'all',ctry:'all',q:''};
+const RVSORTS=[['ovr','Sort by OVR'],['pot','Sort by potential'],['age','Youngest first'],['sal','Sort by salary'],['rt','Sort by rating'],['acs','Sort by ACS'],['maps','Sort by maps'],['name','Sort by name'],['team','Sort by team'],['role','Sort by role'],['rz','Sort by residency'],...ATTRS.map(([k,n])=>[k,'Sort by '+n])];
 const rvHead=txt=>`<div class="head" style="margin-bottom:14px"><div><h2 style="margin:0">Roster</h2><p class="note" style="margin:4px 0 0">${txt}</p></div>
   <div class="row" style="flex-wrap:wrap;gap:10px"><div class="pills">${[['all','All players'],['main','Main roster'],['acad','Academy'],['coach','Coaches']].map(([k,n])=>`<button data-rvshow="${k}" class="${RVW.show===k?'on':''}">${n}</button>`).join('')}</div>
   <div class="pills">${[['all','All regions'],...RK.map(r=>[r,REG[r]])].map(([k,n])=>`<button data-rvreg="${k}" class="${RVW.reg===k?'on':''}">${n}</button>`).join('')}</div></div></div>`;
@@ -3502,14 +3503,22 @@ function viewRosters(){
   const rows=[];for(const T of Object.values(S.teams)){if(RVW.reg!=='all'&&T.reg!==RVW.reg)continue;
     if(RVW.show!=='acad')for(const id of T.players){const p=S.players[id];if(p)rows.push({p,T,st:T.starters.includes(id)?'Starter':'Bench'})}
     if(RVW.show!=='main')for(const id of ((T.acad||{}).ids||[])){const p=S.players[id];if(p)rows.push({p,T,st:'Academy'})}}
-  const SK={ovr:x=>eovr(x.p),pot:x=>pgIdx(x.p),age:x=>-(x.p.age??0),sal:x=>x.st==='Academy'?(demCon(x.p)?x.p.con.sal:0):(x.p.con?x.p.con.sal:0),team:x=>x.T.short,name:x=>x.p.name.toLowerCase(),role:x=>x.p.role,rz:x=>(isImport(x.p,x.T)?'0':'1')+rzTxt(resOf(x.p))};
+  // Same filters as the free agents list: role, country, search, sort.
+  const q=RVW.q.trim().toLowerCase();let fr=rows.filter(x=>(RVW.role==='all'||x.p.role===RVW.role)&&(!q||x.p.name.toLowerCase().includes(q)||x.T.short.toLowerCase().includes(q)||x.T.name.toLowerCase().includes(q)||CTRY(x.p.flag||'un').toLowerCase().includes(q)));
+  const cc={};for(const x of fr)cc[x.p.flag||'un']=(cc[x.p.flag||'un']||0)+1;if(RVW.ctry!=='all'&&!cc[RVW.ctry])cc[RVW.ctry]=0;
+  const ctryOpts=Object.keys(cc).sort((a,b)=>CTRY(a).localeCompare(CTRY(b))).map(c=>[c,esc(CTRY(c))+' ('+cc[c]+')']);
+  if(RVW.ctry!=='all')fr=fr.filter(x=>(x.p.flag||'un')===RVW.ctry);rows.length=0;rows.push(...fr);
+  const rsel=(id,cur,opts)=>`<select id="${id}" class="dd">${opts.map(([v,n])=>`<option value="${v}" ${v===cur?'selected':''}>${n}</option>`).join('')}</select>`;
+  const filt=`<div class="row" style="flex-wrap:wrap;gap:10px;margin:0 0 12px">${rsel('rvrole',RVW.role,[['all','All roles'],...ROLES.map(r=>[r,r])])}${rsel('rvctry',RVW.ctry,[['all','All countries'],...ctryOpts])}${rsel('rvsortd',RVW.sort,RVSORTS)}
+  <input id="rvq" type="search" placeholder="Search player or team" value="${esc(RVW.q)}" autocomplete="off" style="max-width:220px;height:38px;min-height:38px;font-size:13px"></div>`;
+  const SK={rt:x=>{const t=pstat(x.p);return t.m?t.rt:-9},acs:x=>{const t=pstat(x.p);return t.m?t.acs:-9},maps:x=>pstat(x.p).m||0,...Object.fromEntries(ATTRS.map(([k])=>[k,x=>x.p[k]??0])),ovr:x=>eovr(x.p),pot:x=>pgIdx(x.p),age:x=>-(x.p.age??0),sal:x=>x.st==='Academy'?(demCon(x.p)?x.p.con.sal:0):(x.p.con?x.p.con.sal:0),team:x=>x.T.short,name:x=>x.p.name.toLowerCase(),role:x=>x.p.role,rz:x=>(isImport(x.p,x.T)?'0':'1')+rzTxt(resOf(x.p))};
   const f=SK[RVW.sort]||SK.ovr,str=['team','name','role','rz'].includes(RVW.sort);
   rows.sort((a,b)=>{const va=f(a),vb=f(b);const c=str?String(va).localeCompare(String(vb)):vb-va;return c*RVW.dir||eovr(b.p)-eovr(a.p)});
   const th=(k,n,cls='')=>`<th class="${cls}"><button class="sth ${RVW.sort===k?'on':''}" data-rvsort="${k}">${RVW.sort===k?(RVW.dir<0?'▴ ':'▾ '):''}${n}</button></th>`;
   const nM=rows.filter(x=>x.st!=='Academy').length,nA=rows.length-nM;
   const body=rows.map(({p,T,st})=>`<tr class="${T.id===S.user?'me':''}"><td class="pc">${pLink(p.id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}</td><td>${tLink(T.id,`${mini(T.id)}${esc(T.short)}`)}</td><td class="note">${esc(REG[T.reg])}</td><td class="note">${esc(rzTxt(resOf(p)))}${isImport(p,T)?' <span class="tg imp">Import</span>':''}</td><td>${esc(p.role||'')}</td><td class="mag">${(p.ag||[]).slice(0,5).map(agIcon).join('')}</td>
     <td class="n"><span class="cb hp" style="${heat(dov(p),60,92)}">${dov(p)}</span></td><td class="n">${p.age??'–'}</td><td class="n">${p.pot==null?'–':potG(p)}</td><td class="n">${st==='Academy'&&!demCon(p)?`<span class="note" title="Rookie deal on promotion">${money(rookieSal(eovr(p)))}*</span>`:p.con?money(p.con.sal):'–'}</td><td><span class="tag${st==='Starter'?' c':''}">${st}</span></td></tr>`).join('');
-  return rvHead(`Every player on a partner team right now: ${nM} on main rosters${nA?` and ${nA} in academies`:''}. Click a column to sort, a name to see the player.`)+`
+  return rvHead(`Every player on a partner team right now: ${nM} on main rosters${nA?` and ${nA} in academies`:''}. Click a column to sort, a name to see the player.`)+filt+`
   <div class="mteam"><div class="scroll"><table class="mtab rtab rvt"><thead><tr>${th('name','Player','pc')}${th('team','Team')}<th>Region</th>${th('rz','Residency')}${th('role','Role')}<th>Agents</th>${th('ovr','OVR','n')}${th('age','Age','n')}${th('pot','POT','n')}${th('sal','Salary','n')}<th>Status</th></tr></thead><tbody>${body||'<tr><td class="note" colspan="11">No players.</td></tr>'}</tbody></table></div></div>
   <p class="note">* Academy players without a contract show the rookie deal they would sign if promoted.</p>`;
 }
@@ -4534,6 +4543,9 @@ app.addEventListener('change',e=>{const t=e.target;if((t.id==='fp_sel'||t.id==='
   if(t.id==='stmin'){const v=t.value.replace(/\D/g,'').slice(0,3);STV.minE=v==='';STV.min=v===''?0:+v;render();return}
   if(t.id==='streg'){STV.reg=t.value==='all'||RK.includes(t.value)?t.value:'all';render();return}
   if(t.id==='stev'){STV.ev=S&&S.events[t.value]?t.value:'all';if(STV.ev!=='all'&&STV.min>3){STV.min=1;STV.minE=false}render();return}
+  if(t.id==='rvrole'){RVW.role=ROLES.includes(t.value)?t.value:'all';render();return}
+  if(t.id==='rvctry'){RVW.ctry=/^[a-z]{2,3}$/.test(t.value)?t.value:'all';render();return}
+  if(t.id==='rvsortd'){RVW.sort=RVSORTS.some(o=>o[0]===t.value)?t.value:'ovr';RVW.dir=1;render();return}
   if(t.id==='farole'&&FAV){FAV.role=ROLES.includes(t.value)?t.value:'all';FAV.page=0;render();return}
   if(t.id==='afrole'){AFV.role=ROLES.includes(t.value)?t.value:'all';AFV.page=0;render();return}
   if(t.id==='afctry'){AFV.ctry=/^[a-z]{2,3}$/.test(t.value)?t.value:'all';AFV.page=0;render();return}
@@ -4551,7 +4563,7 @@ app.addEventListener('change',e=>{const t=e.target;if((t.id==='fp_sel'||t.id==='
     const prev=c[pid];const clash=Object.keys(c).find(k=>k!==pid&&c[k]===t.value);if(clash)c[clash]=prev;c[pid]=t.value;T.comps[m]=c;render()}
 });
 let faT=null;
-app.addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('aed_')){edLive();return}if(e.target.id==='afq'){AFV.q=e.target.value.slice(0,30);AFV.page=0;clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('afq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250);return}if(e.target.id==='areq'){ARQ=e.target.value.slice(0,40);clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('areq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250);return}if(e.target.id==='stmin'){const el=e.target,v=el.value.replace(/\D/g,'').slice(0,3);if(el.value!==v)el.value=v;STV.minE=v==='';STV.min=v===''?0:+v;clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('stmin');if(n&&n.setSelectionRange){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},350);return}if(e.target.id==='stq'){STV.q=e.target.value.slice(0,30);clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('stq');if(n&&n.setSelectionRange){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250);return}if(e.target.id!=='faq'||!FAV)return;FAV.q=e.target.value.slice(0,30);FAV.page=0;clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('faq');if(n&&n.setSelectionRange){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)});
+app.addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('aed_')){edLive();return}if(e.target.id==='rvq'){RVW.q=e.target.value.slice(0,30);clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('rvq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250);return}if(e.target.id==='afq'){AFV.q=e.target.value.slice(0,30);AFV.page=0;clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('afq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250);return}if(e.target.id==='areq'){ARQ=e.target.value.slice(0,40);clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('areq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250);return}if(e.target.id==='stmin'){const el=e.target,v=el.value.replace(/\D/g,'').slice(0,3);if(el.value!==v)el.value=v;STV.minE=v==='';STV.min=v===''?0:+v;clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('stmin');if(n&&n.setSelectionRange){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},350);return}if(e.target.id==='stq'){STV.q=e.target.value.slice(0,30);clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('stq');if(n&&n.setSelectionRange){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250);return}if(e.target.id!=='faq'||!FAV)return;FAV.q=e.target.value.slice(0,30);FAV.page=0;clearTimeout(faT);faT=setTimeout(()=>{render();const n=$('faq');if(n&&n.setSelectionRange){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)});
 
 window.claude?.hot?.snapshot?.(()=>MODE==='solo'?S:null);
 function start(data){
