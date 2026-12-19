@@ -2097,7 +2097,10 @@ let MKTC={k:'',f:1};
 function mktF(){if(!S||!S.teams)return 1;const k=SYEAR()+'|'+S.phase+'|'+(S.off?'o'+S.off.step+(fwOpen()?'w'+(S.fw&&S.fw.wk):''):S.over?'x':'s')+'|'+(S.locked?1:0);
   if(MKTC.k===k&&MKTC.s===S)return MKTC.f;const R=Object.values(S.teams).filter(T=>!isHuman(T.id)).map(T=>Math.max(0,capRoom(T))).sort((a,b)=>a-b);
   const r90=R.length?R[Math.floor((R.length-1)*.9)]:CAP;const f=clamp((r90-300000)*1.1/TVMAX,.15,1);MKTC={k,f,s:S};return f}
-const tval=p=>p?Math.round(tvalRaw(p)*mktF()/5000)*5000:0;
+// Floor for solid pros: the market factor squeezes everyone, but a starter-level player still has a real price.
+function tvalBase(p){const d=dov(p),age=p.age??24,pt=dpot(p),pf=age<=19?.35:age<=21?.3:age<=23?.2:age<=24?.1:0,eff=d+Math.max(0,pt-d)*pf;
+  const af=age<=26?1:age===27?.85:age===28?.7:age===29?.55:age===30?.45:.35;return eff<=64?0:3000*Math.pow(eff-64,1.4)*af}
+const tval=p=>p?Math.round(Math.max(tvalRaw(p)*mktF(),tvalBase(p))/5000)*5000:0;
 function tvalRaw(p){if(!p)return 0;const o=ovr(p),d=dov(p),age=p.age??24,pt=dpot(p),R=repLvl();
   const pf=age<=19?.35:age<=21?.3:age<=23?.2:age<=24?.1:0;const eff=d+Math.max(0,pt-d)*pf;
   const af=age<=26?1:age===27?.8:age===28?.65:age===29?.5:age===30?.4:.3;
