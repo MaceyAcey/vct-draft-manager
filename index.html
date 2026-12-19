@@ -1016,8 +1016,15 @@ const gIdx=v=>clamp(Math.floor((v-63)/3),0,10);
 const gKnown=x=>{const u=S&&S.user;if(!u)return true;const p=x.pro&&S.players[x.pro]?S.players[x.pro]:x;return p.team===u||p.acad===u};
 // One scouting key per person, so a player shows the same estimated grade in free agency, on rosters, in trades and on his profile.
 const pgKey=x=>{const p=x.pro&&S.players[x.pro]?S.players[x.pro]:x;return p.vid&&!String(p.vid).startsWith('pro-')?'v'+p.vid:'i'+(p.id||x.pro||x.vid)};
-function pgIdx(x){if(x.pro&&S.players[x.pro])x=S.players[x.pro];else if(x.vid&&!x.id&&S.players[faId(x.vid)])x=S.players[faId(x.vid)];const t=gIdx(dpot(x));if(gKnown(x))return t;const K=pgKey(x),T=S.teams[S.user],l=cbl(T,'sc'),r=seeded('pg'+K+':'+S.user+':'+SYEAR())(),pe=[.45,.65,.85][l]||.45;if(r<pe)return t;const q=(r-pe)/(1-pe),d=q<.8?1:2,sg=seeded('ps'+K+SYEAR())()<.5?-1:1;return clamp(t+sg*d,0,10)}
-const potG=x=>{const k=gKnown(x);return `<span class="pgr${k?'':' fog'}" title="${k?'Your staff knows this player\'s true potential':'Scouting estimate. A Stud Finder coach makes it more accurate.'}">${GRD[pgIdx(x)]}</span>`};
+// Scouted grade: rolled once and saved. It only re-rolls when the true grade moves more than 2 grades away (outside the
+// margin of error) or when a better Stud Finder level makes the scouting more accurate. Your own players are scouted too.
+function pgRoll(K,t,l){const r=seeded('pg'+K+':'+S.user+':'+t+':'+l)(),pe=[.45,.65,.85][l]||.45;if(r<pe)return t;const q=(r-pe)/(1-pe),d=q<.8?1:2,sg=seeded('ps'+K+':'+t)()<.5?-1:1;return clamp(t+sg*d,0,10)}
+function pgIdx(x){if(x.pro&&S.players[x.pro])x=S.players[x.pro];else if(x.vid&&!x.id&&S.players[faId(x.vid)])x=S.players[faId(x.vid)];const t=gIdx(dpot(x));if(!S||!S.user)return t;
+  const K=pgKey(x),T=S.teams[S.user],l=T?cbl(T,'sc'):0,M=pgStore(),o=M[K];if(o&&Math.abs(o[0]-t)<=2&&o[1]>=l)return o[0];const v=pgRoll(K,t,l);M[K]=[v,l];pgSave();return v}
+// Solo saves keep the grades in the save. The shared league rebuilds its state, so grades live in this browser instead.
+let PGSL=null,PGT=0;function pgStore(){if(MODE==='solo')return S.pgs||(S.pgs={});if(!PGSL){try{PGSL=JSON.parse(localStorage.getItem('vdm-pgs-league')||'{}')}catch(e){PGSL={}}}return PGSL[S.user]||(PGSL[S.user]={})}
+function pgSave(){if(MODE==='solo'||!PGSL)return;clearTimeout(PGT);PGT=setTimeout(()=>{try{localStorage.setItem('vdm-pgs-league',JSON.stringify(PGSL))}catch(e){}},1000)}
+const potG=x=>{const k=!(S&&S.user);return `<span class="pgr${k?'':' fog'}" title="${k?'Your staff knows this player\'s true potential':'Scouting estimate, never more than 2 grades off. A Stud Finder coach makes it more accurate.'}">${GRD[pgIdx(x)]}</span>`};
 const invO=y=>{const c=(typeof S!=='undefined'&&S&&S.cv)||CV0,L=c.length;if(y<=c[0][1])return c[0][0]-(c[0][1]-y);if(y>=c[L-1][1])return c[L-1][0]+(y-c[L-1][1])/.8;
   for(let i=1;i<L;i++)if(y<=c[i][1]){const [a,ya]=c[i-1],[b,yb]=c[i];return a+(b-a)*(y-ya)/(yb-ya)}return c[L-1][0]};
 const dTeam=T=>{const ids=T.starters.length?T.starters:T.players.slice(0,5);return ids.length?Math.round(ids.reduce((x,id)=>x+dov(S.players[id]),0)/ids.length):0};
