@@ -364,7 +364,7 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .metr.arr{display:grid;grid-template-columns:1fr auto;grid-template-areas:'n t' 'm m';gap:4px 8px;text-align:left;padding:8px 10px}.metr.arr .arn{grid-area:n}.metr.arr .tier{grid-area:t;align-self:start}.metr.arr .arm{grid-area:m}.arn{display:flex;flex-direction:column;min-width:0}.arn b{font-size:13px}.arn small{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.arm{display:flex;gap:2px}
 .srg{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin-top:10px}.srz{padding:10px;border-radius:12px;background:var(--card2);border:1px dashed transparent;min-height:96px}.srz.ov{border-color:var(--acc)}.srz.free{border-color:#3a3a40}.srl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.srag{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 3px;border-radius:9px;background:#26262a;cursor:grab;font-size:12px;font-weight:700;user-select:none}.srag.on{box-shadow:inset 0 0 0 2px var(--acc)}.srag small{font-size:12px}
 .arch{padding:12px;border-radius:12px;background:var(--card2);margin-top:10px}.arsubs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:8px}.arsub{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:var(--card2);font-size:13px}.arsub span{display:flex;gap:2px}
-.agwg{display:flex;flex-wrap:wrap;gap:8px}.agwf{display:inline-flex;align-items:center;gap:6px;padding:4px 6px;border-radius:10px;background:var(--card2);font-size:13px;font-weight:700}.agwf input{width:64px;min-height:32px;height:32px;font-size:13px}
+.agwg{display:flex;flex-wrap:wrap;gap:8px}.agwf{display:inline-flex;align-items:center;gap:6px;padding:4px 6px;border-radius:10px;background:var(--card2);font-size:13px;font-weight:700}.agwf.low{opacity:.75}.agwf input{width:64px;min-height:32px;height:32px;font-size:13px}
 .tier{display:inline-block;min-width:20px;padding:1px 6px;border-radius:6px;font-style:normal;font-weight:800;font-size:12px;text-align:center;background:#2c2c30;color:var(--ink)}
 .metr i.tier{color:#111}.tier.tS{background:#e8c547;color:#111}.tier.tA{background:#7fd88a;color:#111}.tier.tB{background:#6fb0e8;color:#111}.tier.tC{background:#9a9aa3;color:#111}.tier.tD{background:#e07a6a;color:#111}
 .agbal{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.agbal span{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:10px;background:var(--card2);font-weight:700;font-size:13px}.agbal .up{color:#7fd88a}.agbal .dn{color:#e07a6a}
@@ -1431,15 +1431,15 @@ function load(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):nul
 // ---------- base rosters (set by admins on the hosted site) ----------
 // BASEROS = {teams:{teamId:[{n:proName} | {f:freeAgentVid}, ...]}} for all 32 teams. A new game builds the usual rosters,
 // then moves players to match it: pros left out of every list start as free agents, and free agents listed are signed.
-let BASEROS=(()=>{try{const v=JSON.parse(localStorage.getItem('vdm-base')||'null');return v&&(v.teams||v.edits||v.custom||v.removed||v.meta||v.mapw||v.cmeta||v.agw||v.arch||v.subr)?v:null}catch(e){return null}})();
+let BASEROS=(()=>{try{const v=JSON.parse(localStorage.getItem('vdm-base')||'null');return v&&(v.teams||v.edits||v.custom||v.removed||v.meta||v.mapw||v.cmeta||v.agw||v.arch||v.subr||v.magw)?v:null}catch(e){return null}})();
 // The Claude version can't reach the website's database, so the admin's edits are carried over by hand: the website's admin
 // panel copies them, and the artifact's owner pastes them here. They're kept in the artifact's own storage (league/base) for everyone who opens it.
-let ARTDB=null,ARTED=false,ARTBOX=false,ARTMSG='';const baseOk=v=>!!(v&&typeof v==='object'&&(v.teams||v.edits||v.custom||v.removed||v.meta||v.mapw||v.cmeta||v.agw||v.arch||v.subr));
+let ARTDB=null,ARTED=false,ARTBOX=false,ARTMSG='';const baseOk=v=>!!(v&&typeof v==='object'&&(v.teams||v.edits||v.custom||v.removed||v.meta||v.mapw||v.cmeta||v.agw||v.arch||v.subr||v.magw));
 async function artBaseInit(){if(typeof SBCFG!=='undefined'&&SBCFG||!(window.claude&&window.claude.use))return;try{ARTDB=await window.claude.use('db');const u=await window.claude.use('user');try{ARTED=!!(await u.canEdit())}catch(x){}
   const d=await ARTDB.doc('league/base').get();if(d.exists){const v=JSON.parse(d.data().json||'null');BASEROS=baseOk(v)?v:null;try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(x){}if(FAREADY)injectRookies(S)}}catch(x){}render()}
 async function artBaseSave(txt){ARTMSG='';try{const t=(txt||'').trim();if(!t){await ARTDB.doc('league/base').set({json:'null',at:Date.now()});BASEROS=null;try{localStorage.removeItem('vdm-base')}catch(x){}ARTMSG='Cleared. New games use the default rosters.'}
   else{const v=JSON.parse(t);if(!baseOk(v))throw new Error('That is not admin edit data. Use the copy button in the website admin panel.');await ARTDB.doc('league/base').set({json:JSON.stringify(v),at:Date.now()});BASEROS=v;try{localStorage.setItem('vdm-base',t)}catch(x){}
-    ARTMSG=`Loaded: ${Object.keys(v.edits||{}).length} edited players, ${(v.custom||[]).length} added players${v.teams?', custom starting rosters':''}${(v.removed||[]).length?`, ${v.removed.length} deleted`:''}${v.mapw?', map rotation weights':''}${v.cmeta?', comp scores':''}${v.subr?', sub-roles':''}${v.arch?`, archetypes for ${Object.keys(v.arch).length} map${Object.keys(v.arch).length===1?'':'s'}`:''}${v.agw?', agent weights':''}${v.meta?`, meta comps for ${Object.keys(v.meta).length} map${Object.keys(v.meta).length===1?'':'s'}`:''}. New games use them.`}
+    ARTMSG=`Loaded: ${Object.keys(v.edits||{}).length} edited players, ${(v.custom||[]).length} added players${v.teams?', custom starting rosters':''}${(v.removed||[]).length?`, ${v.removed.length} deleted`:''}${v.mapw?', map rotation weights':''}${v.cmeta?', comp scores':''}${v.subr?', sub-roles':''}${v.magw?', map agent weights':''}${v.arch?`, archetypes for ${Object.keys(v.arch).length} map${Object.keys(v.arch).length===1?'':'s'}`:''}${v.agw?', agent weights':''}${v.meta?`, meta comps for ${Object.keys(v.meta).length} map${Object.keys(v.meta).length===1?'':'s'}`:''}. New games use them.`}
   if(FAREADY)injectRookies(S)}catch(x){ARTMSG='That did not work: '+((x&&x.message)||'unknown error')}render()}
 function artModal(){if(!ARTBOX)return'';const n=BASEROS?Object.keys(BASEROS.edits||{}).length:0;return `<div class="modal"><div class="box" style="width:min(560px,100%)"><h2 style="margin:0">Admin edits</h2>
   <p class="note" style="margin:0">The Claude version can't reach the website's database. On the website, open Admin and press <b>Copy edits for the Claude version</b>, then paste here and press Load. Everyone who opens this version gets them in new games.</p>
@@ -1922,26 +1922,33 @@ const AGPOP=(()=>{const n={};for(const m of MAPS)for(const [c,w] of METAU[m]||[]
 // Admin meta comps (BASEROS.meta: {map:[[5 agents],usage],...}) replace that map's defaults; everything derived from META is rebuilt.
 let METAK='';
 function metaOkList(L){return Array.isArray(L)?L.filter(x=>Array.isArray(x)&&Array.isArray(x[0])&&x[0].length===5&&new Set(x[0]).size===5&&x[0].every(a=>ALLAG.includes(a))&&+x[1]>0).map(x=>[x[0].slice().sort(),clamp(Math.round(+x[1]),1,100)]).sort((a,b)=>b[1]-a[1]):[]}
-function metaApply(){const M=(BASEROS&&BASEROS.cmeta)||{},MU=(BASEROS&&BASEROS.meta)||{},MW=(BASEROS&&BASEROS.mapw)||{};const k=JSON.stringify([M,MU,MW,(BASEROS&&BASEROS.arch)||0,(BASEROS&&BASEROS.subr)||0]);if(k===METAK)return;METAK=k;
+function metaApply(){const M=(BASEROS&&BASEROS.cmeta)||{},MU=(BASEROS&&BASEROS.meta)||{},MW=(BASEROS&&BASEROS.mapw)||{};const k=JSON.stringify([M,MU,MW,(BASEROS&&BASEROS.arch)||0,(BASEROS&&BASEROS.subr)||0,(BASEROS&&BASEROS.magw)||0]);if(k===METAK)return;METAK=k;
   {const SR=subrOk(BASEROS&&BASEROS.subr)||JSON.parse(JSON.stringify(SUBR0));for(const x in SUBR)delete SUBR[x];Object.assign(SUBR,SR);for(const x in ARCH0)delete ARCH0[x]}const L0changed=m=>!!(M[m]||MU[m]);
   for(const m of ALLMAPS){const v=+MW[m];MAPW[m]=Number.isFinite(v)&&v>=0&&v<=100&&MW[m]!=null?Math.round(v):MAPW0[m]}
   for(const m of ALLMAPS){const L=metaOkList(M[m]),LU=L.length?[]:metaOkList(MU[m]);META[m]=L.length?L:LU.length?usage2score(LU):JSON.parse(JSON.stringify(META0[m]||[]))}
   const AR=(BASEROS&&BASEROS.arch)||{};for(const m of ALLMAPS){if(!ARCH0[m])ARCH0[m]=archGen(META0[m]||[],METAU[m]);const A=archOk(AR[m]);ARCH[m]=A.length?A:L0changed(m)?archGen(META[m]):JSON.parse(JSON.stringify(ARCH0[m]))}
   for(const a in AGPOP)delete AGPOP[a];for(const m of MAPS)for(const [c,w] of METAU[m]||[])for(const a of c)AGPOP[a]=(AGPOP[a]||0)+w;
-  for(const m of ALLMAPS){METATOT[m]=(META[m]||[]).reduce((s,x)=>s+x[1],0)||1;const n={};for(const A of ARCH[m])for(const a of archMetaAgs(A))n[a]=(n[a]||0)+A.s;MAPFAV[m]=Object.keys(n).sort((a,b)=>n[b]-n[a]).slice(0,5)}
+  {const MG=(BASEROS&&BASEROS.magw)||{};for(const m of ALLMAPS){if(!MAPAG0[m])MAPAG0[m]=mapAgDefaults(m);const o={...MAPAG0[m]},e=MG[m]||{};for(const a in e){const v=+e[a];if(ALLAG.includes(a)&&Number.isFinite(v))o[a]=clamp(Math.round(v),40,130)}MAPAG[m]=o}}
+  for(const m of ALLMAPS){METATOT[m]=(META[m]||[]).reduce((s,x)=>s+x[1],0)||1;const n={};for(const A of ARCH[m])for(const a of archMetaAgs(A,m))n[a]=(n[a]||0)+A.s;MAPFAV[m]=Object.keys(n).sort((a,b)=>n[b]-n[a]).slice(0,5)}
   if(typeof ACC!=='undefined')ACC.clear();MFC.clear();ARK.clear()}
 // Agent weights: every agent starts at 100 (or the admin's starting weight). Offseason patches buff and nerf them.
 // A comp's strength on a map is its score times the average weight of its 5 agents.
 const AGW0=()=>{const B=(BASEROS&&BASEROS.agw)||{},o={};for(const a of ALLAG){const v=+B[a];o[a]=B[a]!=null&&Number.isFinite(v)?clamp(Math.round(v),50,150):100}return o};
 const agW=a=>{const w=S&&S.agw;return w&&w[a]!=null?w[a]:100};
+// Map fit: how well an agent suits a map, from 40 to 130 (admin editable per map). Defaults come from how often pros played
+// the agent on that map: in every game 105, in half of them about 95, never 70. The weight used on a map is global weight x map fit.
+const MAPAG={},MAPAG0={};
+function mapAgDefaults(m){const U=METAU[m]||[],tot=U.reduce((t,x)=>t+x[1],0)||1,sh={};for(const [c,w] of U)for(const a of c)sh[a]=(sh[a]||0)+w/tot;const o={};for(const a of ALLAG)o[a]=Math.round(70+35*Math.sqrt(Math.min(1,sh[a]||0)));return o}
+const mapFit=(map,a)=>{const M=MAPAG[map];return M&&M[a]!=null?M[a]:100};
+const agWM=(a,map)=>agW(a)*(map?mapFit(map,a):100)/100;
 const MFC=new Map();
 // A map's favourite agents: the 5 agents with the most comp strength across its listed comps, weights included.
-function mapFav(map){const k=map+'|'+(S&&S.agw?ALLAG.map(agW).join():'');if(MFC.has(k))return MFC.get(k);const n={};for(const A of archList(map)){const c=archMetaAgs(A);if(c.length<5)continue;const st=compStr(map,c);for(const a of c)n[a]=(n[a]||0)+st*st}
+function mapFav(map){const k=map+'|'+(S&&S.agw?ALLAG.map(agW).join():'')+'|'+JSON.stringify(MAPAG[map]||0);if(MFC.has(k))return MFC.get(k);const n={};for(const A of archList(map)){const c=archMetaAgs(A,map);if(c.length<5)continue;const st=compStr(map,c);for(const a of c)n[a]=(n[a]||0)+st*st}
   const f=Object.keys(n).sort((a,b)=>n[b]-n[a]).slice(0,5);if(MFC.size>200)MFC.clear();MFC.set(k,f);return f}
 function compArch(map,ags){let best=null,bb=-1;for(const A of archList(map)){const k=archK(A,ags),b=k===5?A.s:k===4?A.s-12:-1;if(b>bb){bb=b;best={A,k,b}}}return bb>=0?best:null}
 function compStr(map,ags){const x=compArch(map,ags);let base;
   if(x)base=x.b;else{const fav=MAPFAV[map]||[];base=52+2.5*ags.filter(a=>fav.includes(a)).length}
-  return base*ags.reduce((t,a)=>t+agW(a),0)/ags.length/100}
+  return base*ags.reduce((t,a)=>t+agWM(a,map),0)/ags.length/100}
 const compTier=st=>st>=86?'S':st>=78?'A':st>=70?'B':st>=56?'C':'D';
 // ---------- map archetypes ----------
 // Each map has a few archetypes (admin editable): a name, a score from 1 to 100 and 5 slots. A slot is a specific agent
@@ -1957,7 +1964,7 @@ const slotOk=(c,a)=>c[0]==='a'?c.slice(2)===a:c[0]==='c'?!!(SUBR[c.slice(2)]&&SU
 const slotAg=c=>c[0]==='a'?[c.slice(2)]:c[0]==='c'?(SUBR[c.slice(2)]||['',[]])[1].filter(a=>ALLAG.includes(a)):(AG[c.slice(2)]||[]);
 const slotName=c=>c[0]==='a'?c.slice(2):c[0]==='c'?(SUBR[c.slice(2)]||[c])[0]:'Any '+c.slice(2).toLowerCase();
 const slotRole=c=>c[0]==='r'?c.slice(2):roleOf(slotAg(c)[0]||'');
-const slotMeta=(c,used)=>slotAg(c).filter(a=>!(used&&used.has(a))).sort((x,y)=>agW(y)-agW(x)||(AGPOP[y]||0)-(AGPOP[x]||0))[0];
+const slotMeta=(c,used,map)=>slotAg(c).filter(a=>!(used&&used.has(a))).sort((x,y)=>agWM(y,map)-agWM(x,map)||(AGPOP[y]||0)-(AGPOP[x]||0))[0];
 const slotSort=(x,y)=>ROLE4.indexOf(slotRole(x))-ROLE4.indexOf(slotRole(y))||(x[0]==='a')-(y[0]==='a')||x.localeCompare(y);
 function archName(sl){const n={};for(const c of sl){const r=slotRole(c);n[r]=(n[r]||0)+1}const dbl=ROLE4.find(r=>n[r]>=2&&r!=='Duelist')||(n.Duelist>=2?'Duelist':null);
   const spec=sl.filter(c=>c[0]==='a').map(c=>c.slice(2)).sort((a,b)=>(roleOf(b)===dbl)-(roleOf(a)===dbl));const parts=[];if(dbl)parts.push('Double '+dbl);parts.push(...spec.slice(0,dbl?1:2));
@@ -1973,10 +1980,10 @@ const ARK=new Map();
 // How many of an archetype's slots a comp fills (best assignment).
 function archK(A,ags){const k=A.sl.join('|')+'#'+ags.slice().sort().join('|');if(ARK.has(k))return ARK.get(k);let b=0;for(const pm of PERM5){let n=0;for(let i=0;i<5;i++)if(slotOk(A.sl[i],ags[pm[i]]))n++;if(n>b)b=n;if(b===5)break}if(ARK.size>20000)ARK.clear();ARK.set(k,b);return b}
 // The archetype's meta lineup: the highest weighted agent for each slot, locked agents first.
-function archMetaAgs(A){const used=new Set(),o=[];for(const c of A.sl.slice().sort((x,y)=>(y[0]==='a')-(x[0]==='a')||slotAg(x).length-slotAg(y).length)){const a=slotMeta(c,used);if(a){used.add(a);o.push(a)}}return o}
+function archMetaAgs(A,map){const used=new Set(),o=[];for(const c of A.sl.slice().sort((x,y)=>(y[0]==='a')-(x[0]==='a')||slotAg(x).length-slotAg(y).length)){const a=slotMeta(c,used,map);if(a){used.add(a);o.push(a)}}return o}
 // Best way for these 5 players to run an archetype: each player takes a slot and the best agent for him in it.
-function archFill(st,A){let best=null;for(const pm of PERM5){const used=new Set(),out={};let f=0,ok=true;
-  for(let i=0;i<5;i++){const p=st[i],c=A.sl[pm[i]];let ba=null,bs=-1e9;for(const a of slotAg(c)){if(used.has(a))continue;const v=agFit(p,a)+(agW(a)-100)/8;if(v>bs){bs=v;ba=a}}if(!ba){ok=false;break}used.add(ba);out[p.id]=ba;f+=agFit(p,ba)}
+function archFill(st,A,map){let best=null;for(const pm of PERM5){const used=new Set(),out={};let f=0,ok=true;
+  for(let i=0;i<5;i++){const p=st[i],c=A.sl[pm[i]];let ba=null,bs=-1e9;for(const a of slotAg(c)){if(used.has(a))continue;const v=agFit(p,a)+(agWM(a,map)-100)/8;if(v>bs){bs=v;ba=a}}if(!ba){ok=false;break}used.add(ba);out[p.id]=ba;f+=agFit(p,ba)}
   if(ok&&(!best||f>best.f))best={f,out}}return best}
 function rkAgents(r,role,ex2=1.2){const wpick=(pool,ex)=>{const c=pool.filter(a=>!ex.includes(a));const w=c.map(a=>Math.pow((AGPOP[a]||1)+5,ex2));let t=w.reduce((x,y)=>x+y,0)*r();for(let i=0;i<c.length;i++){t-=w[i];if(t<=0)return c[i]}return c[c.length-1]};
   const ag=[];const main=role==='Flex'?[...AG.Initiator,...AG.Controller,...AG.Sentinel]:AG[role];
@@ -2768,7 +2775,7 @@ const ACC=new Map();
 function greedyComp(st,map){const used=new Set(),out={};const fav=mapFav(map);
   for(const need of ['Controller','Initiator','Sentinel','Duelist']){
     let best=null;
-    for(const p of st){if(out[p.id])continue;for(const a of p.ag){if(used.has(a)||roleOf(a)!==need)continue;const sc=(fav.includes(a)?2:0)+(p.role===need?1:0)-p.ag.indexOf(a)*.1+(agW(a)-100)/12;if(!best||sc>best.sc)best={p,a,sc}}}
+    for(const p of st){if(out[p.id])continue;for(const a of p.ag){if(used.has(a)||roleOf(a)!==need)continue;const sc=(fav.includes(a)?2:0)+(p.role===need?1:0)-p.ag.indexOf(a)*.1+(agWM(a,map)-100)/12;if(!best||sc>best.sc)best={p,a,sc}}}
     if(best){out[best.p.id]=best.a;used.add(best.a)}
   }
   for(const p of st){if(out[p.id])continue;const a=p.ag.find(x=>!used.has(x))||ALLAG.find(x=>!used.has(x));out[p.id]=a;used.add(a)}
@@ -2777,7 +2784,7 @@ function autoComp(t,map){
   const st=t.starters.map(id=>S.players[id]);const pool=archList(map);
   const ck=t.id+map+(S.agwv||0)+t.starters.join()+st.map(p=>p.ag.join()+p.role).join();if(ACC.has(ck))return {...ACC.get(ck)};
   const g=greedyComp(st,map);let out=g;
-  if(st.length===5&&pool.length){const r=seeded(t.id+map+'comp'+(S.agwv||0));const fills=pool.map(A=>archFill(st,A)).filter(Boolean).map(f=>({...f,str:compStr(map,st.map(p=>f.out[p.id]))}));
+  if(st.length===5&&pool.length){const r=seeded(t.id+map+'comp'+(S.agwv||0));const fills=pool.map(A=>archFill(st,A,map)).filter(Boolean).map(f=>({...f,str:compStr(map,st.map(p=>f.out[p.id]))}));
     const top=Math.max(...fills.map(f=>f.str),60);let best=null;
     for(const f of fills){const sc=f.f+(f.str-top)/4+r()*1.6;if(!best||sc>best.sc)best={sc,out:f.out}}
     // The off-meta option: the team's own best agents, judged the same way (role gaps count against it).
@@ -2821,7 +2828,7 @@ function agRoleFix(p){if(p.role==='Flex')return;const c={};for(const a of p.ag.s
 function agSwap(p,out,inn){if(!inn||p.ag.includes(inn))return false;if(!out){if(p.ag.length>=5)return false;p.ag.push(inn)}else{const i=p.ag.indexOf(out);if(i<0)return false;p.ag[i]=inn}p.agN=p.agN||{};p.agN[inn]=AGN;agRoleFix(p);return true}
 function agNeed(p,inn){return (p.role==='Flex'||roleOf(inn)===p.role?8:12)-2*cbl(S.teams[p.team],'sg')}
 function aiAgentCamp(){for(const T of Object.values(S.teams)){if(isHuman(T.id))continue;for(const id of T.players){const p=S.players[id];if(!p||!p.ag||!p.ag.length||Math.random()>.14)continue;
-  const pop=a=>MAPS.reduce((x,m)=>x+archList(m).reduce((y,A)=>y+A.sl.reduce((z,c)=>z+(slotOk(c,a)?Math.pow(Math.max(0,A.s*agW(a)/100-45),2)*(slotMeta(c)===a?1:.4):0),0),0),0);
+  const pop=a=>MAPS.reduce((x,m)=>x+archList(m).reduce((y,A)=>y+A.sl.reduce((z,c)=>z+(slotOk(c,a)?Math.pow(Math.max(0,A.s*agWM(a,m)/100-45),2)*(slotMeta(c,null,m)===a?1:.4):0),0),0),0);
   const role=p.role==='Flex'?roleOf(p.ag[0]):p.role;const cand=(AG[role]||[]).filter(a=>!p.ag.includes(a)).sort((a,b)=>pop(b)-pop(a));
   const out=p.ag.slice(1).sort((a,b)=>pop(a)-pop(b))[0]||p.ag[p.ag.length-1];if(cand.length&&pop(cand[0])>pop(out)*1.15)agSwap(p,out,cand[0])}}}
 // Match engine scale: development spreads attributes out over the years (season 1 SD about 4, about 6.5 by season 10),
@@ -3225,7 +3232,7 @@ function viewOffseason(){
       ${R.length?`<div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th>Last team</th><th>Role</th><th class="n">Age</th><th class="n">OVR</th><th class="n">Seasons</th><th class="n">Maps</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div></div>`:''}
       <div class="actions"><button class="pri" data-offstep="2">Next: patch notes</button></div>`}
   else if(v===2){const P=o.patch,yr=SYEAR()+1;
-    const card=(m,kind)=>{const top=archList(m)[0];return `<div class="pnm ${kind}"><div class="pnh"><b>${m}</b><span class="badge ${kind==='in'?'c':'i'}">${kind==='in'?'In':'Out'}</span></div>${kind==='in'&&top?`<div class="pnc"><span class="note">${esc(top.n)}</span><span>${archMetaAgs(top).map(agIcon).join('')}</span></div>`:''}</div>`};
+    const card=(m,kind)=>{const top=archList(m)[0];return `<div class="pnm ${kind}"><div class="pnh"><b>${m}</b><span class="badge ${kind==='in'?'c':'i'}">${kind==='in'?'In':'Out'}</span></div>${kind==='in'&&top?`<div class="pnc"><span class="note">${esc(top.n)}</span><span>${archMetaAgs(top,m).map(agIcon).join('')}</span></div>`:''}</div>`};
     const rows=MAPS.map(m=>{const r=T.maps[m]||0,nw=P&&P.in.includes(m);return `<tr><td><b>${m}</b></td><td>${nw?'<span class="badge c">New this patch</span>':'<span class="note">Staying</span>'}</td><td style="width:40%"><div class="bar"><i style="width:${clamp((r+3)/7*100,0,100)}%;background:${r>=0?'var(--acc)':'var(--loss)'}"></i></div></td><td class="n"><b class="${r>=0?'w':'l'}">${r>=0?'+':''}${r.toFixed(1)}</b></td></tr>`}).join('');
     body=P?`<div class="banner" style="margin-bottom:12px">Patch <b>${P.v}</b> is live. <b>${P.out.join('</b> and <b>')}</b> leave the map pool and <b>${P.in.join('</b> and <b>')}</b> ${P.in.length>1?'come':'comes'} in for ${yr}.</div>
       <div class="pngrid"><div><h3 class="mlbl">Rotating out</h3>${P.out.map(m=>card(m,'out')).join('')}</div><div><h3 class="mlbl">Rotating in</h3>${P.in.map(m=>card(m,'in')).join('')}</div></div>
@@ -3973,7 +3980,7 @@ function viewMaps(){
     const pr=S.practice===m;
     return `<div class="panel ${pr?'prac':''}"><div class="row" style="justify-content:space-between;align-items:center"><h3>${m}</h3><span class="mprh"><button type="button" class="prb ${pr?'on':''}" data-practice="${m}" aria-pressed="${pr}" title="${pr?'Your team practices this map between matches':'Practice this map between matches'}">${pr?'✓ Practicing':'Practice'}</button><b class="${T.maps[m]>=0?'w':'l'}">${fmt(T.maps[m])}</b></span></div>
     <div class="bar" style="margin:8px 0"><i style="width:${(T.maps[m]+3)/7*100}%"></i></div>
-    <div class="metal">${archList(m).map((A,i)=>{const g=archMetaAgs(A);return [A,i,g,g.length===5?compStr(m,g):0]}).sort((a,b)=>b[3]-a[3]).map(([A,i,g,st])=>`<button type="button" class="metr arr${metaOf(m,c,T.starters)===A?' on':''}" data-act="metacomp" data-map="${m}" data-mi="${i}" title="Run this archetype: each player takes the slot and agent that suit him best"><span class="arn"><b>${esc(A.n)}</b></span><span class="arm">${g.map(agIcon).join('')}</span><i class="tier t${compTier(st)}">${compTier(st)}</i></button>`).join('')}</div>
+    <div class="metal">${archList(m).map((A,i)=>{const g=archMetaAgs(A,m);return [A,i,g,g.length===5?compStr(m,g):0]}).sort((a,b)=>b[3]-a[3]).map(([A,i,g,st])=>`<button type="button" class="metr arr${metaOf(m,c,T.starters)===A?' on':''}" data-act="metacomp" data-map="${m}" data-mi="${i}" title="Run this archetype: each player takes the slot and agent that suit him best"><span class="arn"><b>${esc(A.n)}</b></span><span class="arm">${g.map(agIcon).join('')}</span><i class="tier t${compTier(st)}">${compTier(st)}</i></button>`).join('')}</div>
     <p class="note" style="margin:4px 0 10px">Comps on ${m} this year. Played ${S.mapPlays[m]||0} times this season.</p>
     ${st.map(p=>`<label class="crow"><span>${pfl(p)}<b>${esc(p.name)}</b> <span class="trial">${esc(p.role)}</span></span><select data-comp="${m}|${p.id}">${agentOptsFor(p,c[p.id])}</select></label>`).join('')}
     <p class="note" style="margin-top:8px">Comp tier <i class="tier t${info.warn.tier}">${info.warn.tier}</i>${info.warn.meta?` · ${esc(info.warn.meta.n)}.`:''}${info.warn.length?' Comp issues: '+info.warn.join(', ')+'.':info.warn.meta?'':' Balanced comp.'}</p>
@@ -4129,7 +4136,7 @@ function sbInit(){if(!SBCFG)return Promise.resolve(null);if(SBP)return SBP;
     SB.auth.onAuthStateChange((ev,ses)=>{const was=SBUSER&&SBUSER.id;SBUSER=ses?ses.user:null;if((SBUSER&&SBUSER.id)!==was){if(SBUSER)setTimeout(sbProfileSync,0);if(MODE==='league')openLeague()}});
     baseFetch();if(SBUSER)await sbProfileSync();return SB})().catch(e=>{console.error(e);SBP=null;return null});return SBP}
 async function baseFetch(){if(!SB)return;try{const {data,error}=await SB.from('base_roster').select('data').eq('id','base').maybeSingle();if(error)return;
-  BASEROS=data&&data.data&&(data.data.teams||data.data.edits||data.data.custom||data.data.removed||data.data.meta||data.data.mapw||data.data.cmeta||data.data.agw||data.data.arch||data.data.subr)?data.data:null;if(FAREADY)injectRookies(S);try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(e){}}catch(e){}}
+  BASEROS=data&&data.data&&(data.data.teams||data.data.edits||data.data.custom||data.data.removed||data.data.meta||data.data.mapw||data.data.cmeta||data.data.agw||data.data.arch||data.data.subr||data.data.magw)?data.data:null;if(FAREADY)injectRookies(S);try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(e){}}catch(e){}}
 const sbName=u=>{const m=(u&&u.user_metadata)||{};return String((m.custom_claims&&m.custom_claims.global_name)||m.full_name||m.name||m.user_name||'Player').slice(0,32)};
 async function sbProfileSync(){const u=SBUSER;if(!u)return;const name=sbName(u),av=(u.user_metadata||{}).avatar_url||'';
   try{await SB.from('profiles').upsert({id:u.id,name,avatar:av})}catch(e){}try{const r=await SB.rpc('claim_admin');const was=SBADMIN;SBADMIN=!!(r&&r.data);if(was!==SBADMIN)render()}catch(e){}
@@ -4184,7 +4191,7 @@ function areView(){if(!ARE)areInit();const L=ARE.teams[ARTEAM]||[];const T=TEAMS
   ${BASEROS&&BASEROS.teams?'<p class="note" style="margin-top:10px">Custom base rosters are in use.</p>':'<p class="note" style="margin-top:10px">Using the default rosters.</p>'}</div>`}
 async function areSave(){ADMMSG='';try{const {error}=await SB.from('base_roster').upsert({id:'base',data:ARE,updated_at:new Date().toISOString()});if(error)throw error;BASEROS=JSON.parse(JSON.stringify(ARE));try{localStorage.setItem('vdm-base',JSON.stringify(BASEROS))}catch(e){}ADMMSG='Base rosters saved. New games start with them.'}
   catch(e){ADMMSG='Saving did not work: '+((e&&e.message)||'unknown error')}render();window.scrollTo(0,0)}
-async function areReset(){ADMMSG='';try{const hasE=BASEROS&&BASEROS.edits&&Object.keys(BASEROS.edits).length,hasC=CUSTOM().length,hasR=DELS().size,hasM=BASEROS&&BASEROS.meta,hasW=BASEROS&&BASEROS.mapw,hasCM=BASEROS&&BASEROS.cmeta,hasAR=BASEROS&&BASEROS.arch,hasSR=BASEROS&&BASEROS.subr,hasAW=BASEROS&&BASEROS.agw,ed=hasE||hasC||hasR||hasM||hasW||hasCM||hasAW||hasAR||hasSR?Object.assign({},hasSR?{subr:BASEROS.subr}:{},hasAR?{arch:BASEROS.arch}:{},hasCM?{cmeta:BASEROS.cmeta}:{},hasAW?{agw:BASEROS.agw}:{},hasE?{edits:BASEROS.edits}:{},hasC?{custom:BASEROS.custom}:{},hasR?{removed:BASEROS.removed}:{},hasM?{meta:BASEROS.meta}:{},hasW?{mapw:BASEROS.mapw}:{}):null;
+async function areReset(){ADMMSG='';try{const hasE=BASEROS&&BASEROS.edits&&Object.keys(BASEROS.edits).length,hasC=CUSTOM().length,hasR=DELS().size,hasM=BASEROS&&BASEROS.meta,hasW=BASEROS&&BASEROS.mapw,hasCM=BASEROS&&BASEROS.cmeta,hasAR=BASEROS&&BASEROS.arch,hasSR=BASEROS&&BASEROS.subr,hasMG=BASEROS&&BASEROS.magw,hasAW=BASEROS&&BASEROS.agw,ed=hasE||hasC||hasR||hasM||hasW||hasCM||hasAW||hasAR||hasSR||hasMG?Object.assign({},hasMG?{magw:BASEROS.magw}:{},hasSR?{subr:BASEROS.subr}:{},hasAR?{arch:BASEROS.arch}:{},hasCM?{cmeta:BASEROS.cmeta}:{},hasAW?{agw:BASEROS.agw}:{},hasE?{edits:BASEROS.edits}:{},hasC?{custom:BASEROS.custom}:{},hasR?{removed:BASEROS.removed}:{},hasM?{meta:BASEROS.meta}:{},hasW?{mapw:BASEROS.mapw}:{}):null;
   const {error}=ed?await SB.from('base_roster').upsert({id:'base',data:ed,updated_at:new Date().toISOString()}):await SB.from('base_roster').delete().eq('id','base');if(error)throw error;
   BASEROS=ed;try{if(ed)localStorage.setItem('vdm-base',JSON.stringify(ed));else localStorage.removeItem('vdm-base')}catch(e){}areInit();ADMMSG='Back to the default rosters.'+(ed?' Your player edits and added players are kept.':'')}
   catch(e){ADMMSG='That did not work: '+((e&&e.message)||'unknown error')}render();window.scrollTo(0,0)}
@@ -4209,9 +4216,9 @@ function edRead(){const D={};for(const [k] of ATTRS){const v=+(($('aed_'+k)||{})
   return{d:same&&!AEDK.hasD?null:D,bb:[Math.round(b),100-Math.round(b)-Math.round(u),Math.round(u)],dp:Math.max(o,Math.round(dp)),o}}
 function edLive(){const r=edRead(),o=$('aed_o'),av=$('aed_avg'),m=$('aed_msg');if(!o)return;if(r.err){if(m)m.textContent=r.err;return}if(m)m.textContent='';o.textContent=r.o;if(av)av.textContent=r.bb[1]+'%'}
 async function edSave(key,e,fn){ADMMSG='';try{const B=JSON.parse(JSON.stringify(BASEROS||{}));B.edits=B.edits||{};if(e)B.edits[key]=e;else delete B.edits[key];if(fn)fn(B);if(!Object.keys(B.edits).length)delete B.edits;if(B.custom&&!B.custom.length)delete B.custom;if(B.removed&&!B.removed.length)delete B.removed;if(B.meta&&!Object.keys(B.meta).length)delete B.meta;if(B.mapw&&!Object.keys(B.mapw).length)delete B.mapw;
-    const empty=!B.teams&&!B.edits&&!B.custom&&!B.removed&&!B.meta&&!B.mapw&&!B.cmeta&&!B.agw&&!B.arch&&!B.subr;const {error}=empty?await SB.from('base_roster').delete().eq('id','base'):await SB.from('base_roster').upsert({id:'base',data:B,updated_at:new Date().toISOString()});if(error)throw error;
+    const empty=!B.teams&&!B.edits&&!B.custom&&!B.removed&&!B.meta&&!B.mapw&&!B.cmeta&&!B.agw&&!B.arch&&!B.subr&&!B.magw;const {error}=empty?await SB.from('base_roster').delete().eq('id','base'):await SB.from('base_roster').upsert({id:'base',data:B,updated_at:new Date().toISOString()});if(error)throw error;
     BASEROS=empty?null:B;try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(x){}
-    if(ARE){for(const x of ['edits','custom','meta','mapw','cmeta','agw','arch','subr'])if(B[x])ARE[x]=JSON.parse(JSON.stringify(B[x]));else delete ARE[x];if(fn&&fn.del)for(const t in ARE.teams)ARE.teams[t]=ARE.teams[t].filter(z=>z.f!==fn.del);if(B.removed)ARE.removed=B.removed.slice();else delete ARE.removed;if(fn&&fn.are)fn.are(ARE)}
+    if(ARE){for(const x of ['edits','custom','meta','mapw','cmeta','agw','arch','subr','magw'])if(B[x])ARE[x]=JSON.parse(JSON.stringify(B[x]));else delete ARE[x];if(fn&&fn.del)for(const t in ARE.teams)ARE.teams[t]=ARE.teams[t].filter(z=>z.f!==fn.del);if(B.removed)ARE.removed=B.removed.slice();else delete ARE.removed;if(fn&&fn.are)fn.are(ARE)}
     if(FAREADY)injectRookies(S);
     if(fn){ADMMSG=typeof fn.msg==='string'?fn.msg:'Saved.'}else{const p=edProto(key);ADMMSG=(e?'Saved ':'Reset ')+(p?p.name:'player')+'. New games use '+(e?'these ratings.':'the original ratings.')}}
   catch(x){ADMMSG='Saving did not work: '+((x&&x.message)||'unknown error')}render();window.scrollTo(0,0)}
@@ -4257,7 +4264,7 @@ function amView(){if(!ALLMAPS.includes(AMM))AMM=MAPS[0];if(!AMW)amLoad();
   const msel=`<select id="ammap" class="dd"><optgroup label="Starting map pool">${MAP0.map(opt).join('')}</optgroup><optgroup label="Backups (rotate in through patch notes)">${MAPBK.map(opt).join('')}</optgroup></select>`;
   const slOpts=v=>`<optgroup label="Sub-roles">${Object.entries(SUBR).map(([k,[n]])=>`<option value="c:${k}" ${v==='c:'+k?'selected':''}>${n}</option>`).join('')}</optgroup><optgroup label="Any agent of a role">${ROLE4.map(r=>`<option value="r:${r}" ${v==='r:'+r?'selected':''}>Any ${r.toLowerCase()}</option>`).join('')}</optgroup>`+Object.entries(AG).map(([r,L])=>`<optgroup label="${r}s">${L.map(a=>`<option value="a:${esc(a)}" ${v==='a:'+a?'selected':''}>${esc(a)}</option>`).join('')}</optgroup>`).join('');
   const custom=!!(BASEROS&&BASEROS.arch&&BASEROS.arch[AMM]),dirty=!amSame(AMW,ARCH[AMM]||[]),isDef=amSame(AMW,ARCH0[AMM]||[]);
-  const rows=AMW.map((A,i)=>{const bad=A.sl.some(c=>!slotValid(c));const g=bad?[]:archMetaAgs(A);const t=compTier(+A.s||0);return `<div class="arch"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="note">${i+1}</span><input id="am_n_${i}" maxlength="32" value="${esc(A.n)}" placeholder="Archetype name" style="width:240px;min-height:38px;height:38px;font-size:13px;font-weight:700">
+  const rows=AMW.map((A,i)=>{const bad=A.sl.some(c=>!slotValid(c));const g=bad?[]:archMetaAgs(A,AMM);const t=compTier(+A.s||0);return `<div class="arch"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="note">${i+1}</span><input id="am_n_${i}" maxlength="32" value="${esc(A.n)}" placeholder="Archetype name" style="width:240px;min-height:38px;height:38px;font-size:13px;font-weight:700">
     <label class="note" style="display:flex;gap:6px;align-items:center">Score<input id="am_w_${i}" type="number" min="1" max="100" value="${A.s}" style="width:72px;min-height:38px;height:38px;font-size:13px"></label><i class="tier t${t}">${t}</i>
     <span class="note">Meta lineup</span><span class="arm">${g.map(agIcon).join('')}</span><button data-act="amdel" data-i="${i}" style="min-height:34px;padding:4px 10px;margin-left:auto" ${AMW.length<2?'disabled':''}>Remove</button></div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${A.sl.map((c,j)=>`<select id="am_s_${i}_${j}" class="dd" style="width:170px">${slOpts(c)}</select>`).join('')}</div></div>`}).join('');
@@ -4265,7 +4272,13 @@ function amView(){if(!ALLMAPS.includes(AMM))AMM=MAPS[0];if(!AMW)amLoad();
     <span class="badge ${MAP0.includes(AMM)?'c':''}">${MAP0.includes(AMM)?'Starting map pool':'Backup'}</span><span class="badge">${custom?'Admin archetypes':'Default archetypes'}</span>${dirty?'<span class="badge r">Unsaved changes</span>':''}</div>
     <div class="row" style="gap:8px"><button data-act="amadd">Add archetype</button><button data-act="amdef" ${isDef?'disabled':''}>Back to defaults</button><button class="pri" data-act="amsave" ${dirty||custom&&isDef?'':'disabled'}>Save archetypes</button></div></div>
     <p class="note" style="margin:10px 0 4px">An archetype is a way to play the map: a name, a score from 1 to 100 (S tier is 86 and up, A 78, B 70, C 56) and 5 slots. A slot can be one agent, a sub-role (any dive duelist) or any agent of a role. A team whose comp fills all 5 slots gets the archetype's score, 4 of 5 gets 12 less, and anything else scores about 52 to 64. The score is then multiplied by the average weight of the 5 agents, so in a sub-role slot the highest weighted agent is the meta pick and patches reshuffle it. Strength sets the comp bonus, what AI teams run, and the map's favourite agents. The defaults come from the pro comps: an agent in 70% or more of a map's games is locked in, the rest become their sub-role. ${MAP0.includes(AMM)?'':'Backup maps start outside the pool and come in through the offseason patch notes.'} New and current games use saved archetypes.</p>
-    ${rows}</div>${srView()}${amwView()}${agwView()}`}
+    ${rows}</div>${magView()}${srView()}${amwView()}${agwView()}`}
+function magView(){const m=AMM,cur=MAPAG[m]||{},def=MAPAG0[m]||{},custom=!!(BASEROS&&BASEROS.magw&&BASEROS.magw[m]);
+  const rows=Object.entries(AG).map(([r,L])=>`<tr><td class="note" style="white-space:nowrap">${r}s</td><td><div class="agwg">${L.slice().sort((a,b)=>(cur[b]??100)-(cur[a]??100)).map(a=>`<label class="agwf${(cur[a]??100)<80?' low':''}">${agIcon(a)}<span>${esc(a)}</span><input id="mag_${ALLAG.indexOf(a)}" type="number" min="40" max="130" value="${cur[a]??100}" title="Default ${def[a]??100}"></label>`).join('')}</div></td></tr>`).join('');
+  return `<div class="panel" style="margin-top:16px"><div class="row" style="justify-content:space-between;gap:12px"><div class="row" style="gap:10px"><h3 style="margin:0">Agent weights on ${m}</h3><span class="badge">${custom?'Admin weights':'From pro play'}</span></div>
+    <div class="row" style="gap:8px"><button data-act="magdef" ${custom?'':'disabled'}>Back to defaults</button><button class="pri" data-act="magsave">Save ${m} weights</button></div></div>
+    <p class="note" style="margin:10px 0 4px">How well each agent suits ${m}, from 40 to 130. On this map an agent counts as its global weight times this number, so it decides which agent is the meta pick for a sub-role slot here, and how much worse an off-map pick is. Jett at 70 on a map where Neon is 105 makes a Jett dive comp clearly weaker there, and AI teams avoid it. The defaults come from how often pros played each agent on this map: every game is 105, about half is 95, never is 70. Hover a box to see its default.</p>
+    <div class="scroll"><table class="mtab"><tbody>${rows}</tbody></table></div></div>`}
 // Sub-role editor: drag agent icons between sections (or click an icon, then click a section) and rename sections.
 let SRW=null,SRSEL=null;
 function srLoad(){SRW=JSON.parse(JSON.stringify(SUBR))}
@@ -4558,6 +4571,8 @@ app.addEventListener('click',e=>{
     const fn=B=>{if(Object.keys(W).length)B.mapw=W;else delete B.mapw};fn.msg=Object.keys(W).length?'Saved map rotation weights. New patches use them.':'Map rotation weights are back to the real-game defaults.';edSave('',null,fn).then(()=>{metaApply();render()});return}
   if(a==='agwsave'||a==='agwdef'){const W={};if(a==='agwsave')ALLAG.forEach((ag,i)=>{const el=$('agw_'+i);const v=Math.round(+(el&&el.value));if(Number.isFinite(v)&&v!==100)W[ag]=clamp(v,50,150)});
     const fn=B=>{if(Object.keys(W).length)B.agw=W;else delete B.agw};fn.msg=Object.keys(W).length?`Saved starting weights for ${Object.keys(W).length} agent${Object.keys(W).length>1?'s':''}. New games start with them.`:'Every agent starts at 100 again.';edSave('',null,fn).then(()=>{render()});return}
+  if(a==='magsave'||a==='magdef'){const m=AMM,D=MAPAG0[m]||{},W={};if(a==='magsave')ALLAG.forEach((ag,i)=>{const el=$('mag_'+i);const v=Math.round(+(el&&el.value));if(Number.isFinite(v)&&v!==(D[ag]??100))W[ag]=clamp(v,40,130)});
+    const fn=B=>{B.magw=B.magw||{};if(Object.keys(W).length)B.magw[m]=W;else delete B.magw[m];if(!Object.keys(B.magw).length)delete B.magw};fn.msg=Object.keys(W).length?`Saved ${Object.keys(W).length} agent weight${Object.keys(W).length>1?'s':''} for ${m}.`:`${m} agent weights are back to the defaults.`;edSave('',null,fn).then(()=>{metaApply();render()});return}
   if(a==='sradd'){srRead();if(!SRW)srLoad();let i=1;while(SRW['x'+i])i++;SRW['x'+i]=['New sub-role',[]];render();return}
   if(a==='srdel'){srRead();if(SRW&&SRW[d.k]&&!SRW[d.k][1].length)delete SRW[d.k];render();return}
   if(a==='srdef'){SRW=JSON.parse(JSON.stringify(SUBR0));SRSEL=null;render();return}
@@ -4636,7 +4651,7 @@ app.addEventListener('click',e=>{
   if(a==='cbup'&&S&&S.user){if(cbBuy(S.user,d.k)){save();render()}return}
   if(a==='cbdrop'&&S&&S.user){if(cbDrop(S.user,d.k)){save();render()}return}
   if(a==='chire'&&S&&S.user){if(hireCoach(S.user,+d.i)){save();render()}return}
-  if(a==='metacomp'){const T=S.teams[S.user],A=archList(d.map)[+d.mi];const st=T.starters.map(id=>S.players[id]);if(A&&st.length===5){const f=archFill(st,A);if(f){T.comps[d.map]={...f.out};save();render()}}return}
+  if(a==='metacomp'){const T=S.teams[S.user],A=archList(d.map)[+d.mi];const st=T.starters.map(id=>S.players[id]);if(A&&st.length===5){const f=archFill(st,A,d.map);if(f){T.comps[d.map]={...f.out};save();render()}}return}
   if(a==='autocomp'){const T=S.teams[S.user];T.comps[d.map]=autoComp(T,d.map);render();return}
   if(a==='reset'){svNew();return}
   if(a==='saves'){SHOWSAVES=true;SVDEL=null;if(S)slotSync(true);render();window.scrollTo(0,0);return}
