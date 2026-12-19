@@ -1926,7 +1926,7 @@ function metaApply(){const M=(BASEROS&&BASEROS.cmeta)||{},MU=(BASEROS&&BASEROS.m
   {const SR=subrOk(BASEROS&&BASEROS.subr)||JSON.parse(JSON.stringify(SUBR0));for(const x in SUBR)delete SUBR[x];Object.assign(SUBR,SR);for(const x in ARCH0)delete ARCH0[x]}const L0changed=m=>!!(M[m]||MU[m]);
   for(const m of ALLMAPS){const v=+MW[m];MAPW[m]=Number.isFinite(v)&&v>=0&&v<=100&&MW[m]!=null?Math.round(v):MAPW0[m]}
   for(const m of ALLMAPS){const L=metaOkList(M[m]),LU=L.length?[]:metaOkList(MU[m]);META[m]=L.length?L:LU.length?usage2score(LU):JSON.parse(JSON.stringify(META0[m]||[]))}
-  const AR=(BASEROS&&BASEROS.arch)||{};for(const m of ALLMAPS){if(!ARCH0[m])ARCH0[m]=archGen(META0[m]||[],METAU[m]);const A=archOk(AR[m]);ARCH[m]=A.length?A:L0changed(m)?archGen(META[m]):JSON.parse(JSON.stringify(ARCH0[m]))}
+  const AR=(BASEROS&&BASEROS.arch)||{};for(const m of ALLMAPS){if(!ARCH0[m])ARCH0[m]=archStd(m);const A=archOk(AR[m]);ARCH[m]=A.length?A:L0changed(m)?archGen(META[m]):JSON.parse(JSON.stringify(ARCH0[m]))}
   for(const a in AGPOP)delete AGPOP[a];for(const m of MAPS)for(const [c,w] of METAU[m]||[])for(const a of c)AGPOP[a]=(AGPOP[a]||0)+w;
   {const MG=(BASEROS&&BASEROS.magp)||{};for(const m of ALLMAPS){if(!MAPAG0[m])MAPAG0[m]=mapAgDefaults(m);const o={...MAPAG0[m]},e=MG[m]||{};for(const a in e){const v=+e[a];if(ALLAG.includes(a)&&Number.isFinite(v))o[a]=clamp(Math.round(v),0,100)}MAPAG[m]=o}}
   for(const m of ALLMAPS){METATOT[m]=(META[m]||[]).reduce((s,x)=>s+x[1],0)||1;const n={};for(const A of ARCH[m])for(const a of archMetaAgs(A,m))n[a]=(n[a]||0)+A.s;MAPFAV[m]=Object.keys(n).sort((a,b)=>n[b]-n[a]).slice(0,5)}
@@ -1978,6 +1978,13 @@ function archGen(L,U){const tot=(U||L).reduce((t,x)=>t+x[1],0)||1,sh={};for(cons
     let n=archName(sl);if(names.has(n)){const pr=out.find(x=>x.n===n),d=pr&&sl.find(c=>!pr.sl.includes(c));n+=d?' ('+(d[0]==='a'?d.slice(2):slotName(d).split(' ')[0])+')':' '+(out.length+1);if(names.has(n))n+=' '+(out.length+1)}names.add(n);out.push({n,s:sc,sl});if(out.length>=3)break}return out}
 function archOk(L){return Array.isArray(L)?L.filter(x=>x&&Array.isArray(x.sl)&&x.sl.length===5&&x.sl.every(slotValid)&&+x.s>0).map(x=>({n:String(x.n||archName(x.sl)).slice(0,32),s:clamp(Math.round(+x.s),1,100),sl:x.sl.slice()})).sort((a,b)=>b.s-a.s):[]}
 const ARCH={},ARCH0={};
+// The six standard archetypes every map starts with. Each slot is any agent of a role, so the map's pick rates decide the meta agents.
+const STDARCH=[['Double Duelist','DDICS'],['Double Initiator','DIICS'],['Double Sentinel','DICSS'],['Double Controller','DICCS'],['Double Controller/Initiator','DIICC'],['Double Controller/Duelist','DDICC']];
+const STDR={D:'Duelist',I:'Initiator',C:'Controller',S:'Sentinel'};
+// Default scores come from how often pros ran each role split on the map: the most played gets 90, unplayed ones 60.
+function archStd(m){const U=METAU[m]||META0[m]||[],sh={};let tot=0;const key=ags=>ags.map(a=>(roleOf(a)||'?')[0]).sort().join('');
+  for(const [c,w] of U){const k=key(c);sh[k]=(sh[k]||0)+w;tot+=w}const mx=Math.max(1e-9,...STDARCH.map(([,r])=>sh[r.split('').sort().join('')]||0));
+  return STDARCH.map(([n,r])=>({n,s:Math.round(60+30*Math.sqrt((sh[r.split('').sort().join('')]||0)/mx)),sl:r.split('').map(x=>'r:'+STDR[x])})).sort((a,b)=>b.s-a.s)}
 const archList=map=>ARCH[map]||[];
 const ARK=new Map();
 // How many of an archetype's slots a comp fills (best assignment).
@@ -4278,8 +4285,8 @@ function amView(){if(!ALLMAPS.includes(AMM))AMM=MAPS[0];if(!AMW)amLoad();
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${A.sl.map((c,j)=>`<select id="am_s_${i}_${j}" class="dd" style="width:170px">${slOpts(c)}</select>`).join('')}</div></div>`}).join('');
   return `<div class="panel"><div class="row" style="justify-content:space-between;gap:12px"><div class="row" style="gap:10px"><span class="mlbl" style="margin:0">Map</span>${msel}
     <span class="badge ${MAP0.includes(AMM)?'c':''}">${MAP0.includes(AMM)?'Starting map pool':'Backup'}</span><span class="badge">${custom?'Admin archetypes':'Default archetypes'}</span>${dirty?'<span class="badge r">Unsaved changes</span>':''}</div>
-    <div class="row" style="gap:8px"><button data-act="amadd">Add archetype</button><button data-act="amdef" ${isDef?'disabled':''}>Back to defaults</button><button class="pri" data-act="amsave" ${dirty||custom&&isDef?'':'disabled'}>Save archetypes</button></div></div>
-    <p class="note" style="margin:10px 0 4px">An archetype is a way to play the map: a name, a score from 1 to 100 (S tier is 86 and up, A 78, B 70, C 56) and 5 slots. A slot can be one agent, a sub-role (any dive duelist) or any agent of a role. A team whose comp fills all 5 slots gets the archetype's score, 4 of 5 gets 12 less, and anything else scores about 52 to 64. The score is then multiplied by the average weight of the 5 agents, so in a sub-role slot the highest weighted agent is the meta pick and patches reshuffle it. Strength sets the comp bonus, what AI teams run, and the map's favourite agents. The defaults come from the pro comps: an agent in 70% or more of a map's games is locked in, the rest become their sub-role. ${MAP0.includes(AMM)?'':'Backup maps start outside the pool and come in through the offseason patch notes.'} New and current games use saved archetypes.</p>
+    <div class="row" style="gap:8px"><button data-act="amadd">Add gimmick comp</button><button data-act="amdef" ${isDef?'disabled':''}>Back to defaults</button><button class="pri" data-act="amsave" ${dirty||custom&&isDef?'':'disabled'}>Save archetypes</button></div></div>
+    <p class="note" style="margin:10px 0 4px">An archetype is a way to play the map: a name, a score from 1 to 100 (S tier is 86 and up, A 78, B 70, C 56) and 5 slots. A slot can be one agent, a sub-role (any dive duelist) or any agent of a role. A team whose comp fills all 5 slots gets the archetype's score, 4 of 5 gets 12 less, and anything else scores about 52 to 64. The score is then multiplied by the average weight of the 5 agents, so in a sub-role slot the highest weighted agent is the meta pick and patches reshuffle it. Strength sets the comp bonus, what AI teams run, and the map's favourite agents. Every map starts with the six standard archetypes (Double Duelist, Double Initiator, Double Sentinel, Double Controller, Double Controller/Initiator and Double Controller/Duelist), each slot any agent of its role, so the pick rates below decide the meta agents. Their default scores come from how often pros ran each role split on the map (the most played gets 90, unplayed ones 60), and you set each map's scores here. Add gimmick comps with specific agents or sub-roles on top. ${MAP0.includes(AMM)?'':'Backup maps start outside the pool and come in through the offseason patch notes.'} New and current games use saved archetypes.</p>
     ${rows}</div>${magView()}${srView()}${amwView()}${agwView()}`}
 let MAGIMP=null,MAGPEND=null,MAGMSG='';
 function magAg(k){return ALLAG.find(a=>a.toLowerCase().replace(/[^a-z]/g,'')===k)}
@@ -4598,7 +4605,7 @@ app.addEventListener('click',e=>{
   if(a==='srsave'){srRead();const bad=Object.values(SRW||{}).find(x=>!String(x[0]).trim());if(bad){ADMMSG='Give every sub-role a name.';render();return}
     const v=subrOk(SRW),def=JSON.stringify(v)===JSON.stringify(SUBR0);const fn=B=>{if(def||!v)delete B.subr;else B.subr=v};fn.msg=def?'Sub-roles are back to the defaults.':'Saved sub-roles. Archetypes use them now.';
     edSave('',null,fn).then(()=>{metaApply();SRW=null;AMW=null;render()});return}
-  if(a==='amadd'){amRead();AMW.push({n:'New archetype',s:70,sl:['c:dive','c:recon','c:smoke','r:Controller','r:Sentinel']});render();return}
+  if(a==='amadd'){amRead();AMW.push({n:'Gimmick comp',s:60,sl:['c:dive','c:recon','c:smoke','r:Controller','r:Sentinel']});render();return}
   if(a==='amdel'){amRead();AMW.splice(+d.i,1);render();return}
   if(a==='amdef'){AMW=JSON.parse(JSON.stringify(ARCH0[AMM]||[]));render();return}
   if(a==='amsave'){amRead();const bad=AMW.findIndex(x=>!x.sl.every(slotValid)||!(x.s>=1&&x.s<=100)||!String(x.n||'').trim());if(bad>=0){ADMMSG=`Archetype ${bad+1} needs a name, 5 slots and a score from 1 to 100.`;render();return}
