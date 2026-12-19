@@ -1014,7 +1014,9 @@ const dpot=(x)=>{if(!x)return 0;if(x.pro&&S.players[x.pro])return dpot(S.players
 const GRD=['D','D+','C-','C','C+','B-','B','B+','A-','A','A+'];
 const gIdx=v=>clamp(Math.floor((v-63)/3),0,10);
 const gKnown=x=>{const u=S&&S.user;if(!u)return true;const p=x.pro&&S.players[x.pro]?S.players[x.pro]:x;return p.team===u||p.acad===u};
-function pgIdx(x){const t=gIdx(dpot(x));if(gKnown(x))return t;const T=S.teams[S.user],l=cbl(T,'sc'),r=seeded('pg'+(x.pro||x.id||x.vid)+':'+S.user+':'+SYEAR())(),pe=[.45,.65,.85][l]||.45;if(r<pe)return t;const q=(r-pe)/(1-pe),d=q<.8?1:2,sg=seeded('ps'+(x.pro||x.id||x.vid)+SYEAR())()<.5?-1:1;return clamp(t+sg*d,0,10)}
+// One scouting key per person, so a player shows the same estimated grade in free agency, on rosters, in trades and on his profile.
+const pgKey=x=>{const p=x.pro&&S.players[x.pro]?S.players[x.pro]:x;return p.vid&&!String(p.vid).startsWith('pro-')?'v'+p.vid:'i'+(p.id||x.pro||x.vid)};
+function pgIdx(x){if(x.pro&&S.players[x.pro])x=S.players[x.pro];else if(x.vid&&!x.id&&S.players[faId(x.vid)])x=S.players[faId(x.vid)];const t=gIdx(dpot(x));if(gKnown(x))return t;const K=pgKey(x),T=S.teams[S.user],l=cbl(T,'sc'),r=seeded('pg'+K+':'+S.user+':'+SYEAR())(),pe=[.45,.65,.85][l]||.45;if(r<pe)return t;const q=(r-pe)/(1-pe),d=q<.8?1:2,sg=seeded('ps'+K+SYEAR())()<.5?-1:1;return clamp(t+sg*d,0,10)}
 const potG=x=>{const k=gKnown(x);return `<span class="pgr${k?'':' fog'}" title="${k?'Your staff knows this player\'s true potential':'Scouting estimate. A Stud Finder coach makes it more accurate.'}">${GRD[pgIdx(x)]}</span>`};
 const invO=y=>{const c=(typeof S!=='undefined'&&S&&S.cv)||CV0,L=c.length;if(y<=c[0][1])return c[0][0]-(c[0][1]-y);if(y>=c[L-1][1])return c[L-1][0]+(y-c[L-1][1])/.8;
   for(let i=1;i<L;i++)if(y<=c[i][1]){const [a,ya]=c[i-1],[b,yb]=c[i];return a+(b-a)*(y-ya)/(yb-ya)}return c[L-1][0]};
