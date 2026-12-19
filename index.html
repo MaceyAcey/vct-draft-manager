@@ -1940,11 +1940,13 @@ const agW=a=>{const w=S&&S.agw;return w&&w[a]!=null?w[a]:100};
 // The weight used on a map is global weight x map fit.
 const MAPAG={},MAPAG0={};
 function mapAgDefaults(m){const U=METAU[m]||[],tot=U.reduce((t,x)=>t+x[1],0)||1,sh={};for(const [c,w] of U)for(const a of c)sh[a]=(sh[a]||0)+w/tot;const o={};for(const a of ALLAG)o[a]=Math.round(100*Math.min(1,sh[a]||0));return o}
-const mapFit=(map,a)=>{const M=MAPAG[map];return M&&M[a]!=null?70+35*Math.sqrt(clamp(M[a],0,100)/100):100};
+// This game's pick rates (S.mpr) start at the admin/pro rates and shift every offseason (see agentPatch).
+const mapRate=(map,a)=>{const R=S&&S.mpr&&S.mpr[map];if(R&&R[a]!=null)return R[a];const M=MAPAG[map];return M&&M[a]!=null?M[a]:null};
+const mapFit=(map,a)=>{const v=mapRate(map,a);return v!=null?70+35*Math.sqrt(clamp(v,0,100)/100):100};
 const agWM=(a,map)=>agW(a)*(map?mapFit(map,a):100)/100;
 const MFC=new Map();
 // A map's favourite agents: the 5 agents with the most comp strength across its listed comps, weights included.
-function mapFav(map){const k=map+'|'+(S&&S.agw?ALLAG.map(agW).join():'')+'|'+JSON.stringify(MAPAG[map]||0);if(MFC.has(k))return MFC.get(k);const n={};for(const A of archList(map)){const c=archMetaAgs(A,map);if(c.length<5)continue;const st=compStr(map,c);for(const a of c)n[a]=(n[a]||0)+st*st}
+function mapFav(map){const k=map+'|'+(S&&S.agw?ALLAG.map(agW).join():'')+'|'+JSON.stringify(MAPAG[map]||0)+JSON.stringify((S&&S.mpr&&S.mpr[map])||0);if(MFC.has(k))return MFC.get(k);const n={};for(const A of archList(map)){const c=archMetaAgs(A,map);if(c.length<5)continue;const st=compStr(map,c);for(const a of c)n[a]=(n[a]||0)+st*st}
   const f=Object.keys(n).sort((a,b)=>n[b]-n[a]).slice(0,5);if(MFC.size>200)MFC.clear();MFC.set(k,f);return f}
 function compArch(map,ags){let best=null,bb=-1;for(const A of archList(map)){const k=archK(A,ags),b=k===5?A.s:k===4?A.s-12:-1;if(b>bb){bb=b;best={A,k,b}}}return bb>=0?best:null}
 function compStr(map,ags){const x=compArch(map,ags);let base;
@@ -2696,13 +2698,18 @@ function offMig(){const o=S&&S.off;if(o&&!o.v2){o.v2=1;o.step=(o.step||1)+1;if(o
 const patchNo=()=>`${(SYEAR()+1-2027)*2+14}.00`;
 // Nerfs lean toward the agents picked most last season, buffs toward the ones nobody played. Every weight first drifts
 // 15% back toward 100, so an old nerf wears off unless the agent stays dominant.
-function agentPatch(){const W=S.agw=S.agw||AGW0(),pk=S.agentPicks||{},tot=Object.values(pk).reduce((a,b)=>a+b,0)||1,sh=a=>(pk[a]||0)/tot*100;
+function agentPatch(){const W=S.agw=S.agw||AGW0(),W0={...W},pk=S.agentPicks||{},tot=Object.values(pk).reduce((a,b)=>a+b,0)||1,sh=a=>(pk[a]||0)/tot*100;
   for(const a of ALLAG)W[a]=Math.round(100+((W[a]??100)-100)*.85);
   const pick=(L,wf,n)=>{const o=[];L=L.slice();while(o.length<n&&L.length){const ws=L.map(wf);let x=ws.reduce((a,b)=>a+b,0)*Math.random(),i=0;for(;i<L.length-1;i++){x-=ws[i];if(x<=0)break}o.push(L.splice(i,1)[0])}return o};
   const nerf=pick(ALLAG.filter(a=>W[a]>70),a=>Math.pow(sh(a)+.5,1.5)*W[a]/100,2+Math.floor(Math.random()*3));
   const buff=pick(ALLAG.filter(a=>!nerf.includes(a)&&W[a]<130),a=>(140-W[a])/40/(sh(a)+1),2+Math.floor(Math.random()*3));
   const out={buff:[],nerf:[]};for(const a of nerf){const d=5+Math.round(Math.random()*10);W[a]=Math.max(60,W[a]-d);out.nerf.push([a,d])}
   for(const a of buff){const d=5+Math.round(Math.random()*10);W[a]=Math.min(140,W[a]+d);out.buff.push([a,d])}
+  // Pick rates move with the season: what teams actually played on each map, last year's rate, a pull back toward the
+  // starting rate, and this patch's weight change (a buff lifts an agent's rate on every map, a nerf cuts it).
+  S.mpr=S.mpr||{};const MP=S.mapPlays||{},MG=S.mapAg||{};for(const m of ALLMAPS){const base=MAPAG[m]||{},R=S.mpr[m]=S.mpr[m]||{},n=(MP[m]||0)*2;
+    for(const a of ALLAG){const old=R[a]!=null?R[a]:(base[a]??0),act=n?100*((MG[m]||{})[a]||0)/n:old,dw=W[a]-W0[a];
+      let v=.45*old+.35*act+.2*(base[a]??0);v*=1+dw/40;if(dw>0)v+=dw*.4;R[a]=clamp(Math.round(v),0,100)}}
   S.agwv=(S.agwv||0)+1;S.agp={y:SYEAR()+1,...out};if(typeof ACC!=='undefined')ACC.clear();
   MFC.clear();return out}
 function rotatePool(){const P=MAPS.slice(),last=S.lastPatch||MAPLAST0,W=m=>Math.max(1,MAPW[m]??50);
@@ -2741,7 +2748,7 @@ function nextSeason(){
   for(const p of Object.values(S.players)){if(p.st&&p.st.m)(p.car=p.car||[]).push({y:SYEAR(),t:(p.st.t&&S.teams[p.st.t]?p.st.t:p.team),st:p.st});p.st={m:0,k:0,d:0,a:0};
 }
   for(const t of Object.values(S.teams)){t.form=0;S.pts[t.id]=0}
-  S.off=null;S.season=SYEAR()+1;S.events={};S.order=[];S.phase=0;S.over=false;S.lastBy={};S.veto=null;S.chq=null;S.agentPicks={};S.mapPlays={};S.evSel=null;
+  S.off=null;S.season=SYEAR()+1;S.events={};S.order=[];S.phase=0;S.over=false;S.lastBy={};S.veto=null;S.chq=null;S.agentPicks={};S.mapPlays={};S.mapAg={};S.evSel=null;
   for(const id of Object.keys(S.logBy||{}))teamLog(id,`${SLBL()} begins.`);
   rollSeason();S.xr=xRanks();startPhase(0);
 }
@@ -2850,7 +2857,7 @@ function cbBuff(pl,a){const T=pl&&pl.team&&S.teams[pl.team];if(!T)return 0;const
 function engP(pl){const o={...pl};for(const a in ENGREF)if(pl[a]!=null)o[a]=engA(pl,a)+cbBuff(pl,a);return o}
 const agComfort=(pl,a)=>!pl||!a||(pl.ag||[]).includes(a)?0:(pl.role==='Flex'||roleOf(a)===pl.role?-5:-10)*(1-.4*cbl(S.teams[pl.team],'sg'));
 function playMap(A,B,sa,sb,keep,map,ca,cb){
-  S.mapPlays[map]=(S.mapPlays[map]||0)+1;for(const c of [ca,cb])for(const k in c)S.agentPicks[c[k]]=(S.agentPicks[c[k]]||0)+1;
+  S.mapPlays[map]=(S.mapPlays[map]||0)+1;const MA=(S.mapAg=S.mapAg||{})[map]=(S.mapAg[map]||{});for(const c of [ca,cb])for(const k in c){S.agentPicks[c[k]]=(S.agentPicks[c[k]]||0)+1;MA[c[k]]=(MA[c[k]]||0)+1}
   const p=1/(1+Math.exp(-(sa-sb)/22));let a=0,b=0;const seq=[];
   while(!((a>=13||b>=13)&&Math.abs(a-b)>=2)){if(Math.random()<p){a++;seq.push(0)}else{b++;seq.push(1)}}
   const nA=A.starters.length,P0=[...A.starters,...B.starters].map(id=>S.players[id]),AG=P0.map((pl,i)=>(i<nA?ca:cb)[pl.id]||pl.ag[0]);
@@ -4278,7 +4285,7 @@ function magView(){const m=AMM,cur=MAPAG[m]||{},def=MAPAG0[m]||{},custom=!!(BASE
   const rows=Object.entries(AG).map(([r,L])=>`<tr><td class="note" style="white-space:nowrap">${r}s</td><td><div class="agwg">${L.slice().sort((a,b)=>(cur[b]??0)-(cur[a]??0)).map(a=>`<label class="agwf${!(cur[a]>0)?' low':''}">${agIcon(a)}<span>${esc(a)}</span><input id="mag_${ALLAG.indexOf(a)}" type="number" min="0" max="100" value="${cur[a]??0}" title="Default ${def[a]??0}%"><i class="note" style="font-style:normal">%</i></label>`).join('')}</div></td></tr>`).join('');
   return `<div class="panel" style="margin-top:16px"><div class="row" style="justify-content:space-between;gap:12px"><div class="row" style="gap:10px"><h3 style="margin:0">Agent pick rates on ${m}</h3><span class="badge">${custom?'Admin pick rates':'From pro play'}</span></div>
     <div class="row" style="gap:8px"><button data-act="magdef" ${custom?'':'disabled'}>Back to defaults</button><button class="pri" data-act="magsave">Save ${m} pick rates</button></div></div>
-    <p class="note" style="margin:10px 0 4px">The share of games on ${m} each agent is played in, from 0% to 100%. It sets how well the agent suits this map: 100% counts as 105, 50% as about 95, 25% as about 88 and 0% as 70. On this map an agent counts as its global weight times that, so pick rate decides which agent is the meta pick for a sub-role slot here, and buffs and nerfs only nudge it. Jett at 0% on a map where Neon is over 80% makes a Jett dive comp clearly weaker there, and AI teams avoid it. The defaults are the real pro pick rates on this map. Hover a box to see its default.</p>
+    <p class="note" style="margin:10px 0 4px">The share of games on ${m} each agent is played in, from 0% to 100%. It sets how well the agent suits this map: 100% counts as 105, 50% as about 95, 25% as about 88 and 0% as 70. On this map an agent counts as its global weight times that, so pick rate decides which agent is the meta pick for a sub-role slot here, and buffs and nerfs only nudge it. Jett at 0% on a map where Neon is over 80% makes a Jett dive comp clearly weaker there, and AI teams avoid it. The defaults are the real pro pick rates on this map. These are the starting rates for a new game: every offseason each game shifts them toward what teams actually played on the map, and buffs raise an agent's rate on every map while nerfs lower it. Hover a box to see its default.</p>
     <div class="scroll"><table class="mtab"><tbody>${rows}</tbody></table></div></div>`}
 // Sub-role editor: drag agent icons between sections (or click an icon, then click a section) and rename sections.
 let SRW=null,SRSEL=null;
