@@ -2706,18 +2706,19 @@ function offMig(){const o=S&&S.off;if(o&&!o.v2){o.v2=1;o.step=(o.step||1)+1;if(o
 const patchNo=()=>`${(SYEAR()+1-2027)*2+14}.00`;
 // Nerfs lean toward the agents picked most last season, buffs toward the ones nobody played. Every weight first drifts
 // 15% back toward 100, so an old nerf wears off unless the agent stays dominant.
+const AGPT={drift:.72,nmin:3,nvar:2,dmin:5,dvar:11,old:.38,act:.52,base:.1,mul:24,add:.5,top:1.2};
 function agentPatch(){const W=S.agw=S.agw||AGW0(),W0={...W},pk=S.agentPicks||{},tot=Object.values(pk).reduce((a,b)=>a+b,0)||1,sh=a=>(pk[a]||0)/tot*100;
-  for(const a of ALLAG)W[a]=Math.round(100+((W[a]??100)-100)*.85);
+  for(const a of ALLAG)W[a]=Math.round(100+((W[a]??100)-100)*AGPT.drift);
   const pick=(L,wf,n)=>{const o=[];L=L.slice();while(o.length<n&&L.length){const ws=L.map(wf);let x=ws.reduce((a,b)=>a+b,0)*Math.random(),i=0;for(;i<L.length-1;i++){x-=ws[i];if(x<=0)break}o.push(L.splice(i,1)[0])}return o};
-  const nerf=pick(ALLAG.filter(a=>W[a]>70),a=>Math.pow(sh(a)+.5,1.5)*W[a]/100,2+Math.floor(Math.random()*3));
-  const buff=pick(ALLAG.filter(a=>!nerf.includes(a)&&W[a]<130),a=>(140-W[a])/40/(sh(a)+1),2+Math.floor(Math.random()*3));
-  const out={buff:[],nerf:[]};for(const a of nerf){const d=5+Math.round(Math.random()*10);W[a]=Math.max(60,W[a]-d);out.nerf.push([a,d])}
-  for(const a of buff){const d=5+Math.round(Math.random()*10);W[a]=Math.min(140,W[a]+d);out.buff.push([a,d])}
+  const nerf=pick(ALLAG.filter(a=>W[a]>70),a=>Math.pow(sh(a)+.5,1.5)*W[a]/100,AGPT.nmin+Math.floor(Math.random()*AGPT.nvar));
+  const buff=pick(ALLAG.filter(a=>!nerf.includes(a)&&W[a]<130),a=>(140-W[a])/40/(sh(a)+1),AGPT.nmin+Math.floor(Math.random()*AGPT.nvar));
+  const out={buff:[],nerf:[]};for(const a of nerf){const d=AGPT.dmin+Math.round(Math.random()*AGPT.dvar+AGPT.top*Math.max(0,sh(a)-8));W[a]=Math.max(60,W[a]-d);out.nerf.push([a,d])}
+  for(const a of buff){const d=AGPT.dmin+Math.round(Math.random()*AGPT.dvar);W[a]=Math.min(140,W[a]+d);out.buff.push([a,d])}
   // Pick rates move with the season: what teams actually played on each map, last year's rate, a pull back toward the
   // starting rate, and this patch's weight change (a buff lifts an agent's rate on every map, a nerf cuts it).
   S.mpr=S.mpr||{};const MP=S.mapPlays||{},MG=S.mapAg||{};for(const m of ALLMAPS){const base=MAPAG[m]||{},R=S.mpr[m]=S.mpr[m]||{},n=(MP[m]||0)*2;
     for(const a of ALLAG){const old=R[a]!=null?R[a]:(base[a]??0),act=n?100*((MG[m]||{})[a]||0)/n:old,dw=W[a]-W0[a];
-      let v=.45*old+.35*act+.2*(base[a]??0);v*=1+dw/40;if(dw>0)v+=dw*.4;R[a]=clamp(Math.round(v),0,100)}}
+      let v=AGPT.old*old+AGPT.act*act+AGPT.base*(base[a]??0);v*=1+dw/AGPT.mul;if(dw>0)v+=dw*AGPT.add;R[a]=clamp(Math.round(v),0,100)}}
   S.agwv=(S.agwv||0)+1;S.agp={y:SYEAR()+1,...out};if(typeof ACC!=='undefined')ACC.clear();
   MFC.clear();return out}
 function rotatePool(){const P=MAPS.slice(),last=S.lastPatch||MAPLAST0,W=m=>Math.max(1,MAPW[m]??50);
