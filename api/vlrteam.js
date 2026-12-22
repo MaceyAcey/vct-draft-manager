@@ -2,14 +2,16 @@
 // Browsers can't read vlr.gg directly (no CORS), so this runs on Vercel. The logo comes back as a data URL so the page can
 // resize it and take its colour without hitting cross-origin canvas limits.
 const UA = 'Mozilla/5.0 (compatible; VCTDraftManager/1.0)';
+// vlr's dark mode (the "settings" cookie) serves the logo versions made for dark backgrounds, which suit this site.
+const DARK = 'settings=%7B%22dark_mode%22%3A1%7D';
 async function page(url) {
-  let cookie = '';
+  let cookie = DARK;
   for (let i = 0; i < 2; i++) {
     const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept': 'text/html', ...(cookie ? { Cookie: cookie } : {}) }, redirect: 'follow' });
     const t = await r.text();
     if (t.includes('team-header-name')) return t;
     const sc = r.headers.get('set-cookie');
-    if (sc) cookie = sc.split(/,(?=\s*[^;,]+=)/).map(c => c.split(';')[0].trim()).join('; ');
+    if (sc) cookie = [DARK, ...sc.split(/,(?=\s*[^;,]+=)/).map(c => c.split(';')[0].trim()).filter(c => !c.startsWith('settings='))].join('; ');
   }
   return '';
 }
