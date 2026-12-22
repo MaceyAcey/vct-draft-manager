@@ -4074,12 +4074,12 @@ function heat(v,lo,hi){if(v==null||!(hi>lo))return'';let t=clamp((v-lo)/(hi-lo),
 function agStatsView(){const MP=S.mapPlays||{},MG=S.mapAg||{},MW=S.mapAgW||{},maps=ALLMAPS.filter(m=>MP[m]>0);
   if(!maps.length)return `<div class="panel"><p class="note" style="margin:0">No maps played yet this season. Agent pick and win rates show up here after the first matches.</p></div>`;
   const games=maps.reduce((t,m)=>t+MP[m],0),pr=(m,a)=>100*((MG[m]||{})[a]||0)/(2*MP[m]);
-  const all=ALLAG.map(a=>{const pk=maps.reduce((t,m)=>t+((MG[m]||{})[a]||0),0),w=maps.reduce((t,m)=>t+((MW[m]||{})[a]||0),0);return {a,role:roleOf(a)||'',pk,all:100*pk/(2*games),wr:pk?100*w/pk:null,core:maps.filter(m=>pr(m,a)>=50).length}}).filter(r=>r.pk>0);
+  const all=ALLAG.map(a=>{const pk=maps.reduce((t,m)=>t+((MG[m]||{})[a]||0),0),w=maps.reduce((t,m)=>t+((MW[m]||{})[a]||0),0);return {a,role:roleOf(a)||'',pk,all:100*pk/(2*games),wr:pk?100*w/pk:null,core:maps.filter(m=>pr(m,a)>=50).length}});
   const rows=all.filter(r=>STV.arole==='all'||r.role===STV.arole);
-  const key=STV.asort;rows.sort((x,y)=>key==='all'?y.all-x.all:key==='wr'?(y.wr??-1)-(x.wr??-1)||y.pk-x.pk:pr(key,y.a)-pr(key,x.a)||y.all-x.all);
+  const key=STV.asort;rows.sort((x,y)=>key==='all'?y.all-x.all||x.a.localeCompare(y.a):key==='wr'?(y.wr??-1)-(x.wr??-1)||y.pk-x.pk:pr(key,y.a)-pr(key,x.a)||y.all-x.all);
   // Leaders: the season's headline agents, from picks only.
   const big=all.filter(r=>r.all>=5),top=(L,f)=>L.slice().sort((x,y)=>f(y)-f(x))[0];
-  const spec=top(all.filter(r=>r.all<35),r=>Math.max(...maps.map(m=>pr(m,r.a))));const specM=spec&&maps.slice().sort((x,y)=>pr(y,spec.a)-pr(x,spec.a))[0];
+  const spec=top(all.filter(r=>r.pk>0&&r.all<35),r=>Math.max(...maps.map(m=>pr(m,r.a))));const specM=spec&&maps.slice().sort((x,y)=>pr(y,spec.a)-pr(x,spec.a))[0];
   const ldc=(n,r,v,sub)=>r?`<div class="ldc"><small>${n}</small><div class="ldr"><span class="mpn">${agIcon(r.a)}<b>${esc(r.a)}</b></span><span class="ldv">${v}</span></div><span class="ldt">${sub}</span></div>`:'';
   const mp=top(all,r=>r.all),bw=top(big,r=>r.wr??0),wd=top(all,r=>r.core*1000+r.all);
   const L=ldc('Most picked',mp,Math.round(mp.all)+'%',`${mp.role} · in ${mp.pk} comps`)+ldc('Best win rate',bw,bw?Math.round(bw.wr)+'%':'',bw?`${bw.role} · picked ${Math.round(bw.all)}%`:'')+ldc('Widest pool',wd,wd.core+' maps',`Picked 50%+ on ${wd.core} of ${maps.length} maps`)+ldc('Map specialist',spec,spec?Math.round(pr(specM,spec.a))+'%':'',spec?`On ${specM} · ${Math.round(spec.all)}% overall`:'');
