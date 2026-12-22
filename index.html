@@ -2009,8 +2009,8 @@ function archK(A,ags){const k=A.sl.join('|')+'#'+ags.slice().sort().join('|');if
 // The archetype's meta lineup: the highest weighted agent for each slot, locked agents first.
 function archMetaAgs(A,map){const used=new Set(),o=[];for(const c of A.sl.slice().sort((x,y)=>(y[0]==='a')-(x[0]==='a')||slotAg(x).length-slotAg(y).length)){const a=slotMeta(c,used,map);if(a){used.add(a);o.push(a)}}return o}
 // Best way for these 5 players to run an archetype: each player takes a slot and the best agent for him in it.
-function archFill(st,A,map){let best=null;for(const pm of PERM5){const used=new Set(),out={};let f=0,ok=true;
-  for(let i=0;i<5;i++){const p=st[i],c=A.sl[pm[i]];let ba=null,bs=-1e9;for(const a of slotAg(c)){if(used.has(a))continue;const v=agFit(p,a)+(agWM(a,map)-100)/8;if(v>bs){bs=v;ba=a}}if(!ba){ok=false;break}used.add(ba);out[p.id]=ba;f+=agFit(p,ba)}
+function archFill(st,A,map,jit){let best=null;for(const pm of PERM5){const used=new Set(),out={};let f=0,ok=true;
+  for(let i=0;i<5;i++){const p=st[i],c=A.sl[pm[i]];let ba=null,bs=-1e9;for(const a of slotAg(c)){if(used.has(a))continue;const v=agFit(p,a)+(agWM(a,map)-100)/AGPT.mdiv+(jit?jit[a]||0:0);if(v>bs){bs=v;ba=a}}if(!ba){ok=false;break}used.add(ba);out[p.id]=ba;f+=agFit(p,ba)}
   if(ok&&(!best||f>best.f))best={f,out}}return best}
 function rkAgents(r,role,ex2=1.2){const wpick=(pool,ex)=>{const c=pool.filter(a=>!ex.includes(a));const w=c.map(a=>Math.pow((AGPOP[a]||1)+5,ex2));let t=w.reduce((x,y)=>x+y,0)*r();for(let i=0;i<c.length;i++){t-=w[i];if(t<=0)return c[i]}return c[c.length-1]};
   const ag=[];const main=role==='Flex'?[...AG.Initiator,...AG.Controller,...AG.Sentinel]:AG[role];
@@ -2722,7 +2722,7 @@ function offMig(){const o=S&&S.off;if(o&&!o.v2){o.v2=1;o.step=(o.step||1)+1;if(o
 const patchNo=()=>`${(SYEAR()+1-2027)*2+14}.00`;
 // Nerfs lean toward the agents picked most last season, buffs toward the ones nobody played. Every weight first drifts
 // 15% back toward 100, so an old nerf wears off unless the agent stays dominant.
-const AGPT={drift:.72,nmin:3,nvar:2,dmin:5,dvar:11,old:.38,act:.52,base:.1,mul:24,add:.5,top:1.2};
+const AGPT={jit:4,mdiv:8,adiv:6,gdiv:4,anoise:3,drift:.72,nmin:3,nvar:2,dmin:5,dvar:11,old:.38,act:.52,base:.1,mul:24,add:.5,top:1.2};
 function agentPatch(){const W=S.agw=S.agw||AGW0(),W0={...W},pk=S.agentPicks||{},tot=Object.values(pk).reduce((a,b)=>a+b,0)||1,sh=a=>(pk[a]||0)/tot*100;
   for(const a of ALLAG)W[a]=Math.round(100+((W[a]??100)-100)*AGPT.drift);
   const pick=(L,wf,n)=>{const o=[];L=L.slice();while(o.length<n&&L.length){const ws=L.map(wf);let x=ws.reduce((a,b)=>a+b,0)*Math.random(),i=0;for(;i<L.length-1;i++){x-=ws[i];if(x<=0)break}o.push(L.splice(i,1)[0])}return o};
@@ -2817,12 +2817,12 @@ function autoComp(t,map){
   const st=t.starters.map(id=>S.players[id]);const pool=archList(map);
   const ck=t.id+map+(S.agwv||0)+t.starters.join()+st.map(p=>p.ag.join()+p.role).join();if(ACC.has(ck))return {...ACC.get(ck)};
   const g=greedyComp(st,map);let out=g;
-  if(st.length===5&&pool.length){const r=seeded(t.id+map+'comp'+(S.agwv||0));const fills=pool.map(A=>archFill(st,A,map)).filter(Boolean).map(f=>({...f,str:compStr(map,st.map(p=>f.out[p.id]))}));
+  if(st.length===5&&pool.length){const r=seeded(t.id+map+'comp'+(S.agwv||0));const jr=seeded(t.id+map+'jit'+(S.agwv||0)),jit={};for(const a of ALLAG)jit[a]=(jr()-.5)*AGPT.jit;const fills=pool.map(A=>archFill(st,A,map,jit)).filter(Boolean).map(f=>({...f,str:compStr(map,st.map(p=>f.out[p.id]))}));
     const top=Math.max(...fills.map(f=>f.str),60);let best=null;
-    for(const f of fills){const sc=f.f+(f.str-top)/4+r()*1.6;if(!best||sc>best.sc)best={sc,out:f.out}}
+    for(const f of fills){const sc=f.f+(f.str-top)/AGPT.adiv+r()*AGPT.anoise;if(!best||sc>best.sc)best={sc,out:f.out}}
     // The off-meta option: the team's own best agents, judged the same way (role gaps count against it).
     const ga=st.map(p=>g[p.id]),gf=st.reduce((x,p)=>x+agFit(p,g[p.id]),0),T0={starters:t.starters},gi=compInfo(T0,map,g);
-    const gsc=gf+(compStr(map,ga)-top)/4+(gi.s-clamp((compStr(map,ga)-50)/24,-1,2))*3+r()*1.6;
+    const gsc=gf+(compStr(map,ga)-top)/AGPT.gdiv+(gi.s-clamp((compStr(map,ga)-50)/24,-1,2))*3+r()*1.6;
     if(best&&!(gsc>best.sc))out=best.out}
   if(ACC.size>4000)ACC.clear();ACC.set(ck,out);return {...out}}
 function getComp(t,map){const c=t.comps&&t.comps[map];return isHuman(t.id)&&validComp(t,c)?c:autoComp(t,map)}
