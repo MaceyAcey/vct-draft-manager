@@ -839,6 +839,14 @@ function chalSign(T,f){const id=faId(f.vid);let p=S.players[id];const fm=faMeta(
   if(p){p.team=T.id}else p=S.players[id]={id,team:T.id,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,rz:faRz(f).slice(),ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.arch?{arch:f.arch}:{}),...(f.dp!=null?{dp:f.dp}:{})};
   if(p.age==null){p.age=fm.age;p.pot=fm.pot}p.con={sal:T.chal.org?chalSal(p):0,yrs:1};(p.hist=p.hist||[]).push([T.id,hiL(),null,hiY()]);
   T.players.push(id);if(T.starters.length<5)T.starters.push(id);return p}
+// A player has one team. Signing someone off a challenger roster (main roster, academy or any other route) takes them off it.
+function chalDetach(pid){const p=S.players[pid];const CT=p&&p.team&&S.teams[p.team]&&S.teams[p.team].chal?S.teams[p.team]:null;if(!CT)return null;CT.players=CT.players.filter(x=>x!==pid);CT.starters=CT.starters.filter(x=>x!==pid);const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===CT.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}return CT}
+// Safety sweep: a challenger roster keeps only players whose team is that challenger, and a player is listed on one roster only.
+// Also repairs saves where a player ended up on a T1 team and a challenger team at once. Short challenger teams refill from free agents.
+function chalSweep(s0){const s=s0||S;if(!s||!s.teams||!s.players)return;const seen=new Set();
+  for(const T of Object.values(s.teams)){if(T.chal)continue;for(const id of T.players)seen.add(id);for(const id of((T.acad||{}).ids||[]))seen.add(id)}
+  const short=[];for(const T of Object.values(s.teams)){if(!T.chal)continue;const ok=id=>{const p=s.players[id];return p&&(p.trial||p.team===T.id)&&!seen.has(id)};const n=T.players.length;T.players=T.players.filter(ok);T.starters=T.starters.filter(id=>T.players.includes(id));for(const id of T.players)seen.add(id);if(T.players.length<n&&T.players.length<5&&!T.chal.gone)short.push(T)}
+  if(s===S&&FA.length)for(const T of short){chalFill(T,T.chal.p,Math.random);while(T.starters.length<5&&T.starters.length<T.players.length){const x=T.players.find(id=>!T.starters.includes(id));if(!x)break;T.starters.push(x)}}}
 function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.trial){delete S.players[id];continue}p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}T.players=[];T.starters=[]}
 const faAvail=(reg,path)=>FA.filter(f=>f.reg===reg&&!faTeam(f.vid)&&!chalOwn(f.vid)&&(reg==='CN'||subOfFlag(reg,f.flag)===path)).sort((a,b)=>b.ovr-a.ovr);
 // Fill to 5 from the best available: each pick is random among the top 6 left, so rosters come out uneven, like real qualifiers.
@@ -1098,7 +1106,7 @@ function migrate(s){if(s&&s.teams&&!s.agw){s.agw=AGW0();s.agwv=0}if(s.players)fo
     if(ps.length){const L={};for(const [k] of ATTRS)L[k]=ps.reduce((x,p)=>x+(p[k]||0),0)/ps.length;const G=ATTRS.reduce((x,[k])=>x+L[k],0)/ATTRS.length;
       const sh={};for(const [k] of ATTRS)sh[k]=G-L[k];const adj=ATTRS.reduce((x,[k])=>x+OVW[k]*sh[k],0);
       if(ATTRS.some(([k])=>Math.abs(sh[k])>2))for(const p of Object.values(s.players)){if(p.ret)continue;for(const [k] of ATTRS)if(p[k]!=null){const v=p[k]+sh[k]-adj;p[k]=clamp(Math.floor(v)+(Math.random()<v-Math.floor(v)?1:0),20,99)}}}}
-  if(FAREADY)injectRookies(s);if(!s.cv)s.cv=buildCurve(s)||CV0;if(!s.pcv)s.pcv=buildCurve(s,p=>p.pot??ovr(p))||PCV0;s.v=2;return s}
+  if(FAREADY)injectRookies(s);if(!s.cv)s.cv=buildCurve(s)||CV0;if(!s.pcv)s.pcv=buildCurve(s,p=>p.pot??ovr(p))||PCV0;s.v=2;try{chalSweep(s)}catch(e){}return s}
 const isHuman=id=>!!id&&(id===S.user||!!(S.teams[id]&&S.teams[id].set));
 const setOf=id=>id===S.user?{tactic:S.tactic,focus:S.focus,practice:S.practice,ban:S.ban,pick:S.pick}:((S.teams[id]&&S.teams[id].set)||null);
 function teamLog(id,msg){S.logBy=S.logBy||{};const L=S.logBy[id]=S.logBy[id]||[];L.unshift(msg);L.length=Math.min(L.length,20)}
@@ -1247,9 +1255,9 @@ function scoutProspect(tid){const T=S.teams[tid],A=T.acad||(T.acad={lvl:0,ids:[]
   const o=ovr(p);p.pot=Math.max(o,potCap(clamp(o+12+r()*12+(r()<.12?6:0),o+6,98)));p.ac0=o;A.ids.push(id);return id}
 // Academy players are signed from the open qualifier free agents for a flat $40k slot each.
 function signAcad(tid,v){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid))return false;const A=acadOf(T);if(!A.lvl||A.ids.length>=ACSZ)return false;
-  const fm=faMeta(f),id=faId(f.vid);const old=S.players[id];
+  const fm=faMeta(f),id=faId(f.vid);const old=S.players[id];const CT=old?chalDetach(id):null;
   if(old){old.team=null;old.acad=tid;old.from=f.reg;if(!rzClean(old.rz).length)old.rz=faRz(f).slice()}else S.players[id]={id,team:null,acad:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,rz:faRz(f).slice(),ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.arch?{arch:f.arch}:{}),...(f.dp!=null?{dp:f.dp}:{})};
-  const q=S.players[id];if(q.age==null){q.age=fm.age;q.pot=fm.pot}q.con=null;q.acg=0;q.since=SYEAR();A.ids.push(id);logMove(tid,'acsign',q.name,null,null,id);return true}
+  const q=S.players[id];if(q.age==null){q.age=fm.age;q.pot=fm.pot}q.con=null;q.acg=0;q.since=SYEAR();A.ids.push(id);logMove(tid,'acsign',q.name,null,null,id);if(CT&&FA.length)chalFill(CT,CT.chal.p,Math.random);return true}
 // Released tier 1 players can also take an academy offer if they're 23 or younger and 74 OVR or lower.
 const proAcOk=p=>!!p&&(p.age??24)<=23&&dovN(ovr(p))<=74;
 function signAcadPro(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||p.acad||!proAcOk(p))return false;const A=acadOf(T);if(!A.lvl||A.ids.length>=ACSZ)return false;
@@ -1815,7 +1823,7 @@ function strength(t,user){
 const PGL=['KO','M1','S1','M2','S2','CH'];
 function progSnap(lbl){for(const p of Object.values(S.players)){if(p.ret||!p.ag)continue;const r=[lbl,dov(p),...ATTRS.map(([k])=>dat(p,k))];
   const g=p.pg||(p.pg=[]);if(g.length&&g[g.length-1][0]===lbl)g[g.length-1]=r;else g.push(r);if(g.length>40)g.splice(0,g.length-40)}}
-function startPhase(i){rzAll();
+function startPhase(i){rzAll();chalSweep();
   S.phase=i;try{applyLocs()}catch(e){}const P=PH[i];try{progSnap(PGL[i]+" '"+String(SYEAR()).slice(2))}catch(e){}
   if(P.kind==='reg'){
     for(const r of RK){
@@ -1940,7 +1948,7 @@ function viewHistory(){backfillHist();const H=S.hist.slice();
   ${H.length||(S.past||[]).length?cab+pills+sec:'<div class="panel"><p class="note" style="margin:0">No events finished yet. Winners and MVPs show up here as soon as the first event ends.</p></div>'}`}
 const ordinal=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
 function phaseDone(){return curEvents().every(e=>e.done)}
-function advanceDay(){
+function advanceDay(){chalSweep();
   if(fwOpen())finishFW();aiFillShort();let userPlayed=false;lockBudgets();
   for(const ev of curEvents()){
     if(ev.done)continue;
