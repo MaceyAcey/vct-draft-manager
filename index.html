@@ -362,6 +362,7 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .pickg .pcard .ros{font-weight:600;margin:2px 0}
 .actab{width:100%;border-collapse:collapse;font-size:13px}.actab th{text-align:left;font-size:11px;font-weight:600;opacity:.6;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.08)}.actab td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
 .aced input:not([type]){min-height:36px;height:36px;font-size:13px;width:100%}.aced input[type=color]{width:44px;height:32px;padding:0;border:0;background:none;cursor:pointer}.aced button{min-height:32px;padding:4px 10px}
+.acros{font-size:11px;opacity:.7;margin-top:4px;line-height:1.4}.acros s{opacity:.6}.acros .lnk{background:none;border:0;padding:0;min-height:0;color:inherit;text-decoration:underline;cursor:pointer;font-size:11px}
 .aclg{display:inline-grid;place-items:center;width:34px;height:34px}.aclg img{width:32px;height:32px;object-fit:contain}.acup{white-space:nowrap}.acup label.btn{display:inline-flex;align-items:center;min-height:32px;padding:4px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);font-size:13px;font-weight:600;cursor:pointer;margin-right:6px}.acup label.btn:hover{background:rgba(255,255,255,.1)}
 .acsw{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:7px;font-size:10px;font-weight:800;color:#fff}.acs{display:flex;gap:6px;align-items:center;font-size:12px;white-space:nowrap}.acgone{opacity:.45}.actab .mini{margin-right:6px}
 .oqtog{display:flex;gap:8px;align-items:baseline;width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left}
@@ -841,6 +842,8 @@ function chalSign(T,f){const id=faId(f.vid);let p=S.players[id];const fm=faMeta(
 function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.trial){delete S.players[id];continue}p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}T.players=[];T.starters=[]}
 const faAvail=(reg,path)=>FA.filter(f=>f.reg===reg&&!faTeam(f.vid)&&!chalOwn(f.vid)&&(reg==='CN'||subOfFlag(reg,f.flag)===path)).sort((a,b)=>b.ovr-a.ovr);
 // Fill to 5 from the best available: each pick is random among the top 6 left, so rosters come out uneven, like real qualifiers.
+// Pool orgs imported from vlr carry their roster: those players are signed first when the org enters, if they're free agents.
+function chalPref(T,o){for(const v of(Array.isArray(o&&o[6])?o[6]:[])){if(T.players.length>=5)break;const f=FAMAP.get(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid))chalSign(T,f)}}
 function chalFill(T,path,r){if(T.players.length>=5)return;const L=faAvail(T.reg,path);while(T.players.length<5){if(!L.length){addTrial(T.id);continue}chalSign(T,L.splice(Math.floor(r()*Math.min(L.length,6)),1)[0])}}
 const MIXN=['Team {c}','{c} and Friends','No Org Yet','{c} Squad','Unsigned {c}','{c}\'s Five','Project {c}'];
 // One qualifier path: build the 8 entrants, then play it out. Returns {k,n,teams,games,q,ru}.
@@ -857,7 +860,7 @@ function oqPath(reg,[k,n,slots],r,F){F=F||[];const pool=chalPool(reg).filter(o=>
   for(const T of act){chalUpgrade(T,k,r);chalFill(T,k,r)}
   const used=new Set(Object.values(S.teams).map(T=>T.name.toLowerCase()));
   while(act.length+F.length<8){const free=pool.filter(o=>!used.has(o[0].toLowerCase()));let T;
-    if(free.length&&r()<.75){const o=free[Math.floor(r()*free.length)];T=Object.values(S.teams).find(U=>U.chal&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0}
+    if(free.length&&r()<.75){const o=free[Math.floor(r()*free.length)];T=Object.values(S.teams).find(U=>U.chal&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0;chalPref(T,o)}
     else{const L=faAvail(reg,k);const c=L[Math.floor(r()*Math.min(L.length,10))],cn=c?c.name:'Mix';let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',cn);if(used.has(nm.toLowerCase()))nm='Team '+cn+' '+(act.length+1);T=chalMake(reg,k,[nm,cn.slice(0,4)],false)}
     used.add(T.name.toLowerCase());chalFill(T,k,r);act.push(T)}
   act.sort((a,b)=>chalStr(b)-chalStr(a));const ids=[...F,...act.map(T=>T.id)].slice(0,8);
@@ -4502,14 +4505,30 @@ function logoColor(cv){try{const n=64,c=document.createElement('canvas');c.width
   const ks=Object.keys(B).map(Number);if(!ks.length||Math.max(...ks.map(k=>B[k][0]))<.06*tot)return'#1d1d22';const sc=k=>B[k][0]+((B[(k+1)%24]||[0])[0]+(B[(k+23)%24]||[0])[0])*.5;const k=ks.sort((a,b)=>sc(b)-sc(a))[0],x=B[k];
   let r=x[1]/x[0]/255,g=x[2]/x[0]/255,b=x[3]/x[0]/255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let s=mx?(mx-mn)/mx:0;const v=Math.min(Math.max(mx,.45),.85);s=Math.max(s,.5);
   const f=ch=>{const t=mx===mn?1:(mx-ch)/(mx-mn);return v*(1-s*t)};return'#'+[r,g,b].map(ch=>Math.round(f(ch)*255).toString(16).padStart(2,'0')).join('')}catch(e){return null}}
-function acLoad(){ACW=chalPool(ACR).map(o=>[o[0],o[1]||'',o[2]||chalCol(o[0]),o[3]||acPaths(ACR)[0],o[4]===0?0:1,o[5]||'']);ACWR=ACR}
+function acLoad(){ACW=chalPool(ACR).map(o=>[o[0],o[1]||'',o[2]||chalCol(o[0]),o[3]||acPaths(ACR)[0],o[4]===0?0:1,o[5]||'',Array.isArray(o[6])?o[6].map(String):[]]);ACWR=ACR}
+// A pool row as saved: [name, tag, colour, path], then 0 for an unsigned mix, an uploaded logo and the vlr roster (player ids) only when set.
+function acOut(o){const a=[o[0],o[1],o[2],o[3],o[4]?1:0,o[5]||'',(o[6]||[]).slice(0,7)];while(a.length>4&&(a[a.length-1]===''||Array.isArray(a[a.length-1])&&!a[a.length-1].length||a.length===5&&a[4]===1))a.pop();return a}
+// Admin > Challenger orgs > Import from vlr: reads a vlr.gg team page through the site's API (name, tag, country, logo, players).
+let ACIMSG='';const regOfFlag=fl=>{const c={};for(const f of FA)if(f.flag===fl)c[f.reg]=(c[f.reg]||0)+1;const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];return k||null};
+async function acImport(){const link=(($('acvlr')||{}).value||'').trim(),id=(link.match(/vlr\.gg\/team\/(\d{1,6})/)||link.match(/^(\d{1,6})$/)||[])[1];acRead();
+  if(!id){ACIMSG='Paste a vlr.gg team link, like vlr.gg/team/10376/contra.';render();return}ACIMSG='Reading vlr.gg…';render();
+  try{const r=await fetch('/api/vlrteam?id='+id);const j=await r.json().catch(()=>null);if(!r.ok||!j||!j.name)throw new Error(j&&j.error||'vlr.gg could not be read here.');
+    let logo='',col='';if(j.logo){[logo,col]=await new Promise(res=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;const k=Math.min(128/im.width,128/im.height),w=im.width*k,h=im.height*k;c.getContext('2d').drawImage(im,(128-w)/2,(128-h)/2,w,h);res([c.toDataURL('image/png'),logoColor(c)||''])};im.onerror=()=>res(['','']);im.src=j.logo})}
+    const fl=j.flag&&j.flag!=='un'?j.flag:(()=>{const c={};for(const p of j.players||[])if(p.flag&&p.flag!=='un')c[p.flag]=(c[p.flag]||0)+1;return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||''})();
+    const reg=fl?regOfFlag(fl):null,sub=fl&&ACR!=='CN'?subOfFlag(ACR,fl):null,P=acPaths(ACR),path=P.includes(sub)?sub:P[0];
+    const tag=String(j.tag||j.name).replace(/[^\p{L}\p{N}]/gu,'').toUpperCase().slice(0,5)||'NEW',vids=(j.players||[]).map(p=>String(p.vid)).slice(0,7);
+    let o=ACW.find(x=>x[0].trim().toLowerCase()===j.name.toLowerCase());const isNew=!o;if(!o){o=[j.name.slice(0,32),tag,col||CHCOLS[ACW.length%CHCOLS.length],path,1,'',[]];ACW.push(o)}
+    if(!o[1])o[1]=tag;if(logo){o[5]=logo;if(col)o[2]=col}o[6]=vids;
+    const inFA=vids.filter(v=>FAMAP.has(v)).length;
+    ACIMSG=`${isNew?'Added':'Updated'} ${j.name}${logo?' with its logo':' (vlr has no logo for it, so it keeps the tag badge)'} and ${vids.length} players, ${inFA} of them in the free agent pool. Press Save orgs to keep it.${reg&&reg!==ACR?` vlr lists it in ${REG[reg]}, not ${REG[ACR]}: remove it and import it there if that's wrong.`:''}`;if($('acvlr'))$('acvlr').value=''}
+  catch(e){ACIMSG=location.hostname.endsWith('vercel.app')||location.hostname==='localhost'?(e.message||'That did not work.'):'Importing from vlr.gg only works on the website (vct-draft-manager.vercel.app).'}render()}
 function acRead(){if(!ACW)return;ACW.forEach((o,i)=>{const v=id=>{const el=$(id);return el?el:null};const n=v('ac_n_'+i),t=v('ac_t_'+i),c=v('ac_c_'+i),pp=v('ac_p_'+i),sl=v('ac_s_'+i);if(n)o[0]=n.value;if(t)o[1]=t.value;if(c)o[2]=c.value;if(pp)o[3]=pp.value;if(sl)o[4]=sl.checked?1:0})}
-const acSame=(a,b)=>JSON.stringify(a.map(o=>[o[0].trim(),o[1].trim(),o[2],o[3],o[4]?1:0,o[5]||'']))===JSON.stringify(b.map(o=>[o[0],o[1]||'',o[2]||chalCol(o[0]),o[3],o[4]===0?0:1,o[5]||'']));
+const acSame=(a,b)=>JSON.stringify(a.map(o=>[o[0].trim(),o[1].trim(),o[2],o[3],o[4]?1:0,o[5]||'',(o[6]||[]).join()]))===JSON.stringify(b.map(o=>[o[0],o[1]||'',o[2]||chalCol(o[0]),o[3],o[4]===0?0:1,o[5]||'',(Array.isArray(o[6])?o[6]:[]).join()]));
 // The logo shown for a pool row: the uploaded one, else the built-in vlr logo, else the tag badge.
 const acLogo=o=>o[5]?`<img src="${esc(o[5])}" alt="">`:CHLOGO[o[0]]?`<img src="logos/ch/${CHLOGO[o[0]][0]}.png" alt="" class="${CHLOGO[o[0]][1]?'dk':''}">`:`<span class="acsw" style="background:${esc(o[2])}">${esc(String(o[1]||'?').slice(0,4))}</span>`;
 function acView(){if(!ACW||ACWR!==ACR)acLoad();const P=acPaths(ACR),pn=k=>(OQP[ACR].find(x=>x[0]===k)||[k,k])[1];
   const custom=!!(BASEROS&&BASEROS.chal&&BASEROS.chal[ACR]),dirty=!acSame(ACW,chalPool(ACR)),isDef=acSame(ACW,CHAL0[ACR]||[]);
-  const rows=ACW.map((o,i)=>`<tr><td><span class="aclg">${acLogo(o)}</span></td><td><input id="ac_n_${i}" maxlength="32" value="${esc(o[0])}" placeholder="Org name"></td><td><input id="ac_t_${i}" maxlength="5" value="${esc(o[1])}" placeholder="TAG" style="width:80px"></td><td><input id="ac_c_${i}" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(o[2])?o[2]:'#2340d8')}"></td>
+  const rows=ACW.map((o,i)=>`<tr><td><span class="aclg">${acLogo(o)}</span></td><td><input id="ac_n_${i}" maxlength="32" value="${esc(o[0])}" placeholder="Org name">${(o[6]||[]).length?`<div class="acros" title="Signed first when this org enters a qualifier, if they are free agents">vlr roster: ${o[6].map(v=>{const f=FAMAP.get(String(v));return f?esc(f.name):`<s title="Not in the free agent pool">#${esc(v)}</s>`}).join(', ')} <button class="lnk" data-act="acrosx" data-i="${i}">clear</button></div>`:''}</td><td><input id="ac_t_${i}" maxlength="5" value="${esc(o[1])}" placeholder="TAG" style="width:80px"></td><td><input id="ac_c_${i}" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(o[2])?o[2]:'#2340d8')}"></td>
     <td><select id="ac_p_${i}" class="dd">${P.map(k=>`<option value="${k}" ${o[3]===k?'selected':''}>${esc(pn(k))}</option>`).join('')}</select></td><td><label class="acs"><input id="ac_s_${i}" type="checkbox" ${o[4]?'checked':''}> Salaried</label></td><td class="acup"><label class="btn" title="PNG, JPG or WebP. Resized to 128×128.">${o[5]?'Replace':'Upload'}<input type="file" accept="image/png,image/jpeg,image/webp" data-aclogo="${i}" hidden></label>${o[5]?`<button data-act="aclogox" data-i="${i}" title="Back to the built-in logo or badge">Clear</button>`:''}</td><td><button data-act="acdel" data-i="${i}">Remove</button></td></tr>`).join('');
   const per=P.map(k=>`${esc(pn(k))} ${ACW.filter(o=>o[3]===k).length}`).join(' · ');
   // Teams in the save that is open right now.
@@ -4520,6 +4539,8 @@ function acView(){if(!ACW||ACWR!==ACR)acLoad();const P=acPaths(ACR),pn=k=>(OQP[A
     <span class="badge">${custom?'Admin pool':'Default pool'}</span>${dirty?'<span class="badge r">Unsaved changes</span>':''}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button data-act="acadd">Add org</button><button data-act="acdef" ${isDef?'disabled':''}>Back to defaults</button><button class="pri" data-act="acsave" ${dirty?'':'disabled'}>Save orgs</button></div></div>
     <p class="note" style="margin:10px 0 4px">Before every Kickoff and Cup, each qualifier path is simmed with 8 teams: challenger teams from earlier splits, then new orgs from this pool (about 3 in 4 new entries), then unsigned mixes of the best free agents left in that path's countries. Salaried orgs pay their players and keep their roster between splits. An unsigned mix that qualifies is usually picked up by an unused salaried org from this pool. Changes apply to the next qualifier in every save. Upload a logo to replace the built-in one or the tag badge; it shows everywhere once you save, and the org's colour is taken from it (you can still change the colour by hand).</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin:4px 0 6px"><input id="acvlr" placeholder="vlr.gg team link, e.g. vlr.gg/team/10376/contra" style="width:380px;max-width:100%;min-height:38px;height:38px;font-size:13px"><button data-act="acimp">Import team from vlr</button></div>
+    <p class="note" style="margin:0 0 6px">Import adds the org to this region with its name, tag, logo, colour and qualifier path (from its country), plus its vlr roster: those players are signed first whenever the org enters a qualifier, if they're free agents. Importing an org that's already listed updates it.</p>${ACIMSG?`<div class="banner" style="margin:6px 0">${esc(ACIMSG)}</div>`:''}
     <p class="note" style="margin:0 0 10px">${ACW.length} orgs · ${per}</p>
     <div class="tblw"><table class="actab aced"><thead><tr><th></th><th>Org</th><th>Tag</th><th>Colour</th><th>Qualifier</th><th>Pays players</th><th>Logo</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>${live}`}
 function amView(){if(!ALLMAPS.includes(AMM))AMM=MAPS[0];if(!AMW)amLoad();
@@ -4857,13 +4878,15 @@ app.addEventListener('click',e=>{
   if(a==='srsave'){srRead();const bad=Object.values(SRW||{}).find(x=>!String(x[0]).trim());if(bad){ADMMSG='Give every sub-role a name.';render();return}
     const v=subrOk(SRW),def=JSON.stringify(v)===JSON.stringify(SUBR0);const fn=B=>{if(def||!v)delete B.subr;else B.subr=v};fn.msg=def?'Sub-roles are back to the defaults.':'Saved sub-roles. Archetypes use them now.';
     edSave('',null,fn).then(()=>{metaApply();SRW=null;AMW=null;render()});return}
-  if(a==='acadd'){acRead();ACW.push(['New org','NEW',CHCOLS[ACW.length%CHCOLS.length],acPaths(ACR)[0],1,'']);render();return}
+  if(a==='acadd'){acRead();ACW.push(['New org','NEW',CHCOLS[ACW.length%CHCOLS.length],acPaths(ACR)[0],1,'',[]]);render();return}
+  if(a==='acimp'){acImport();return}
+  if(a==='acrosx'){acRead();ACW[+d.i][6]=[];render();return}
   if(a==='aclogox'){acRead();ACW[+d.i][5]='';render();return}
   if(a==='acdel'){acRead();ACW.splice(+d.i,1);render();return}
-  if(a==='acdef'){ACW=(CHAL0[ACR]||[]).map(o=>[o[0],o[1]||'',o[2]||chalCol(o[0]),o[3],o[4]===0?0:1,'']);ACWR=ACR;render();return}
-  if(a==='acsave'){acRead();const L=ACW.map(o=>[String(o[0]).trim().slice(0,32),String(o[1]).trim().replace(/[^\p{L}\p{N}]/gu,'').toUpperCase().slice(0,5),o[2],o[3],o[4]?1:0,o[5]||'']);const bad=L.findIndex(o=>!o[0]);if(bad>=0){ADMMSG=`Org ${bad+1} needs a name.`;render();return}
+  if(a==='acdef'){ACW=(CHAL0[ACR]||[]).map(o=>[o[0],o[1]||'',o[2]||chalCol(o[0]),o[3],o[4]===0?0:1,'',[]]);ACWR=ACR;render();return}
+  if(a==='acsave'){acRead();const L=ACW.map(o=>[String(o[0]).trim().slice(0,32),String(o[1]).trim().replace(/[^\p{L}\p{N}]/gu,'').toUpperCase().slice(0,5),o[2],o[3],o[4]?1:0,o[5]||'',o[6]||[]]);const bad=L.findIndex(o=>!o[0]);if(bad>=0){ADMMSG=`Org ${bad+1} needs a name.`;render();return}
     const dup=L.find((o,i)=>L.findIndex(x=>x[0].toLowerCase()===o[0].toLowerCase())!==i);if(dup){ADMMSG=`${dup[0]} is in the list twice.`;render();return}
-    const r=ACR,def=acSame(L,CHAL0[r]||[]),out=L.map(o=>o[5]?[...o.slice(0,4),o[4]?1:0,o[5]]:o[4]?o.slice(0,4):[...o.slice(0,4),0]);const fn=B=>{B.chal=B.chal||{};if(def)delete B.chal[r];else B.chal[r]=out;if(!Object.keys(B.chal).length)delete B.chal};fn.msg=def?`${REG[r]} is back on the default org pool.`:`Saved ${out.length} ${REG[r]} orgs.`;
+    const r=ACR,def=acSame(L,CHAL0[r]||[]),out=L.map(acOut);const fn=B=>{B.chal=B.chal||{};if(def)delete B.chal[r];else B.chal[r]=out;if(!Object.keys(B.chal).length)delete B.chal};fn.msg=def?`${REG[r]} is back on the default org pool.`:`Saved ${out.length} ${REG[r]} orgs.`;
     edSave('',null,fn).then(()=>{acLoad();render()});return}
   if(a==='amadd'){amRead();AMW.push({n:'Gimmick comp',s:60,sl:['c:dive','c:recon','c:smoke','r:Controller','r:Sentinel']});render();return}
   if(a==='amdel'){amRead();AMW.splice(+d.i,1);render();return}
@@ -4962,7 +4985,7 @@ app.addEventListener('submit',e=>{
 });
 app.addEventListener('change',e=>{const t=e.target;if((t.id==='fp_sel'||t.id==='fp_sel2')&&S&&S.user){const T=S.teams[S.user],C=coachOf(T);C.fp=t.value?{pid:t.value,y:cbKey()}:{pid:null,y:cbKey()};save();render();return}if(t.id==='agt_p'){AGTP=t.value;render();return}if(t.dataset&&t.dataset.aclogo!=null&&t.files&&t.files[0]){const i=+t.dataset.aclogo,f=t.files[0];acRead();if(f.size>5e6){ADMMSG='That image is over 5 MB.';render();return}
     const url=URL.createObjectURL(f),im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;const k=Math.min(128/im.width,128/im.height),w=im.width*k,h=im.height*k;c.getContext('2d').drawImage(im,(128-w)/2,(128-h)/2,w,h);URL.revokeObjectURL(url);if(ACW[i]){ACW[i][5]=c.toDataURL('image/png');const pc=logoColor(c);if(pc)ACW[i][2]=pc}ADMMSG='';render()};im.onerror=()=>{URL.revokeObjectURL(url);ADMMSG='That file could not be read as an image.';render()};im.src=url;return}
-  if(t.id==='acreg'){acRead();ACR=t.value;acLoad();render();return}if(t.id==='amcopy'&&t.value){amRead();const src=t.value;AMW=JSON.parse(JSON.stringify(ARCH[src]||[]));ADMMSG=`Copied ${AMW.length} comp${AMW.length==1?'':'s'} from ${src} into ${AMM}. Check them, then press Save archetypes.`;render();return}if(t.id==='ammap'){amRead();AMM=t.value;amLoad();ADMMSG='';MAGPEND=null;MAGMSG='';render();return}if(t.id&&(t.id.startsWith('am_s_')||t.id.startsWith('am_w_')||t.id.startsWith('am_n_'))){amRead();render();return}if(t.id==='hyear'){HSEL=+t.value;render();return}if(t.id==='cu_reg'&&REG[t.value]){const on=rzRead();if(on.length<=1){for(const r of RK){const b=$('aed_rz_'+r);if(b)b.checked=r===t.value}}}
+  if(t.id==='acreg'){acRead();ACR=t.value;ACIMSG='';acLoad();render();return}if(t.id==='amcopy'&&t.value){amRead();const src=t.value;AMW=JSON.parse(JSON.stringify(ARCH[src]||[]));ADMMSG=`Copied ${AMW.length} comp${AMW.length==1?'':'s'} from ${src} into ${AMM}. Check them, then press Save archetypes.`;render();return}if(t.id==='ammap'){amRead();AMM=t.value;amLoad();ADMMSG='';MAGPEND=null;MAGMSG='';render();return}if(t.id&&(t.id.startsWith('am_s_')||t.id.startsWith('am_w_')||t.id.startsWith('am_n_'))){amRead();render();return}if(t.id==='hyear'){HSEL=+t.value;render();return}if(t.id==='cu_reg'&&REG[t.value]){const on=rzRead();if(on.length<=1){for(const r of RK){const b=$('aed_rz_'+r);if(b)b.checked=r===t.value}}}
   if(t.id==='profimg'&&t.files&&t.files[0]){const nm=$('profname').value;readAvatar(t.files[0]).then(u=>{PENDAV=u;const keep=PROF.name;PROF.name=nm;render();PROF.name=keep}).catch(()=>{});return}
   if(t.id==='evsel'){S.evSel=t.value;MSEL=null;render();return}
   if(t.id==='myid'&&S&&S.user){S.myIdent=IDK.includes(t.value)?t.value:null;S.myMod=null;render();return}
