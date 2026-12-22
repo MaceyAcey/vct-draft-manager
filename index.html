@@ -788,7 +788,7 @@ function genLocs(y){const L=S.locs||(S.locs={});if(y<=2027)return LOC27;if(L[y])
 const locsFor=y=>y<=2027?LOC27:((S.locs||{})[y]||genLocs(y));
 // Point the phase names, info text and Cup cities at this season's hosts.
 function applyLocs(){if(!S)return;const L=locsFor(SYEAR());PH[1].n='Masters '+L.m1[0];PH[1].where=L.m1[0];PH[3].n='Masters '+L.m2[0];PH[3].where=L.m2[0];PH[5].n='Champions '+L.ch[0];PH[5].where=L.ch[0];
-  PH[0].info=`12 teams: the 8 partners and 4 open qualifier winners. Triple elimination. Top 3 go to ${PH[1].n}.`;PH[2].info=`12 teams: the 8 partners and 4 open qualifier winners. Two groups of 6 (round robin) into a top-4 double-elimination playoff. Top 3 go to ${PH[3].n}.`;PH[4].info='12 teams: the 8 partners and 4 open qualifier winners. Two groups of 6 into a top-4 playoff. The two finalists qualify for Champions as seeds 1 and 2.';LOC.cup1=L.c1;LOC.cup2=L.c2}
+  PH[0].info=`12 teams: the 8 partners and 4 open qualifier winners. Triple elimination. Top 3 go to ${PH[1].n}.`;PH[2].info=`12 teams: the 8 partners and 4 open qualifier winners. Two groups of 6 (round robin); the top 4 of each group make an 8-team double-elimination playoff, group winners with a bye and 4th seeds starting in the lower bracket. Top 3 go to ${PH[3].n}.`;PH[4].info='12 teams: the 8 partners and 4 open qualifier winners. Two groups of 6; the top 4 of each make an 8-team double-elimination playoff. The two finalists qualify for Champions as seeds 1 and 2.';LOC.cup1=L.c1;LOC.cup2=L.c2}
 const PH=[
 {k:'kick',n:'Kickoff',kind:'reg',f:'tri12',when:'Jan 11 – Feb 7',info:'12 teams: the 8 partners and 4 open qualifier winners. Triple elimination. Top 3 go to Masters Seoul.'},
 {k:'m1',n:'Masters Seoul',kind:'intl',f:'masters',when:'Feb 20 – Mar 7',where:'Seoul',info:'12 teams. Eight play a Swiss stage and four advance to a double-elimination playoff with the four regional winners.'},
@@ -1719,12 +1719,18 @@ function build(ev,seeds){
     mk(ev,'lh',Lo+' semifinal',L('t27'),W('lg'));mk(ev,'lfin','Lower final',L('t28'),W('lh'),5);
     mk(ev,'gf','Grand final',W('t26'),W('t28'),5);
   }else if(ev.f==='cup12'){
-    // Two groups of 6 (snake seeding: A gets 1,4,5,8,9,12), round robin, then a top-4 double-elimination playoff: A1 v B2 and B1 v A2.
+    // Two groups of 6 (snake seeding: A gets 1,4,5,8,9,12), round robin, then the top 4 of each group into an 8-team double-elimination playoff (below).
     const A=[0,3,4,7,8,11].map(i=>seeds[i]).filter(Boolean),B=[1,2,5,6,9,10].map(i=>seeds[i]).filter(Boolean);
     ev.groups=['A','B'];rr(ev,'A',A,'r');rr(ev,'B',B,'r');
-    mk(ev,'s1','Upper semifinals',R('A',1),R('B',2));mk(ev,'s2','Upper semifinals',R('B',1),R('A',2));
-    mk(ev,'uf','Upper final',W('s1'),W('s2'));mk(ev,'ls','Lower semifinal',L('s1'),L('s2'));
-    mk(ev,'lf','Lower final',L('uf'),W('ls'),5);mk(ev,'gf','Grand final',W('uf'),W('lf'),5);
+    // Top 4 of each group make an 8-team double-elimination playoff (the 2026 Stage 2 playoff layout): group winners get a bye
+    // to the upper semifinals, 2nd and 3rd play upper round 1 across groups, and the 4th seeds start in the lower bracket.
+    mk(ev,'u1','Upper round 1',R('B',2),R('A',3));mk(ev,'u2','Upper round 1',R('A',2),R('B',3));
+    mk(ev,'s1','Upper semifinals',R('A',1),W('u1'));mk(ev,'s2','Upper semifinals',R('B',1),W('u2'));
+    mk(ev,'l1','Lower round 1',L('u1'),R('B',4));mk(ev,'l2','Lower round 1',L('u2'),R('A',4));
+    mk(ev,'uf','Upper final',W('s1'),W('s2'));
+    mk(ev,'l3','Lower round 2',L('s2'),W('l1'));mk(ev,'l4','Lower round 2',L('s1'),W('l2'));
+    mk(ev,'l5','Lower round 3',W('l3'),W('l4'));
+    mk(ev,'lf','Lower final',L('uf'),W('l5'),5);mk(ev,'gf','Grand final',W('uf'),W('lf'),5);
   }else if(ev.f==='cup'){
     ev.groups=['R'];rr(ev,'R',seeds,'r');
     // Top-4 double-elimination playoff: 1 v 4 and 2 v 3 in the upper semifinals.
@@ -1782,6 +1788,7 @@ function placements(ev){
   const w=id=>ev.m[id].res.w,l=id=>ev.m[id].res.l,rk=(g,k)=>standing(ev,g).rows[k-1].id;
   if(ev.f==='de8')return[w('gf'),l('gf'),l('lf'),l('l5'),l('l3'),l('l4'),l('l1'),l('l2')];
   if(ev.f==='tri12')return[w('gf'),l('gf'),w('lfin'),l('lfin'),l('lh'),l('lg'),l('le'),l('lf2'),l('lc'),l('ld'),l('la'),l('lb')];
+  if(ev.f==='cup12'&&ev.m.u1)return[w('gf'),l('gf'),l('lf'),l('l5'),l('l3'),l('l4'),l('l1'),l('l2'),rk('A',5),rk('B',5),rk('A',6),rk('B',6)];
   if(ev.f==='cup12')return[w('gf'),l('gf'),l('lf'),l('ls'),rk('A',3),rk('B',3),rk('A',4),rk('B',4),rk('A',5),rk('B',5),rk('A',6),rk('B',6)];
   if(ev.f==='masters'&&ev.m.sw1)return[w('gf'),l('gf'),l('lf'),l('l5'),l('l3'),l('l4'),l('l1'),l('l2'),l('sd1'),l('sd2'),l('sl1'),l('sl2')];
   if(ev.f==='champs'&&ev.m.gA_o1){const G='ABCD'.split('');return[w('gf'),l('gf'),l('lf'),l('l5'),l('l3'),l('l4'),l('l1'),l('l2'),...G.map(g=>l('g'+g+'_dm')),...G.map(g=>l('g'+g+'_em'))]}
@@ -1797,6 +1804,7 @@ function placements(ev){
 function placeSizes(ev){const n=(ev.place||[]).length;let z;
   if(ev.f==='de8')z=[1,1,1,1,2,2];
   else if(ev.f==='tri12')z=[1,1,1,1,1,1,2,2,2];
+  else if(ev.f==='cup12'&&ev.m.u1)z=[1,1,1,1,2,2,2,2];
   else if(ev.f==='cup12')z=[1,1,1,1,2,2,2,2];
   else if(ev.f==='masters'&&ev.m.sw1)z=[1,1,1,1,2,2,2,2];
   else if(ev.f==='champs'&&ev.m.gA_o1)z=[1,1,1,1,2,2,4,4];
@@ -3614,7 +3622,8 @@ function standTable(ev,g){
   const st=standing(ev,g);
   return `<div class="stg"><div class="stgh"><span></span><span>${g==='R'?'Standings':'Group '+g}</span><span>W–L</span><span>Maps</span><span>RD</span></div>${st.rows.map((r,i)=>`<div class="stgr ${r.id===S.user?'me':''}"><span class="stk">${i+1}</span><span class="sto">${tLink(r.id,`<span class="stl">${mini(r.id)}<b>${esc(S.teams[r.id].name)}</b></span>`)}</span><span>${r.w}–${r.l}</span><span>${r.mw}–${r.ml}</span><span class="${r.rd>0?'pos':r.rd<0?'neg':''}">${r.rd>0?'+':''}${r.rd}</span></div>`).join('')}</div>`;
 }
-const BLAYOUT={tri12:[['Upper bracket',[['t1','t2','t3','t4'],['t5','t6','t7','t8'],['t13','t14'],['t26'],['gf']]],['Middle bracket',[['t9','t10','t11','t12'],['t15','t16'],['t19','t20'],['t27'],['t28']]],['Lower bracket',[['la','lb'],['lc','ld'],['le','lf2'],['lg'],['lh'],['lfin']]]],
+const BLAYOUT={cup12:[['Upper bracket',[['u1','u2'],['s1','s2'],['uf'],['gf']]],['Lower bracket',[['l1','l2'],['l3','l4'],['l5'],['lf']]]],
+  tri12:[['Upper bracket',[['t1','t2','t3','t4'],['t5','t6','t7','t8'],['t13','t14'],['t26'],['gf']]],['Middle bracket',[['t9','t10','t11','t12'],['t15','t16'],['t19','t20'],['t27'],['t28']]],['Lower bracket',[['la','lb'],['lc','ld'],['le','lf2'],['lg'],['lh'],['lfin']]]],
   de8:[['Upper bracket',[['q1','q2','q3','q4'],['u1','u2'],['uf'],['gf']]],['Lower bracket',[['l1','l2'],['l3','l4'],['l5'],['lf']]]],
   cup:[['Playoffs',[['s1','s2'],['f']],['p3']]],
   cupde:[['Upper bracket',[['s1','s2'],['uf'],['gf']]],['Lower bracket',[['ls'],['lf']]]],
@@ -3632,7 +3641,7 @@ function bmatch(ev,m){
   return `<div class="bm ${a===S.user||b===S.user?'mine':''} ${ck?'click':''}" ${ck?`data-match="${esc(ev.id)}|${esc(m.id)}" role="button" tabindex="0" aria-label="${r?'Open match stats':'Open match preview'}"`:''}>${row(a,r?r.sc[0]:'')}${row(b,r?r.sc[1]:'')}</div>`;
 }
 function bracketHtml(ev){
-  const L=BLAYOUT[(ev.f==='cup'&&ev.m.gf)||ev.f==='cup12'?'cupde':ev.f];if(!L||!L.every(([,rs,ex])=>rs.concat(ex?[ex]:[]).every(ids=>ids.every(id=>ev.m[id]))))return null;
+  const L=BLAYOUT[ev.f==='cup12'&&ev.m.u1?'cup12':(ev.f==='cup'&&ev.m.gf)||ev.f==='cup12'?'cupde':ev.f];if(!L||!L.every(([,rs,ex])=>rs.concat(ex?[ex]:[]).every(ids=>ids.every(id=>ev.m[id]))))return null;
   return L.map(([title,rounds,ex])=>`<div class="bsec">${L.length>1?`<h3>${esc(title)}</h3>`:''}<div class="brk">${rounds.map((ids,ri)=>{
     const next=rounds[ri+1],two=next&&next.length*2===ids.length,m0=ev.m[ids[0]];
     const groups=two?ids.reduce((o,id,i)=>(i%2?o[o.length-1].push(id):o.push([id]),o),[]):ids.map(id=>[id]);
