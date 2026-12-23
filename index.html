@@ -1380,10 +1380,12 @@ const importsOf=T=>T.players.filter(id=>isImport(S.players[id],T)).length;
 // Free agent rows whose name matches a pro already in the save (a default roster player the vlr pool still lists) count as signed.
 let PRONM=null,PRONK=null;const proNames=()=>{const k=S?SYEAR()+':'+(S.phase||0):0;if(PRONM&&PRONK===S&&PRONM.k===k)return PRONM;PRONM=new Set();PRONM.k=k;PRONK=S;for(const p of Object.values(S.players||{}))if(!p.fa&&!p.rookie&&p.name)PRONM.add(p.name.toLowerCase());return PRONM};
 const faTeam=v=>{if(S&&S.rkUsed&&S.rkUsed[v])return'pro';const p=S.players[faId(v)];if(!p){const f=FAMAP.get(String(v));if(f&&proNames().has(f.name.toLowerCase()))return'pro'}return p?(p.ret?'pro':(p.team&&S.teams[p.team]&&S.teams[p.team].chal?(chalLock(S.teams[p.team])?p.team:null):p.team)||p.acad||(p.t1?'pro':null)):null};
-function signFA(tid,v,starter=true){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid)||T.players.length>=ROSTERMAX)return false;if(fImp(f,T)&&importsOf(T)>=MAXIMP)return false;const fm=faMeta(f);if(capRoom(T)<fm.ask)return false;
+// A player still under contract with a qualifier org costs a buyout: the signing team pays the org the rest of his deal.
+const chalFee=f=>{const p=S.players[faId(f.vid)],CT=p&&p.team&&S.teams[p.team];return CT&&CT.chal&&CT.chal.org&&p.con&&p.con.yrs>0?(p.con.sal||0)*p.con.yrs:0};
+function signFA(tid,v,starter=true){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid)||T.players.length>=ROSTERMAX)return false;if(fImp(f,T)&&importsOf(T)>=MAXIMP)return false;const fm=faMeta(f);if(capRoom(T)<fm.ask)return false;const fee=chalFee(f);if(fee&&moneyRoom(T)-fm.ask<fee)return false;
   const id=faId(f.vid);const old=S.players[id];
   // Signing someone off a challenger roster: they leave it, and the challenger team refills from free agents.
-  const CT=old&&old.team&&S.teams[old.team]&&S.teams[old.team].chal?S.teams[old.team]:null;if(CT){CT.players=CT.players.filter(x=>x!==id);CT.starters=CT.starters.filter(x=>x!==id);const h=old.hist&&old.hist[old.hist.length-1];if(h&&h[0]===CT.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}
+  const CT=old&&old.team&&S.teams[old.team]&&S.teams[old.team].chal?S.teams[old.team]:null;if(CT){if(fee){T.bank=budget(T)-fee;CT.bank=budget(CT)+fee}CT.players=CT.players.filter(x=>x!==id);CT.starters=CT.starters.filter(x=>x!==id);const h=old.hist&&old.hist[old.hist.length-1];if(h&&h[0]===CT.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}
   if(old){old.team=tid;old.from=f.reg;if(!rzClean(old.rz).length)old.rz=faRz(f).slice()}else S.players[id]={id,team:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,rz:faRz(f).slice(),ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.arch?{arch:f.arch}:{}),...(f.dp!=null?{dp:f.dp}:{})};
   {const q=S.players[id];if(q.age==null){q.age=fm.age;q.pot=fm.pot}q.con={sal:fm.ask,yrs:2};q.t1=true;lockNew(q);charge(T,fm.ask);(q.hist=q.hist||[]).push([tid,hiL(),null,hiY()])}
   T.players.push(id);if(starter&&T.starters.length<5)T.starters.push(id);if(CT)chalFill(CT,CT.chal.p,Math.random);return true}
@@ -1707,7 +1709,7 @@ function releaseP(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!T.playe
 // Fill open slots with the best available free agents from the team's region, favouring roles the roster lacks.
 function autoFill(tid,upto=5){const T=S.teams[tid];const got=[];const pool=FAREG[T.reg]||[];
   while(T.players.length<upto){const have={};for(const id of T.players)have[S.players[id].role]=1;const need=['Controller','Initiator','Sentinel','Duelist'].filter(r=>!have[r]);
-    let best=null,bs=-1e9;for(const f of pool){if(faTeam(f.vid))continue;const sc=f.ovr+(need.includes(f.role)?4:f.role==='Flex'&&need.length?1.5:0)+Math.min(f.maps,20)*.05+seeded(tid+f.vid)()*2.5;if(sc>bs){bs=sc;best=f}}
+    let best=null,bs=-1e9;for(const f of pool){if(faTeam(f.vid))continue;const sc=fo(f)+(need.includes(f.role)?4:f.role==='Flex'&&need.length?1.5:0)+Math.min(f.maps,20)*.05+seeded(tid+f.vid)()*2.5;if(sc>bs){bs=sc;best=f}}
     if(!best||!signFA(tid,best.vid))break;got.push(best.vid)}
   return got}
 function addTrial(tid){const T=S.teams[tid];const id=tid+'_t'+T.players.length+'_'+hash(tid+T.players.join()+Math.random())%1e5;const r=seeded(id);const b=78+(T.base-78)*.65-5;
@@ -2548,7 +2550,7 @@ function aiUpgrade(T,maxMoves,minGain){let done=0;
     for(const id of acadOf(T).ids){const p=S.players[id];if(p&&ovr(p)>=wo+minGain-1&&rookieSal(eovr(p))<=room)cands.push({k:'promote',id,o:ovr(p)+1,r:p.role})}
     const impOk=importsOf(T)<MAXIMP;
     for(const p of proFAs())if(ovr(p)>=wo+minGain&&salFor(eovr(p))<=room&&(impOk||!isImport(p,T)))cands.push({k:'pro',id:p.id,o:ovr(p),r:p.role});
-    for(const r of RK){if(r!==T.reg&&!impOk)continue;for(const f of FAREG[r]||[]){if(f.ovr<wo+minGain+(r!==T.reg?2:0))continue;if(faTeam(f.vid))continue;const fm=faMeta(f);if(fm.ask<=room)cands.push({k:'fa',id:f.vid,o:f.ovr-(r!==T.reg?2:0),r:f.role})}}
+    for(const r of RK){if(r!==T.reg&&!impOk)continue;for(const f of FAREG[r]||[]){if(fo(f)<wo+minGain+(r!==T.reg?2:0))continue;if(faTeam(f.vid))continue;const fm=faMeta(f);if(fm.ask<=room&&chalFee(f)<=moneyRoom(T)-fm.ask)cands.push({k:'fa',id:f.vid,o:fo(f)-(r!==T.reg?2:0),r:f.role})}}
     if(!cands.length)break;
     // Judge each move by the whole top 5 (ratings plus role coverage), the same way the roster trim does, so a signing isn't cut straight after.
     const others=T.starters.filter(id=>id!==w.id).map(id=>({o:ovr(S.players[id]),r:S.players[id].role,ag:S.players[id].ag})),base=coreScore(others.concat({o:wo,r:w.role,ag:w.ag}));
@@ -2567,7 +2569,7 @@ function aiFillShort(){if(!S||MODE!=='solo')return;for(const T of PTV()){if(isHu
   while(T.players.length<5&&g++<8){const room=capRoom(T),c=[];
     for(const id of acadOf(T).ids){const p=S.players[id];if(p)c.push({k:'promote',id,o:ovr(p)+1+(isProspect(p)?3:0),nm:p.name})}
     const pro=proFAs().filter(p=>salFor(eovr(p))<=room).sort((a,b)=>ovr(b)-ovr(a))[0];if(pro)c.push({k:'pro',id:pro.id,o:ovr(pro),nm:pro.name});
-    const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>b.ovr-a.ovr)[0];if(fa)c.push({k:'fa',id:fa.vid,o:fa.ovr,nm:fa.name});
+    const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>fo(b)-fo(a))[0];if(fa)c.push({k:'fa',id:fa.vid,o:fo(fa),nm:fa.name});
     c.sort((a,b)=>b.o-a.o);let ok=false;
     for(const x of c){if(x.k==='promote')ok=promoteProspect(T.id,x.id);else if(x.k==='pro')ok=signPro(T.id,x.id,1+Math.floor(Math.random()*3));else ok=signFA(T.id,x.id);
       if(ok){logMove(T.id,x.k,x.nm,null,null,x.k==='fa'?faId(x.id):x.id);break}}
@@ -2906,7 +2908,7 @@ function aiFreeAgency(){
   for(const T of PTV()){if(isHuman(T.id))continue;let g=0;
     while(T.players.length<5&&g++<8){const room=capRoom(T);
       const pro=proFAs().filter(p=>salFor(eovr(p))<=room&&(importsOf(T)<MAXIMP||!isImport(p,T))).sort((a,b)=>(ovr(b)+(b.lastReg===T.reg?2:0))-(ovr(a)+(a.lastReg===T.reg?2:0)))[0];
-      const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>b.ovr-a.ovr)[0];
+      const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>fo(b)-fo(a))[0];
       if(pro&&(!fa||ovr(pro)>=fa.ovr)){if(!signPro(T.id,pro.id,1+Math.floor(Math.random()*3)))break;logMove(T.id,'pro',pro.name,null,null,pro.id)}else if(fa){if(!signFA(T.id,fa.vid))break;logMove(T.id,'fa',fa.name,null,null,faId(fa.vid))}else break}
     while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id)}
   aiTrades(10+Math.floor(Math.random()*6));aiOffers();
@@ -2946,11 +2948,11 @@ const fwGain=(T,c,base)=>coreBest(coreOf(T).concat({o:c.o,r:c.r,ag:c.ag})).v-(ba
 // Everyone who can be bid on: released pros, then the best unsigned open qualifier players of each region.
 function fwCands(){const out=[];
   for(const p of proFAs())out.push({key:'p:'+p.id,o:ovr(p),r:p.role,ag:p.ag,ask:fwAsk('p:'+p.id,salFor(eovr(p))),reg:null,name:p.name,pid:p.id});
-  for(const r of RK)for(const f of (FAREG[r]||[]).filter(f=>!faTeam(f.vid)).sort((a,b)=>b.ovr-a.ovr).slice(0,45))out.push({key:'f:'+f.vid,o:f.ovr,r:f.role,ag:f.ag,ask:fwAsk('f:'+f.vid,faMeta(f).ask),reg:f.reg,name:f.name,vid:f.vid});
+  for(const r of RK)for(const f of (FAREG[r]||[]).filter(f=>!faTeam(f.vid)).sort((a,b)=>fo(b)-fo(a)).slice(0,45))out.push({key:'f:'+f.vid,o:fo(f),r:f.role,ag:f.ag,ask:fwAsk('f:'+f.vid,faMeta(f).ask),reg:f.reg,name:f.name,vid:f.vid});
   return out}
 function fwCand(key){const [k,...r]=key.split(':');const id=r.join(':');
   if(k==='p'){const p=S.players[id];if(!p||p.ret||p.team||p.acad||p.trial||(p.fa&&!p.t1))return null;return{key,o:ovr(p),r:p.role,ag:p.ag,ask:fwAsk(key,salFor(eovr(p))),reg:null,name:p.name,pid:id}}
-  const f=FAMAP.get(id);if(!f||faTeam(f.vid))return null;return{key,o:f.ovr,r:f.role,ag:f.ag,ask:fwAsk(key,faMeta(f).ask),reg:f.reg,name:f.name,vid:f.vid}}
+  const f=FAMAP.get(id);if(!f||faTeam(f.vid))return null;return{key,o:fo(f),r:f.role,ag:f.ag,ask:fwAsk(key,faMeta(f).ask),reg:f.reg,name:f.name,vid:f.vid}}
 const fwImp=(T,c)=>c.pid?isImport(S.players[c.pid],T):c.vid?fImp(FAMAP.get(String(c.vid)),T):!!(c.reg&&c.reg!==T.reg);
 // Money a team has already promised in open bids this week.
 const fwCommit=tid=>Object.values((S.fw&&S.fw.bids)||{}).reduce((x,b)=>x+(b.t===tid&&!b.ac?b.sal:0),0);
@@ -2977,7 +2979,7 @@ function aiBids(){const pool=fwCands();const out=[],cnt={};const F=S.fw||{};
     const bench=T.players.length>=ROSTERMAX?coreOf(T).filter(x=>!coreBest(core).pick.includes(x)).sort((a,b)=>a.o-b.o)[0]:null;
     if(T.players.length>=ROSTERMAX&&!bench)continue;if(bench)room+=((S.players[bench.id].con||{}).sal||0);
     const opts=[];for(const c of pool){const st=fwSt(c.key);if(st&&(fwShut(st)||st.teams.includes(T.id)))continue;const imp=fwImp(T,c);if(imp&&importsOf(T)>=MAXIMP)continue;if(c.ask>room)continue;
-      const g=coreBest(core.concat({o:c.o-(imp?2:0),r:c.r,ag:c.ag})).v-base;if(g<(short?.01:1-Math.min(.5,wealth(T)*.4)))continue;opts.push({c,g,v:g-c.ask/150000})}
+      const g=coreBest(core.concat({o:c.o-(imp?2:0),r:c.r,ag:c.ag})).v-base;if(g<(short?.01:1-Math.min(.5,wealth(T)*.4)))continue;const fee=c.vid?chalFee({vid:c.vid}):0;if(fee&&moneyRoom(T)-c.ask<fee)continue;opts.push({c,g,v:g-(c.ask+fee)/150000})}
     opts.sort((a,b)=>b.v-a.v);const n=short?Math.min(opts.length,5-T.players.length+1):opts.length&&(opts[0].g>=2.5-Math.min(1,wealth(T))||Math.random()<.45+rk*.4)?1:0;
     const pick=[];for(const o of opts){if(pick.length>=n)break;const st=fwSt(o.c.key),q=cnt[o.c.key]||0;
       if(st?o.g<2:q+Object.keys((F.off||{})[o.c.key]||{}).length>=6)continue;pick.push(o)}
@@ -3056,7 +3058,7 @@ function closeFW(){const F=S.fw;if(!F||F.done)return;F.done=true;F.rc=1;F.bids={
   for(const T of PTV()){if(isHuman(T.id)){if(MODE!=='solo')while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id);continue}let g=0;
     while(T.players.length<5&&g++<8){const room=capRoom(T);
       const pro=proFAs().filter(p=>salFor(eovr(p))<=room&&(importsOf(T)<MAXIMP||!isImport(p,T))).sort((a,b)=>ovr(b)-ovr(a))[0];
-      const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>b.ovr-a.ovr)[0];
+      const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>fo(b)-fo(a))[0];
       if(pro&&(!fa||ovr(pro)>=fa.ovr)){if(!signPro(T.id,pro.id,1+Math.floor(Math.random()*3)))break;logMove(T.id,'pro',pro.name,null,null,pro.id)}else if(fa){if(!signFA(T.id,fa.vid))break;logMove(T.id,'fa',fa.name,null,null,faId(fa.vid))}else break}
     while(T.players.length<5)addTrial(T.id);T.starters=bestFive(T);fillAcad(T.id)}
   aiTrimAll();if(F.k==='pre')lockBudgets()}
@@ -4014,9 +4016,9 @@ function faAct(f,pg){const T=S.teams[S.user];if(!T)return'';const tm=faTeam(f.vi
   if(tm&&inA)return tm===S.user?'<span class="note">Your academy</span>':`<span class="note">${mini(tm)}${esc(S.teams[tm].short)} Academy</span>`;
   if(!tm&&fwOpen()){const ask=faMeta(f).ask,k='f:'+f.vid,cur=S.fw.bids[k];const awhy=!A.lvl?'No academy':A.ids.length>=ACSZ?'Academy full':'';
     if(cur&&cur.t===S.user)return `<div class="fwc">${pg?'':bidMini(k)}${bidMenu(k,ask,'')}</div>`;const aw=fwAcWhy(T,fwCand(k));return `<div class="fwc">${pg?'':bidMini(k)}${bidMenu(k,ask,fwBidWhy(T,fwCand(k),ask),A.lvl?aw:undefined)}</div>`}
-  if(!tm){const ask=faMeta(f).ask,why=full?'Roster full':fImp(f,T)&&impFull?'Import limit':capRoom(T)<ask?'Over budget':'',awhy=!A.lvl?'No academy':A.ids.length>=ACSZ?'Academy full':'';
+  if(!tm){const ask=faMeta(f).ask,fee=chalFee(f),why=full?'Roster full':fImp(f,T)&&impFull?'Import limit':capRoom(T)<ask?'Over budget':fee&&moneyRoom(T)-ask<fee?'Can\'t afford '+money(fee)+' buyout':'',awhy=!A.lvl?'No academy':A.ids.length>=ACSZ?'Academy full':'';
     if(!why||!awhy)return `<details class="sdd"><summary class="${T.players.length<5&&!why?'pri':''}">Sign <span aria-hidden="true">▾</span></summary><div class="sddm">
-      <button type="button" data-sign="${f.vid}" ${why?'disabled':''}><b>Main roster</b><small>${why||money(ask)+' · 2 yrs'}</small></button>
+      <button type="button" data-sign="${f.vid}" ${why?'disabled':''}><b>Main roster</b><small>${why||money(ask)+' · 2 yrs'+(fee?' + '+money(fee)+' buyout':'')}</small></button>
       <button type="button" data-acsign="${f.vid}" ${awhy?'disabled':''}><b>Academy slot</b><small>${awhy||money(ACPP)+' slot · '+(ACSZ-A.ids.length)+' open'}</small></button></div></details>`}
   return tm?(tm===S.user?`<button class="edit" data-rel="${faId(f.vid)}">Release</button>`:`<span class="note">${mini(tm)}${esc(S.teams[tm].short)}</span>`):(fImp(f,T)&&impFull?'<span class="note">Import limit</span>':capRoom(T)<faMeta(f).ask?'<span class="note">Over budget</span>':`<button class="${T.players.length<5?'pri':''}" data-sign="${f.vid}" ${full?'disabled':''}>Sign</button>`)}
 function qualTable(f){return `<table class="mtab"><thead><tr><th class="pc">Event</th><th>Team</th><th class="n">Maps</th><th class="n">R</th><th class="n">ACS</th><th class="n">K:D</th></tr></thead><tbody><tr><td class="pc"><b>${esc(evName(f.ev))}</b></td><td>${esc(f.tag||'–')}</td><td class="n">${f.maps}</td><td class="n">${f.rt==null?'–':`<span class="cb hp" style="${heat(f.rt,...SRNG.rt)}">${f.rt.toFixed(2)}</span>`}</td><td class="n">${f.acs==null?'–':Math.round(f.acs)}</td><td class="n">${f.kd.toFixed(2)}</td></tr></tbody></table>`}
