@@ -2372,7 +2372,9 @@ function beginOffseason(){
   S.fad=S.fad||{};for(const p of did){if(p.team||!p.fa||!p.vid)continue;const f=FAMAP.get(String(p.vid));if(!f)continue;const b=f._b0||f,ks=ATTRS.map(([k])=>k).filter(k=>p[k]!=null&&b[k]!=null);if(ks.length)S.fad[p.vid]=Math.round(ks.reduce((x,k)=>x+p[k]-b[k],0)/ks.length)}
   // Qualifier rosters break up only after development, so their players still develop as rostered players.
   try{chalSeasonEnd()}catch(e){console.error(e)}
-  S.off={step:1,dev,ret:rets,qret,v2:1,v3:1};S.off.patch=rotatePool();try{S.off.patch.ag=agentPatch()}catch(e){console.error(e)}faDev();rookieClass();try{newsScan()}catch(e){console.error(e)}
+  S.off={step:1,dev,ret:rets,qret,v2:1,v3:1};S.off.patch=rotatePool();try{S.off.patch.ag=agentPatch()}catch(e){console.error(e)}faDev();rookieClass();
+  // The yearly re-rate runs right after development, so the offseason screen shows each player's final number.
+  try{leagueRerate(true);for(const x of dev){const p=S.players[x.id];if(p){x.nd=dov(p);x.pd=dpot(p)}}}catch(e){console.error(e)}try{newsScan()}catch(e){console.error(e)}
 }
 const inAcadAny=p=>!!(p&&p.acad&&!p.team);
 function expiring(T){return T.players.filter(id=>{const c=S.players[id].con;return c&&c.yrs<=0})}
@@ -2517,19 +2519,29 @@ function rookieClass(){S.seed=S.seed||String(Math.floor(Math.random()*1e9));S.ro
       S.rookies.push(row)}}
   injectRookies(S)}
 // Puts this save's rookies into the free agent pool. Rookies still unsigned three seasons after their class leave it.
-// The yearly re-rate, the way 2K re-rates its whole league each season: when the offseason ends, the tier 1
+// The yearly re-rate, the way 2K re-rates its whole league each season: right after the offseason's development, the tier 1
 // starters are lined up by rating and mapped onto the 2K16 spread above, and every player in the game (bench, academy,
 // qualifier players, free agents, rookies) is moved by the same map at his rating. Nobody changes rank; a player only
 // rises or falls against everyone else. Below the weakest starter the map moves everyone by the same amount as him, and
 // above the best by 0.8 a point, so free agents land exactly where they'd rank among the starters and can't float above them.
-function rr2kMap(){const st=PTV().flatMap(T=>T.starters.map(id=>S.players[id])).filter(p=>p&&!p.trial);if(st.length<40)return null;
-  const v=st.map(eovr).sort((a,b)=>b-a),n=v.length,bins=new Map();
+// Who the map lines up: the season's starters. Run in the offseason, before free agency has sorted out who starts,
+// that's each team's best five under contract plus, for its open spots, the best players still unsigned.
+function rr2kPool(proj){if(!proj)return PTV().flatMap(T=>T.starters.map(id=>S.players[id])).filter(p=>p&&!p.trial).map(eovr);
+  // Each team's best five under contract now, and its open spots filled by the best players still unsigned.
+  const out=[];let holes=0;for(const T of PTV()){const r=T.players.map(id=>S.players[id]).filter(p=>p&&!p.trial).map(eovr).sort((a,b)=>b-a).slice(0,5);out.push(...r);holes+=5-r.length}
+  const fr=proFAs().map(eovr).concat(FA.filter(f=>!faTeam(f.vid)&&!S.players[faId(f.vid)]).map(eovr)).sort((a,b)=>b-a);
+  // Free agency then upgrades the weakest starters, so the real starters sit between that and the best 5 x teams
+  // players available. The two are averaged rank by rank.
+  const A=out.concat(fr.slice(0,holes)).sort((a,b)=>b-a),B=PTV().flatMap(T=>T.players.map(id=>S.players[id])).filter(p=>p&&!p.trial).map(eovr).concat(fr).sort((a,b)=>b-a).slice(0,A.length);
+  return A.map((x,i)=>(x+(B[i]??x))/2)}
+function rr2kMap(proj){const st=rr2kPool(proj);if(st.length<40)return null;
+  const v=st.sort((a,b)=>b-a),n=v.length,bins=new Map();
   v.forEach((x,i)=>{const k=Math.round(x*2)/2,b=bins.get(k)||[0,0];b[0]+=cvqAt(T2K,(i+.5)/n);b[1]++;bins.set(k,b)});
   const pts=[...bins.entries()].map(([k,[t,c]])=>[k,t/c]).sort((a,b)=>a[0]-b[0]);for(let i=1;i<pts.length;i++)pts[i][1]=Math.max(pts[i][1],pts[i-1][1]+.2);return pts}
-function leagueRerate(){if(!S||!FAREADY)return;const M=rr2kMap();if(!M)return;const sh=e=>cvI(M,e)-e;
+function leagueRerate(proj){if(!S||!FAREADY)return;const M=rr2kMap(proj);if(!M)return;const sh=e=>cvI(M,e)-e;
   const mv=o=>{const e=eovr(o),d=sh(e);for(const [k] of ATTRS)if(Number.isFinite(o[k]))o[k]=clamp(Math.round((o[k]+d)*100)/100,1,99)};
   const pv=v=>clamp(Math.round(v+sh(v)),1,99);
-  for(const p of Object.values(S.players)){if(!p||p.ret)continue;mv(p);if(Number.isFinite(p.pot))p.pot=pv(p.pot)}
+  for(const p of Object.values(S.players)){if(!p||p.ret)continue;mv(p);if(Number.isFinite(p.pot))p.pot=pv(p.pot);if(Number.isFinite(p.dp))p.dp=pv(p.dp)}
   S.fad=S.fad||{};S.fpd=S.fpd||{};
   for(const f of FA){const p=S.players[faId(f.vid)];
     if(f.rk){const x=(S.rookies||[]).find(z=>z.vid===f.vid);if(!p){const d=sh(eovr(f));for(const [k] of ATTRS)if(f[k]!=null){f[k]=clamp(Math.round((f[k]+d)*100)/100,1,99);if(x&&x[k]!=null)x[k]=f[k]}}
@@ -3277,8 +3289,8 @@ function finishOffseason(auto){
   offMig();if(S.off.step<5)offFA();finishFW();
   aiFillShort();for(const T of PTV()){if(T.players.length<5&&FA.length)autoFill(T.id);while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id)}
   if(S.cvRef)S.cv=S.cvRef;
-  // Re-rate once the offseason's moves are done, so it lines up the starters who'll actually play the new season.
-  try{leagueRerate()}catch(e){console.error(e)}S.eBase=starterAvg();if(!S.pcv)S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;try{newsScan()}catch(e){console.error(e)}nextSeason();
+  // A small correction once free agency has settled who starts (the offseason re-rate had to project it).
+  try{leagueRerate();for(const x of (S.off&&S.off.dev)||[]){const p=S.players[x.id];if(p){x.nd=dov(p);x.pd=dpot(p)}}}catch(e){console.error(e)}S.eBase=starterAvg();if(!S.pcv)S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;try{newsScan()}catch(e){console.error(e)}nextSeason();
 }
 // At the start of each season every player rolls boom, average or bust from his odds. It changes how well he plays all
 // season (a boom plays about 2.5–5 points above his ratings, a bust 2.5–5 below), and so his stats and his growth afterwards.
