@@ -863,6 +863,10 @@ function oq27Fix(){if(S.oq27r||SYEAR()!==2027||!S.oqr||!S.oqr['2027:kick'])retur
       chalFill(T,T.chal.p,Math.random);T.starters=T.players.slice(0,5)}
     for(const T of CHV(reg))if(!res.q.includes(T.id)&&T.players.length)chalRelease(T)}
   S.oq27r=1}
+// Saves from before the 2027 pickup rule: a qualified mix gets signed by an org from the pool before Kickoff starts.
+function oq27Pick(){if(S.oq27p||SYEAR()!==2027||!S.oqr||!S.oqr['2027:kick'])return;const kev=Object.values(S.events||{}).filter(e=>e.oq==='2027:kick');S.oq27p=1;if(kev.some(e=>e.done||e.day>0))return;
+  for(const [reg,res] of Object.entries(S.oqr['2027:kick']))for(const id of res.q){const T=S.teams[id];if(!T||!T.chal||T.chal.org)continue;const used=new Set(Object.values(S.teams).filter(U=>U.players.length).map(U=>U.name.toLowerCase()));const free=chalPool(reg).filter(o=>o[4]!==0&&!used.has(o[0].toLowerCase()));if(!free.length)continue;
+    const o=free[Math.floor(Math.random()*free.length)],old=T.name;T.name=String(o[0]).slice(0,32);T.short=chalTag(o);T.chal.col=o[2]||chalCol(o[0]);T.chal.org=true;for(const pid of T.players){const p=S.players[pid];if(p)p.con={sal:chalSal(p),yrs:1}}(res.pick=res.pick||[]).push([id,old])}}
 function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.trial){delete S.players[id];continue}p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}T.players=[];T.starters=[]}
 // Challenger signing rule: at most MAXIMP imports, like partner teams. Players on an org's real roster (imported from vlr
 // or the 2027 qualifiers) are exempt. Challengers only build rosters once free agency is over (open qualifiers run when
@@ -918,7 +922,7 @@ function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr
   for(const T of CHV(reg))delete T.chal.fz;
   // Unsigned mixes that qualify usually get picked up by a salaried org from the pool before the event.
   for(const T of CHV(reg))if(T.chal.org)for(const pid of T.players){const p=S.players[pid];if(p&&!p.trial&&!(p.con&&p.con.sal))p.con={sal:chalSal(p),yrs:1}}
-  const pick=[];for(const id of q){const T=S.teams[id];T.chal.q=true;T.chal.miss=0;if(T.chal.org||r()>=.85||Object.keys(force).length)continue;const used=new Set(Object.values(S.teams).filter(U=>U.players.length).map(U=>U.name.toLowerCase()));const free=chalPool(reg).filter(o=>o[4]!==0&&!used.has(o[0].toLowerCase()));if(!free.length)continue;
+  const pick=[];for(const id of q){const T=S.teams[id];T.chal.q=true;T.chal.miss=0;if(T.chal.org||(!Object.keys(force).length&&r()>=.85))continue;const used=new Set(Object.values(S.teams).filter(U=>U.players.length).map(U=>U.name.toLowerCase()));const free=chalPool(reg).filter(o=>o[4]!==0&&!used.has(o[0].toLowerCase()));if(!free.length)continue;
     const o=free[Math.floor(r()*free.length)],old=T.name;T.name=String(o[0]).slice(0,32);T.short=chalTag(o);T.chal.col=o[2]||chalCol(o[0]);T.chal.org=true;
     for(const pid of T.players){const p=S.players[pid];if(p&&p.con)p.con.sal=chalSal(p)}pick.push([id,old])}
   if(Object.keys(force).length)for(const T of CHV(reg))if(!T.chal.q&&T.players.length)chalRelease(T);
@@ -1133,7 +1137,7 @@ function migrate(s){if(s&&s.teams&&!s.agw){s.agw=AGW0();s.agwv=0}if(s.players)fo
     if(ps.length){const L={};for(const [k] of ATTRS)L[k]=ps.reduce((x,p)=>x+(p[k]||0),0)/ps.length;const G=ATTRS.reduce((x,[k])=>x+L[k],0)/ATTRS.length;
       const sh={};for(const [k] of ATTRS)sh[k]=G-L[k];const adj=ATTRS.reduce((x,[k])=>x+OVW[k]*sh[k],0);
       if(ATTRS.some(([k])=>Math.abs(sh[k])>2))for(const p of Object.values(s.players)){if(p.ret)continue;for(const [k] of ATTRS)if(p[k]!=null){const v=p[k]+sh[k]-adj;p[k]=clamp(Math.floor(v)+(Math.random()<v-Math.floor(v)?1:0),20,99)}}}}
-  if(FAREADY)injectRookies(s);if(!s.cv)s.cv=buildCurve(s)||CV0;if(!s.pcv)s.pcv=buildCurve(s,p=>p.pot??ovr(p))||PCV0;s.v=2;try{chalSweep(s)}catch(e){}if(FAREADY&&(s.season||2027)===2027){const s1=S;S=s;try{oq27Fix()}catch(e){console.error(e)}finally{S=s1}}if(FAREADY&&(s.season||2027)===2027&&!s.rosfa){const s0=S;S=s;try{for(const p of Object.values(s.players||{}))if(!p.fa&&!p.rfa&&ROSFA[p.name])rosFA(p);s.rosfa=1}finally{S=s0}}return s}
+  if(FAREADY)injectRookies(s);if(!s.cv)s.cv=buildCurve(s)||CV0;if(!s.pcv)s.pcv=buildCurve(s,p=>p.pot??ovr(p))||PCV0;s.v=2;try{chalSweep(s)}catch(e){}if(FAREADY&&(s.season||2027)===2027){const s1=S;S=s;try{oq27Fix();oq27Pick()}catch(e){console.error(e)}finally{S=s1}}if(FAREADY&&(s.season||2027)===2027&&!s.rosfa){const s0=S;S=s;try{for(const p of Object.values(s.players||{}))if(!p.fa&&!p.rfa&&ROSFA[p.name])rosFA(p);s.rosfa=1}finally{S=s0}}return s}
 const isHuman=id=>!!id&&(id===S.user||!!(S.teams[id]&&S.teams[id].set));
 const setOf=id=>id===S.user?{tactic:S.tactic,focus:S.focus,practice:S.practice,ban:S.ban,pick:S.pick}:((S.teams[id]&&S.teams[id].set)||null);
 function teamLog(id,msg){S.logBy=S.logBy||{};const L=S.logBy[id]=S.logBy[id]||[];L.unshift(msg);L.length=Math.min(L.length,20)}
