@@ -372,6 +372,12 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .oqc h4{display:flex;justify-content:space-between;gap:8px;margin:0 0 8px;font-size:13px}.oqc h4 span{font-weight:500;font-size:11px;color:#c7f25a}
 .oqg{padding:5px 0;border-top:1px solid rgba(255,255,255,.05)}.oqg small{display:block;font-size:10px;letter-spacing:.04em;text-transform:uppercase;opacity:.55;margin-bottom:2px}
 .oqt{display:flex;align-items:center;gap:6px;font-size:12px;opacity:.6}.oqt.w{opacity:1;font-weight:600}.oqt>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.oqt b{min-width:12px;text-align:right}
+.oqk{cursor:pointer;border-radius:6px;margin:0 -6px;padding:5px 6px}.oqk:hover{background:rgba(255,255,255,.05)}.oqk:focus-visible{outline:2px solid var(--acc,#7c6cf0)}
+.oqb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}.oqb.c2{grid-template-columns:repeat(2,minmax(0,1fr))}.oqb.c1{grid-template-columns:minmax(0,1fr)}
+.oqcol{display:flex;flex-direction:column;gap:6px}.oqgs{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:8px}.oqcol>h5{margin:0 0 2px;font-size:10px;letter-spacing:.05em;text-transform:uppercase;opacity:.55;font-weight:600}
+.oqcol .oqg{border:1px solid rgba(255,255,255,.07);border-radius:8px;padding:6px 8px;margin:0;background:rgba(255,255,255,.02)}.oqcol .oqk:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
+.oqpath{margin-top:14px}.oqpath>h3{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.oqpath>h3 span{font-size:12px;font-weight:400;opacity:.6}
+.oqlead td.n{white-space:nowrap}@media(max-width:700px){.oqb{grid-template-columns:minmax(0,1fr)!important}}
 .oqt .mini{width:16px;height:16px;margin:0}.oqmx{font-style:normal;font-size:10px;padding:0 4px;border-radius:4px;background:rgba(255,255,255,.08);opacity:.8}
 .mtog{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:0;padding:6px 2px 2px;border:0;background:none;font:inherit;font-weight:700;font-size:13px;color:inherit;cursor:pointer}.sttabs{display:inline-flex;gap:4px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin:0 0 16px}.sttabs button{min-height:0;height:34px;padding:0 16px;border:0;border-radius:9px;background:none;color:var(--mute);font:700 13px Inter,sans-serif;cursor:pointer}.sttabs button.on{background:var(--acc);color:#111}.sttabs button:not(.on):hover{color:var(--ink);background:var(--card2)}
 .agtab td,.agtab th{vertical-align:middle}.agtab th.agmc{min-width:74px}.agtab th small{display:block;font-size:10px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--mute);margin-top:2px}
@@ -873,7 +879,10 @@ function oq27Pick(){if(S.oq27p||SYEAR()!==2027||!S.oqr||!S.oqr['2027:kick'])retu
 // the roster moves onto that team, so an org never appears twice; the mix itself disbands. Otherwise the mix takes the org's
 // name. Returns the id of the team that now holds the roster.
 function chalPickup(T,o){const nm=String(o[0]).slice(0,32);const U=Object.values(S.teams).find(x=>x.chal&&x.id!==T.id&&x.name.toLowerCase()===nm.toLowerCase()&&!x.players.length);
-  if(!U){T.name=nm;T.short=chalTag(o);T.chal.col=o[2]||chalCol(o[0]);T.chal.org=true;for(const pid of T.players){const p=S.players[pid];if(p)p.con={sal:chalSal(p),yrs:1}}return T.id}
+  // No team for that org yet: it's created, so the mix keeps its own name in the qualifier results.
+  const V=U||chalMake(T.reg,T.chal.p,o,true);if(!U){V.chal.since=SYEAR()}
+  return chalMoveTo(T,V)}
+function chalMoveTo(T,U){
   for(const pid of T.players){const p=S.players[pid];if(!p)continue;p.team=U.id;p.con={sal:chalSal(p),yrs:1};const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}(p.hist=p.hist||[]).push([U.id,hiL(),null,hiY()])}
   U.players=T.players.slice();U.starters=T.starters.slice();Object.assign(U.chal,{org:true,q:true,miss:0,gone:false,p:T.chal.p,pv:T.chal.pv});
   T.players=[];T.starters=[];T.chal.q=false;T.chal.gone=true;return U.id}
@@ -892,26 +901,52 @@ function chalPref(T,o){for(const v of(Array.isArray(o&&o[6])?o[6]:[])){if(T.play
 function chalFill(T,path,r){if(T.players.length>=5)return;const L=faAvail(T.reg,path);while(T.players.length<5){const f=chalPick(T,L,r);if(!f){addTrial(T.id);continue}chalSign(T,f)}}
 const MIXN=['Team {c}','{c} and Friends','No Org Yet','{c} Squad','Unsigned {c}','{c}\'s Five','Project {c}'];
 // One qualifier path: build the 8 entrants, then play it out. Returns {k,n,teams,games,q,ru}.
-const oqBo3=(r,games,F)=>(a,b)=>{const fa=F.includes(a),fb=F.includes(b);let x=0,y=0;
-  if(fa!==fb){const lo=r()<.45?1:0;if(fa){x=2;y=lo}else{y=2;x=lo}}
+// Qualifier matches are played with the full match engine (veto, comps, every round), so they have box scores like any
+// other match. Players' stats go to p.qs (qualifier totals for the season), not p.st (tier 1), and the agent and map meta
+// counters are left as they were, so the tier 1 stats pages only count tier 1. A team that must qualify (the real 2027
+// Kickoff results) replays the series until it wins, with everything it changed put back between tries.
+function oqPlay(a,b,force){const A=S.teams[a],B=S.teams[b];if(!A||!B||A.starters.length<5||B.starters.length<5)return null;
+  const meta=JSON.stringify({mp:S.mapPlays||{},ap:S.agentPicks||{},ma:S.mapAg||{},mw:S.mapAgW||{}});
+  const ps=[...A.starters,...B.starters].map(id=>S.players[id]).filter(Boolean),p0=ps.map(p=>JSON.stringify({qs:p.qs||null,agN:p.agN||null})),t0=[A,B].map(T=>({form:T.form,tacH:(T.tacH||[]).slice()}));
+  let res=null;
+  for(let t=0;t<40;t++){if(t){ps.forEach((p,i)=>{const o=JSON.parse(p0[i]);p.qs=o.qs;if(o.agN)p.agN=o.agN;else delete p.agN});[A,B].forEach((T,i)=>{T.form=t0[i].form;T.tacH=t0[i].tacH.slice()})}
+    for(const p of ps){p._st=p.st;p.st=p.qs||{m:0,k:0,d:0,a:0}}
+    try{res=series(a,b,3)}finally{for(const p of ps){p.qs=p.st;p.st=p._st;delete p._st}}
+    if(!force||res.w===force)break}
+  const M=JSON.parse(meta);S.mapPlays=M.mp;S.agentPicks=M.ap;S.mapAg=M.ma;S.mapAgW=M.mw;
+  if(force&&res.w!==force){res.w=force;res.l=force===a?b:a}return res}
+const oqBo3=(r,games,F,ev)=>(a,b)=>{const fa=F.includes(a),fb=F.includes(b);let x=0,y=0;
+  let res=null;try{res=oqPlay(a,b,fa!==fb?(fa?a:b):null)}catch(e){console.error(e)}
+  if(res){x=res.sc[0];y=res.sc[1];if((res.w===a)!==(x>y)){const t=x;x=y;y=t}}
+  else if(fa!==fb){const lo=r()<.45?1:0;if(fa){x=2;y=lo}else{y=2;x=lo}}
   else{const p=1/(1+Math.exp(-(chalStr(S.teams[a])-chalStr(S.teams[b]))/3.2));while(x<2&&y<2){if(r()<p)x++;else y++}}
-  games.push([a,b,x,y]);return x>y?[a,b]:[b,a]};
+  const mk='g'+(games.length+1);games.push([a,b,x,y,mk]);
+  if(ev){if(res)ev.m[mk]={id:mk,stage:'',a:null,b:null,bo:3,ta:a,tb:b,res};else ev.m[mk]={id:mk,stage:'',a:null,b:null,bo:3,ta:a,tb:b,res:null,sc:[x,y]};ev.ord.push(mk)}
+  return x>y?[a,b]:[b,a]};
+// Each qualifier path is kept as an event (not in the season's schedule), so its matches open like any other match.
+const OQPH={kick:0,cup1:2,cup2:4};
+function oqEvent(key,reg,k,n){const id='oq_'+key.replace(':','_')+'_'+reg+'_'+k;const ph=OQPH[key.split(':')[1]]??0;
+  const ev={id,name:`${REG[reg]} ${n}`,f:'oq',oqp:1,reg,ph,where:'Online',m:{},ord:[],day:0,done:true,place:null,teams:[]};S.events[id]=ev;(S.oqOrd=S.oqOrd||[]).push(id);return ev}
+function oqStages(ev,games){const n=games.length;games.forEach((g,i)=>{const m=ev.m[g[4]];if(!m)return;m.stage=i===n-1?'Final':n===7?(i<4?'Quarterfinal':'Semifinal'):'Semifinal'})}
 // An org swaps its weakest player for a clearly better free agent from its sub-region, at most once a split.
 function chalUpgrade(T,path,r){if(!T.chal.org||T.players.length<5||r()<.4)return;const ps=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>ovr(a)-ovr(b));const w=ps[0],L0=faAvail(T.reg,path).filter(f=>!(fImp(f,T)&&importsOf(T)-(isImport(w,T)?1:0)>=MAXIMP)),L=L0;if(!w||!L.length||L[0].ovr<ovr(w)+3)return;
   T.players=T.players.filter(x=>x!==w.id);T.starters=T.starters.filter(x=>x!==w.id);if(w.trial)delete S.players[w.id];else{w.team=null;w.con=null;const h=w.hist&&w.hist[w.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}chalSign(T,L[0])}
 // One qualifier path: 8 entrants, seeded single elimination, Bo3. F lists teams that must qualify (the real 2027 Kickoff results).
-function oqPath(reg,[k,n,slots],r,F){F=F||[];const pool=chalPool(reg).filter(o=>o[3]===k||(reg==='CN'&&!o[3]));
+function oqPath(reg,[k,n,slots],r,F,key){F=F||[];const pool=chalPool(reg).filter(o=>o[3]===k||(reg==='CN'&&!o[3]));
   const act=CHV(reg).filter(T=>T.chal.p===k&&T.players.length&&!F.includes(T.id)&&!T.chal.fz);
   for(const T of act){chalUpgrade(T,k,r);chalFill(T,k,r)}
   const used=new Set(Object.values(S.teams).map(T=>T.name.toLowerCase()));
   while(act.length+F.length<8){const free=pool.filter(o=>!used.has(o[0].toLowerCase()));let T;
     if(free.length&&r()<.75){const o=free[Math.floor(r()*free.length)];T=Object.values(S.teams).find(U=>U.chal&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0;chalPref(T,o)}
-    else{const L=faAvail(reg,k);const c=L[Math.floor(r()*Math.min(L.length,10))],cn=c?c.name:'Mix';let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',cn);if(used.has(nm.toLowerCase()))nm='Team '+cn+' '+(act.length+1);T=chalMake(reg,k,[nm,cn.slice(0,4)],false)}
-    used.add(T.name.toLowerCase());chalFill(T,k,r);act.push(T)}
+    else{const L=faAvail(reg,k);const c=L[Math.floor(r()*Math.min(L.length,10))],cn=c?c.name:'Mix';let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',cn);if(used.has(nm.toLowerCase()))nm='Team '+cn+' '+(act.length+1);T=chalMake(reg,k,[nm,cn.slice(0,4)],false);T._mx=1}
+    chalFill(T,k,r);
+    // A mix is named after its best player once the roster is set (the name is picked before anyone signs).
+    if(T._mx){delete T._mx;const b=T.players.map(id=>S.players[id]).filter(p=>p&&!p.trial).sort((x,y)=>ovr(y)-ovr(x))[0];if(b){let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',b.name);if(used.has(nm.toLowerCase()))nm='Team '+b.name;for(let i=2;used.has(nm.toLowerCase());i++)nm='Team '+b.name+' '+i;T.name=nm.slice(0,32);T.short=chalTag([nm,b.name.slice(0,4)])}}
+    used.add(T.name.toLowerCase());act.push(T)}
   act.sort((a,b)=>chalStr(b)-chalStr(a));const ids=[...F,...act.map(T=>T.id)].slice(0,8);
-  const games=[],bo3=oqBo3(r,games,F);
-  const w=[[0,7],[3,4],[1,6],[2,5]].map(([i,j])=>bo3(ids[i],ids[j])[0]);const s1=bo3(w[0],w[1]),s2=bo3(w[2],w[3]),fin=bo3(s1[0],s2[0]);
-  return{k,n,teams:ids,games,q:slots===2?[fin[0],fin[1]]:[fin[0]],ru:slots===1?fin[1]:null}}
+  const games=[],ev=key?oqEvent(key,reg,k,n):null;if(ev)ev.teams=ids.slice();const bo3=oqBo3(r,games,F,ev);
+  const w=[[0,7],[3,4],[1,6],[2,5]].map(([i,j])=>bo3(ids[i],ids[j])[0]);const s1=bo3(w[0],w[1]),s2=bo3(w[2],w[3]),fin=bo3(s1[0],s2[0]);if(ev)oqStages(ev,games);
+  return{k,n,ev:ev&&ev.id,teams:ids,games,q:slots===2?[fin[0],fin[1]]:[fin[0]],ru:slots===1?fin[1]:null}}
 // Runs a region's open qualifiers for the split about to start and returns the 4 qualified teams. Results are kept on S.oqr.
 function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr[key]&&S.oqr[key][reg])return S.oqr[key][reg].q;
   const r=seeded('oq'+key+reg+(S.seed||(S.seed=String(Math.floor(Math.random()*1e9)))));
@@ -923,12 +958,12 @@ function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr
     for(const v of vids){const f=FAMAP.get(String(v));(T.chal.pv=T.chal.pv||[]).includes(String(v))||T.chal.pv.push(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid)&&T.players.length<5)chalSign(T,f)}chalFill(T,home,r);(force[p]=force[p]||[]).push(T.id)}}
   for(const ids of Object.values(force))for(const id of ids)S.teams[id].chal.fz=1;
   const res=[],q=[],ru=[];
-  for(const P of OQP[reg]){if(P[0]==='LCQ')continue;const x=oqPath(reg,P,r,force[P[0]]);res.push(x);q.push(...x.q);if(x.ru)ru.push(x.ru)}
+  for(const P of OQP[reg]){if(P[0]==='LCQ')continue;const x=oqPath(reg,P,r,force[P[0]],key);res.push(x);q.push(...x.q);if(x.ru)ru.push(x.ru)}
   const lcq=OQP[reg].find(P=>P[0]==='LCQ');
-  if(lcq){const F=force.LCQ||[];const L=[...F,...ru.slice().sort((a,b)=>chalStr(S.teams[b])-chalStr(S.teams[a]))].slice(0,4);const games=[],bo3=oqBo3(r,games,F);
+  if(lcq){const F=force.LCQ||[];const L=[...F,...ru.slice().sort((a,b)=>chalStr(S.teams[b])-chalStr(S.teams[a]))].slice(0,4);const games=[],ev=oqEvent(key,reg,'LCQ',lcq[1]);ev.teams=L.slice();const bo3=oqBo3(r,games,F,ev);
     // Four teams: two semis and a final. Three: the top seed waits for the winner of 2 v 3.
     const w=L.length>=4?bo3(bo3(L[0],L[3])[0],bo3(L[1],L[2])[0])[0]:L.length===3?bo3(L[0],bo3(L[1],L[2])[0])[0]:L.length===2?bo3(L[0],L[1])[0]:L[0];
-    if(w){res.push({k:'LCQ',n:lcq[1],teams:L,games,q:[w]});q.push(w)}}
+    oqStages(ev,games);if(w){res.push({k:'LCQ',n:lcq[1],ev:ev.id,teams:L,games,q:[w]});q.push(w)}}
   for(const T of CHV(reg))delete T.chal.fz;
   // Unsigned mixes that qualify usually get picked up by a salaried org from the pool before the event.
   for(const T of CHV(reg))if(T.chal.org)for(const pid of T.players){const p=S.players[pid];if(p&&!p.trial&&!(p.con&&p.con.sal))p.con={sal:chalSal(p),yrs:1}}
@@ -938,7 +973,7 @@ function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr
   const out=S.oqr[key]=S.oqr[key]||{};out[reg]={paths:res,q:q.slice(0,4),pick};try{nwQual(reg,out[reg],splitK)}catch(e){}return q.slice(0,4)}
 function nwQual(reg,R,splitK){const ev=PH[{kick:0,cup1:2,cup2:4}[splitK]];if(!ev)return;const T=id=>nwT(id);
   const lines=R.paths.map(x=>`${esc(x.n)}: ${x.q.map(T).join(' and ')}`).join('<br>');
-  newsAdd({k:'chal',reg,t:R.q,w:4,h:`${esc(REG[reg])} open qualifiers: ${R.q.length} challengers join the ${esc(ev.n)}`,b:lines});
+  newsAdd({k:'chal',reg,t:R.q,w:4,oq:SYEAR()+':'+splitK+'|'+reg,h:`${esc(REG[reg])} open qualifiers: ${R.q.length} challengers join the ${esc(ev.n)}`,b:lines});
   for(const [id,old] of R.pick)newsAdd({k:'move',reg,t:[id],w:4,h:`${T(id)} pick up the ${esc(old)} roster`,b:`The unsigned ${esc(old)} squad qualified for ${esc(ev.n)} and now plays under ${T(id)}.`})}
 
 const MAPS=['Abyss','Bind','Corrode','Haven','Lotus','Summit','Sunset'];
@@ -1288,7 +1323,7 @@ const ACAD=[{n:'None',c:0,sl:0,g:0},{n:'Academy',c:ACPP*ACSZ,sl:ACSZ,g:1}];
 const ACFL={AM:['us','us','br','br','ca','ar','cl','mx'],EM:['fr','es','tr','gb','de','se','fi','pl','ru','ua','dk'],PA:['kr','kr','jp','ph','id','th','sg','vn','au','in'],CN:['cn','cn','cn','tw','hk']};
 function acadOf(T){const A=T.acad||(T.acad={lvl:0,ids:[]});if(A.lvl>1)A.lvl=1;return A}
 const acadCost=T=>T.acad&&T.acad.lvl?ACPP*ACSZ:0;
-const acadOpen=()=>S.fw&&MODE!=='league'?fwOpen():!!(S.off||S.over||(S.phase===0&&!Object.values(S.events||{}).some(ev=>Object.values(ev.m||{}).some(m=>m.res))));
+const acadOpen=()=>S.fw&&MODE!=='league'?fwOpen():!!(S.off||S.over||(S.phase===0&&!Object.values(S.events||{}).some(ev=>!ev.oqp&&Object.values(ev.m||{}).some(m=>m.res))));
 const rookieSal=o=>Math.max(MINSAL,Math.round(salFor(o)*.6/5000)*5000);
 function fitCap(T,target){const sal=T.players.reduce((x,id)=>x+((S.players[id].con||{}).sal||0),0);if(sal<=target)return;const f=target/sal;
   for(const id of T.players){const c=S.players[id].con;if(c)c.sal=Math.max(MINSAL,Math.floor(c.sal*f/5000)*5000)}}
@@ -2060,32 +2095,42 @@ function stageCenter(){const pr=PTV().flatMap(T=>T.players.map(id=>S.players[id]
 // season against this, so an average year at any overall is a par season, a star needs to beat a star's mark, and a young
 // player beating his own mark grows even if a veteran star would call that number a slump.
 const parRt=o=>clamp(o<=85?.973+.0137*(o-76.9):1.084+.0055*(o-85),.72,1.2);
+// Open qualifier play counts for development too, but for less than tier 1: a qualifier season is judged against the other
+// qualifier players at the same overall (their ratings run high against weaker teams), counts at 60% of the gap and half
+// the maps, can add at most +2.5 from performance (tier 1: +5), and never raises potential. Tier 1 maps also give a small
+// growth bonus on their own (up to +0.6 at 30 maps), so a year in tier 1 is worth more than farming the qualifiers.
+const QW={rt:.6,m:.5,up:2.5};
+function qParFit(){const L=Object.values(S.players).filter(p=>!p.ret&&p.qs&&p.qs.m>=6).map(p=>[dov(p),pstat({...p,st:p.qs}).rt]).filter(x=>x[1]!=null);
+  if(L.length<10)return()=>1;const mo=L.reduce((a,x)=>a+x[0],0)/L.length,mr=L.reduce((a,x)=>a+x[1],0)/L.length;return o=>mr+.0137*(o-mo)}
 function beginOffseason(){
   if(S.off||!S.over)return;const dev=[],did=[];rollBudgets();
   if(!S.cvRef)S.cvRef=S.cv;S.cv=S.cvRef;const rets=retirePlayers(),qret=retireQualifiers();
-  for(const p of Object.values(S.players)){initMeta(p);if(p.ret||!p.team&&p.fa&&!p.acad&&!p.t1)continue;
+  const qPar=qParFit();
+  for(const p of Object.values(S.players)){initMeta(p);if(p.ret||!p.team&&p.fa&&!p.acad&&!p.t1&&!(p.qs&&p.qs.m>=6))continue;
     const o=ovr(p),od=dov(p),st=p.st&&p.st.m?pstat(p):null,aa=DAGE(p.age),xr=parRt(od),pf=st&&st.m>=8&&st.rt!=null?clamp((st.rt-xr)*15,-3,3):0;
+    const t1=!!(st&&st.m>=8&&st.rt!=null),qs=!t1&&p.qs&&p.qs.m>=6?pstat({...p,st:p.qs}):null,mW=t1?st.m:qs&&qs.rt!=null?qs.m*QW.m:0;
     if(p.dp==null)p.dp=dpot(p);
     // This season's stats move the odds first: every 0.01 of rating above or below 1.00 (8+ maps) shifts the boom chance by
     // about 0.6 points (up to ±15), mostly at the expense of (or in favour of) the bust chance. The new odds stick.
-    const dt=p.sr||'avg',rt=st&&st.m>=8&&st.rt!=null?st.rt:null,gap=Math.max(0,p.dp-od);
+    const dt=p.sr||'avg',rt=t1?st.rt:qs&&qs.rt!=null?xr+clamp(qs.rt-qPar(od),-.3,.3)*QW.rt:null,gap=Math.max(0,p.dp-od);
     // Repeated good seasons raise potential, up to age 26: +1 for a season 0.08+ above his expected rating, +2 if the season before was good too.
     // A season below that (or without 8 maps) resets the streak.
-    if(rt!=null&&rt>=xr+.06&&st.m>=8){p.gs=(p.gs||0)+1;if(p.age<=26)p.dp=Math.min(99,Math.max(p.dp,od)+(p.gs>=2?2:1))}else p.gs=0;
+    if(t1&&rt>=xr+.06){p.gs=(p.gs||0)+1;if(p.age<=26)p.dp=Math.min(99,Math.max(p.dp,od)+(p.gs>=2?2:1))}else p.gs=0;
     // The season roll already showed up in how the player performed; the overall now follows age and that performance
     // (every 0.01 of rating above or below the expected rating for his overall, parRt, is worth about a third of a point), plus a small nudge from the roll itself.
-    const sp=rt!=null?clamp((rt-xr)*40,p.age<=28?-3:-5,5)*Math.min(1,st.m/20):0,ab=ABR(p.age);
+    const sp=rt!=null?clamp((rt-xr)*40,p.age<=28?-3:-5,t1?5:QW.up)*Math.min(1,mW/20):0,ab=ABR(p.age);
     // From 29 the decline is real and speeds up every year, and playing well can only slow it a little (vets can't out-perform age).
     // The boom bonus only counts as much as he played to it: none at 0.10+ below his expected rating, full at 0.05+ above (half without 8 maps).
     // A rostered player who didn't play (under 8 maps) can't prove anything: a quarter of the boom bonus, the same
     // age growth as an average season, no breakout, and at most +3 (20 and under) or +2 in one offseason.
     const bench=rt==null&&!!p.team,pq=rt==null?(bench?.25:.5):clamp((rt-xr+.1)/.15,0,1);
     const CT=S.teams[p.team||p.acad],vet=p.age>=28,vd=vet?-(1+Math.max(0,p.age-28)*.5)*(1-.45*cbl(CT,'pe')):0,vup=p.age>=31?.2:vet?.4:1,yg=p.age<=23;
-    let d=(vet?vd:aa*(rt!=null?1-(yg?.25:.6)*Math.min(1,st.m/20):bench?1-(yg?.25:.6):1))+sp*(sp>=0?AGEUP[ab]*vup:AGEDN[ab])+rnd(-.6,.6)+(dt==='boom'?pq*(yg?1.5+gap*.5:p.age<=25?1+gap*.35:1+gap*.15):dt==='bust'?-.5:0);
+    let d=(vet?vd:aa*(rt!=null?1-(yg?.25:.6)*Math.min(1,mW/20):bench?1-(yg?.25:.6):1))+sp*(sp>=0?AGEUP[ab]*vup:AGEDN[ab])+rnd(-.6,.6)+(dt==='boom'?pq*(yg?1.5+gap*.5:p.age<=25?1+gap*.35:1+gap*.15):dt==='bust'?-.5:0);
     // Breakout: a boom year at 23 or younger that he actually played well in also lifts his ceiling by 2.
-    if(dt==='boom'&&yg&&pq>=.5&&rt!=null)p.dp=Math.min(99,p.dp+2);
+    if(dt==='boom'&&yg&&pq>=.5&&t1)p.dp=Math.min(99,p.dp+2);
     // Coach badges: Talent Developer (22 and under) and Stud Finder (academy players) add growth.
     if(p.age<=22)d+=1.2*cbl(CT,'td');
+    if(t1)d+=.6*Math.min(1,st.m/30);
     // Late bloomers grow at half speed until 19, then get an extra point a year from 20 to 22.
     if(p.arch==='late'){if(p.age<=19&&d>0)d*=.5;else if(p.age<=22)d+=1}if(p.acad&&!p.team)d+=2.5*cbl(CT,'sf');
     // One offseason can add at most 8 (20 and under), 6 (21-23) or 4 (older).
@@ -2097,7 +2142,7 @@ function beginOffseason(){
     if(d>0&&inAcadNow(p))d=Math.min(d*acCapF(od,acCapOf(p)),Math.max(0,acCapOf(p)-od));
     // Then this season's stats move next season's odds: every 0.01 of rating above or below 1.00 (8+ maps) shifts the boom
     // chance by about 0.4 points (up to ±8), mostly against the bust chance. The new odds stick.
-    let bbd=0;if(rt!=null){const [b0,a0,u0]=devPct(p);bbd=Math.round(clamp((rt-xr)*50,-8,8)*Math.min(1,st.m/20));
+    let bbd=0;if(rt!=null){const [b0,a0,u0]=devPct(p);bbd=Math.round(clamp((rt-xr)*50,-8,8)*Math.min(1,mW/20));
       let b=clamp(b0+bbd,3,35),u=clamp(Math.round(u0-bbd*.6),2,40);p.bb=[b,100-b-u,u];bbd=b-b0}
     p._d=d;p._od=od;p._dt=dt;p._rt=rt;p._xr=xr;did.push(p);if(p.team){p.tn=p.tnT===p.team?(p.tn||0)+1:1;p.tnT=p.team}p.age++;delete p.sr;delete p.sf;
     if(p.con&&(p.team||p.dem))p.con.yrs=Math.max(0,p.con.yrs-1);if(p.dem&&p.con&&p.con.yrs<=0){delete p.dem;p.con=null}
@@ -2142,6 +2187,8 @@ function beginOffseason(){
   {const won=new Set(Object.values(S.events||{}).map(e=>e&&e.place&&e.place[0]).filter(Boolean)),cht=new Set(((S.events||{}).ch||{}).teams||[]);coachOffseason(won,cht)}
   for(const T of PTV())for(const id of ((T.acad||{}).ids||[])){const p=S.players[id];if(p){p.acg=0}}
   for(const T of Object.values(S.teams))for(const m of MAPS)T.maps[m]=Math.round(T.maps[m]*.6*4)/4;
+  // Unsigned players who developed from qualifier play: the free agent list shows the same overall.
+  S.fad=S.fad||{};for(const p of did){if(p.team||!p.fa||!p.vid)continue;const f=FAMAP.get(String(p.vid));if(!f)continue;const b=f._b0||f,ks=ATTRS.map(([k])=>k).filter(k=>p[k]!=null&&b[k]!=null);if(ks.length)S.fad[p.vid]=Math.round(ks.reduce((x,k)=>x+p[k]-b[k],0)/ks.length)}
   S.off={step:1,dev,ret:rets,qret,v2:1,v3:1};S.off.patch=rotatePool();try{S.off.patch.ag=agentPatch()}catch(e){console.error(e)}faDev();rookieClass();try{newsScan()}catch(e){console.error(e)}
 }
 const inAcadAny=p=>!!(p&&p.acad&&!p.team);
@@ -2997,10 +3044,10 @@ function nextSeason(){
   backfillHist();
   const ch=S.events.ch;S.past=S.past||[];
   S.past.push({y:SYEAR(),champ:ch&&ch.place?ch.place[0]:null,m1:S.events.m1&&S.events.m1.place?S.events.m1.place[0]:null,m2:S.events.m2&&S.events.m2.place?S.events.m2.place[0]:null,pts:{...S.pts},fin:seasonFin()});
-  for(const p of Object.values(S.players)){if(p.st&&p.st.m)(p.car=p.car||[]).push({y:SYEAR(),t:(p.st.t&&S.teams[p.st.t]?p.st.t:p.team),st:p.st});p.st={m:0,k:0,d:0,a:0};
+  for(const p of Object.values(S.players)){if(p.st&&p.st.m)(p.car=p.car||[]).push({y:SYEAR(),t:(p.st.t&&S.teams[p.st.t]?p.st.t:p.team),st:p.st});p.st={m:0,k:0,d:0,a:0};if(p.qs&&p.qs.m)(p.qcar=p.qcar||[]).push({y:SYEAR(),t:p.qs.t&&S.teams[p.qs.t]?p.qs.t:null,st:p.qs});delete p.qs;
 }
   for(const t of Object.values(S.teams)){t.form=0;S.pts[t.id]=0}
-  S.off=null;S.season=SYEAR()+1;S.events={};S.order=[];S.phase=0;S.over=false;S.lastBy={};S.veto=null;S.chq=null;S.agentPicks={};S.mapPlays={};S.mapAg={};S.mapAgW={};S.evSel=null;
+  S.off=null;S.season=SYEAR()+1;S.events={};S.order=[];S.oqOrd=[];S.phase=0;S.over=false;S.lastBy={};S.veto=null;S.chq=null;S.agentPicks={};S.mapPlays={};S.mapAg={};S.mapAgW={};S.evSel=null;
   for(const id of Object.keys(S.logBy||{}))teamLog(id,`${SLBL()} begins.`);
   rollSeason();S.xr=xRanks();startPhase(0);
 }
@@ -3044,7 +3091,8 @@ function autoComp(t,map){
   const st=t.starters.map(id=>S.players[id]);const pool=archList(map);
   const ck=t.id+map+(S.agwv||0)+t.starters.join()+st.map(p=>p.ag.join()+p.role).join();if(ACC.has(ck))return {...ACC.get(ck)};
   const g=greedyComp(st,map);let out=g;
-  if(st.length===5&&pool.length){const r=seeded(t.id+map+'comp'+(S.agwv||0));const jr=seeded(t.id+map+'jit'+(S.agwv||0)),jit={};for(const a of ALLAG)jit[a]=(jr()-.5)*AGPT.jit;const fills=pool.map(A=>archFill(st,A,map,jit)).filter(Boolean).map(f=>({...f,str:compStr(map,st.map(p=>f.out[p.id]))}));
+  // Challenger teams (open qualifiers) take the quick greedy comp: the full archetype search for ~100 extra teams is too slow.
+  if(st.length===5&&pool.length&&!t.chal){const r=seeded(t.id+map+'comp'+(S.agwv||0));const jr=seeded(t.id+map+'jit'+(S.agwv||0)),jit={};for(const a of ALLAG)jit[a]=(jr()-.5)*AGPT.jit;const fills=pool.map(A=>archFill(st,A,map,jit)).filter(Boolean).map(f=>({...f,str:compStr(map,st.map(p=>f.out[p.id]))}));
     const top=Math.max(...fills.map(f=>f.str),60);let best=null;
     for(const f of fills){const sc=f.f+(f.str-top)/AGPT.adiv+r()*AGPT.anoise;if(!best||sc>best.sc)best={sc,out:f.out}}
     // The off-meta option: the team's own best agents, judged the same way (role gaps count against it).
@@ -3378,7 +3426,7 @@ function newsBox(n=3){newsScan();const N=S.news||[];if(!N.length)return'';const 
   const row=x=>`<div class="nwsb ${nwMine(x)?'me':''}" style="--tc:${tglow((x.t||[]).find(id=>S.teams[id])||((S.players[(String(x.h).match(/⟦p:([^⟧]*)⟧/)||[])[1]]||{}).team)||S.user)}" ${nwMt(x)?`data-match="${esc(x.mt)}"`:'data-ntab="1"'} role="button" tabindex="0"><span class="nwk">${NEWSK[x.k]||'News'}</span><b>${nwR(x.h,1)}</b></div>`;
   const un=newsUnread();
   return `<div class="panel nwbox" style="margin-top:16px"><h3><button type="button" class="evlink" data-tab="news" title="Open the News tab">Top stories<span aria-hidden="true">›</span></button>${un?` <i class="nbc">${Math.min(99,un)} new</i>`:''}</h3><p class="note" style="margin-top:4px">${esc(top[0].ph)} · ${esc(SLBL(top[0].y).split(' · ')[0])}</p>${top.map(row).join('')}</div>`}
-function viewNews(){newsScan();const T=S.teams[S.user],all=(S.news||[]).slice();S.nws.seen=all.length;
+function viewNews(){if(NWV.oq)return viewOQ();newsScan();const T=S.teams[S.user],all=(S.news||[]).slice();S.nws.seen=all.length;
   const f=NWV.f,ok=x=>f==='all'?true:f==='reg'?T&&x.reg===T.reg:f==='mine'?nwMine(x):(NWGRP[f]||[]).includes(x.k);
   const list=all.filter(ok).reverse();
   const flt=[['all','All'],...(T?[['reg','My region'],['mine','My team']]:[]),['moves','Transfers'],['results','Results'],['perf','Performances']].map(([k,n])=>`<button class="${f===k?'on':''}" data-nwf="${k}">${n}</button>`).join('');
@@ -3386,8 +3434,9 @@ function viewNews(){newsScan();const T=S.teams[S.user],all=(S.news||[]).slice();
   const hw=x=>x.w+(T&&x.reg===T.reg?.5:0)+(nwMine(x)?1.5:0);const top=groups[0]&&groups[0].rows.slice().sort((a,b)=>hw(b)-hw(a))[0];
   const mtOk=x=>{if(!x.mt||x.y!==SYEAR())return false;const [e,m]=x.mt.split('|'),E=S.events[e];return !!(E&&E.m[m]&&E.m[m].res)};
   const ma=x=>mtOk(x)?` data-match="${esc(x.mt)}" role="button" tabindex="0"`:'',mf=x=>mtOk(x)?`<span class="nwm">${x.k==='perf'?'Open the map':'Open the match'} ›</span>`:'';
-  const card=x=>`<article class="nwi ${nwMine(x)?'me':''} k-${x.k} ${mtOk(x)?'nwc':''}"${ma(x)}><span class="nwk">${NEWSK[x.k]||'News'}</span><h4>${nwR(x.h,1)}</h4><p>${nwR(String(x.b).replace(/ ?<button class="linkb" data-tab="transactions">All transactions<\/button>/,''))}</p>${mf(x)}${x.k==='wire'?'<button type="button" class="nwm nwb" data-tab="transactions">All transactions ›</button>':''}</article>`;
-  const hero=top?`<article class="nwh ${nwMine(top)?'me':''} ${mtOk(top)?'nwc':''}"${ma(top)} style="--tc:${tglow((top.t||[])[0]||S.user)}"><div class="nwhl">${(top.t||[]).slice(0,2).filter(id=>S.teams[id]).map(id=>chip(S.teams[id],'')).join('')}</div><div><span class="nwk">${NEWSK[top.k]||'News'} · ${esc(SLBL(top.y).split(' · ')[0])} · ${esc(top.ph)}</span><h2>${nwR(top.h)}</h2><p>${nwR(top.b)}</p>${mf(top)}</div></article>`:'';
+  const oqOk=x=>!!(x.oq&&!x.mt&&(()=>{const [k,r]=x.oq.split('|');return S.oqr&&S.oqr[k]&&S.oqr[k][r]})());
+  const card=x=>oqOk(x)?`<article class="nwi ${nwMine(x)?'me':''} k-${x.k} nwc" data-oqv="${esc(x.oq)}" role="button" tabindex="0"><span class="nwk">${NEWSK[x.k]||'News'}</span><h4>${nwR(x.h,1)}</h4><p>${nwR(String(x.b))}</p><span class="nwm">Open the brackets ›</span></article>`:`<article class="nwi ${nwMine(x)?'me':''} k-${x.k} ${mtOk(x)?'nwc':''}"${ma(x)}><span class="nwk">${NEWSK[x.k]||'News'}</span><h4>${nwR(x.h,1)}</h4><p>${nwR(String(x.b).replace(/ ?<button class="linkb" data-tab="transactions">All transactions<\/button>/,''))}</p>${mf(x)}${x.k==='wire'?'<button type="button" class="nwm nwb" data-tab="transactions">All transactions ›</button>':''}</article>`;
+  const hero=top?`<article class="nwh ${nwMine(top)?'me':''} ${mtOk(top)||oqOk(top)?'nwc':''}"${oqOk(top)?` data-oqv="${esc(top.oq)}" role="button" tabindex="0"`:ma(top)} style="--tc:${tglow((top.t||[])[0]||S.user)}"><div class="nwhl">${(top.t||[]).slice(0,2).filter(id=>S.teams[id]).map(id=>chip(S.teams[id],'')).join('')}</div><div><span class="nwk">${NEWSK[top.k]||'News'} · ${esc(SLBL(top.y).split(' · ')[0])} · ${esc(top.ph)}</span><h2>${nwR(top.h)}</h2><p>${nwR(top.b)}</p>${mf(top)}</div></article>`:'';
   const body=groups.length?groups.map(g=>`<section class="hsea"><div class="hyr"><b>${esc(SLBL(g.y).split(' · ')[0])} · ${esc(g.ph)}</b><i></i><small>${g.rows.length} stor${g.rows.length>1?'ies':'y'}</small></div>
     <div class="nwg">${g.rows.filter(x=>x!==top||g.rows.length===1).sort((a,b)=>hw(b)-hw(a)).map(card).join('')}</div></section>`).join('')
     :`<p class="note" style="margin-top:18px">No news here yet. Stories are written as events finish, as teams sign, trade and change coaches, and at the end of each season.</p>`;
@@ -3730,7 +3779,12 @@ const profLink=(k,id,inner,cls='')=>`<a class="plink ${cls}" data-prof="${k}:${e
 const tLink=(id,inner)=>profLink('t',id,inner);
 const pLink=(id,inner)=>profLink('p',id,inner);
 function teamMatches(tid){const out=[];for(const eid of S.order){const ev=S.events[eid];for(const k of ev.ord){const m=ev.m[k];if(m.res&&(m.ta===tid||m.tb===tid))out.push({ev,k,m})}}return out}
-function playerLog(pid){const out=[];for(const eid of S.order){const ev=S.events[eid];for(const k of ev.ord){const m=ev.m[k];if(!m.res)continue;let K=0,D=0,A=0,acsR=0,R=0,ag=[],hit=false;
+// Open qualifier totals for this season, shown on the player page above the tier 1 numbers.
+function qTiles(p){if(!p.qs||!p.qs.m)return'';const s=pstat({...p,st:p.qs});if(!s.m)return'';const T=p.qs.t&&S.teams[p.qs.t];
+  const t=[['Maps',s.m],['Rating',s.rt!=null?s.rt.toFixed(2):'–'],['ACS',Math.round(s.acs)],['K:D',s.kd.toFixed(2)],['KAST',Math.round(s.kast)+'%'],['ADR',s.adr.toFixed(1)],['FK:FD',s.fkfd.toFixed(2)],['Kills',s.k]].map(([n,v])=>`<div><span>${n}</span><b>${v}</b></div>`).join('');
+  return `<h3 class="mlbl">Open qualifiers ${SYEAR()}${T?` · ${esc(T.name)}`:''}</h3><div class="ptiles">${t}</div>`}
+function playerLog(pid){const out=[];const L=[...(S.oqOrd||[]),...S.order].map((id,i)=>[id,i]).filter(([id])=>S.events[id]).sort((a,b)=>{const A=S.events[a[0]],B=S.events[b[0]];return A.ph-B.ph||(A.oqp?0:1)-(B.oqp?0:1)||a[1]-b[1]}).map(x=>x[0]);
+  for(const eid of L){const ev=S.events[eid];for(const k of ev.ord){const m=ev.m[k];if(!m.res)continue;let K=0,D=0,A=0,acsR=0,R=0,ag=[],hit=false;
   for(const mp of m.res.maps)for(const side of ['la','lb'])for(const x of mp[side]||[])if(x[0]===pid){hit=true;const r=mp.a+mp.b;K+=x[1];D+=x[2];A+=x[5]||0;acsR+=x[3]*r;R+=r;if(x[4]&&!ag.includes(x[4]))ag.push(x[4])}
   if(hit)out.push({ev,k,m,K,D,A,acs:R?acsR/R:0,ag})}}return out}
 function resRow(ev,k,m,tid){const opp=m.ta===tid?m.tb:m.ta;const won=m.res.w===tid;const sc=m.ta===tid?m.res.sc:[m.res.sc[1],m.res.sc[0]];
@@ -3796,8 +3850,9 @@ function viewPlayerProf(pid){
   // Every team he played for that season (from his team history), earliest first, so a mid-season move shows as "SEN - LEV".
   const CS=careerStints(p),yTeams=(y,TT)=>{const L=CS.filter(x=>x.a<=y&&x.b>=y).map(x=>x.t);if(TT&&!L.includes(TT.id))L.push(TT.id);return L.filter((t,i)=>S.teams[t]&&L.indexOf(t)===i)};
   const tCell=id=>tLink(id,`<span class="mpn">${mini(id)}<b>${esc(S.teams[id].short)}</b></span>`);
-  const crow=(y,TT,s)=>{const L=yTeams(y,TT);return `<tr><td class="pc"><b>${SLBL(y)}</b></td><td>${L.length?`<span class="ctm">${L.map(tCell).join('<span class="note">-</span>')}</span>`:'–'}</td><td class="n">${s.m}</td><td class="n"><span class="cb hp" style="${heat(s.rt,...SRNG.rt)}">${s.rt.toFixed(2)}</span></td><td class="n">${Math.round(s.acs)}</td><td class="n">${s.kd.toFixed(2)}</td><td class="n">${Math.round(s.kast)}%</td><td class="n">${s.adr.toFixed(1)}</td><td class="n">${s.k}</td><td class="n">${s.d}</td><td class="n">${s.as}</td></tr>`};
-  const seasonRow=(s.m?crow(SYEAR(),(p.st.t&&S.teams[p.st.t])||T,s):'')+(p.car||[]).slice().reverse().map(c=>{const cs=pstat({...p,st:c.st});return cs.m?crow(c.y,S.teams[c.t],cs):''}).join('');
+  const crow=(y,TT,s,q)=>{const L=q?(TT?[TT.id]:[]):yTeams(y,TT);return `<tr class="${q?'oqrow':''}"><td class="pc"><b>${SLBL(y)}</b>${q?' <span class="tg">Qualifiers</span>':''}</td><td>${L.length?`<span class="ctm">${L.map(tCell).join('<span class="note">-</span>')}</span>`:'–'}</td><td class="n">${s.m}</td><td class="n"><span class="cb hp" style="${heat(s.rt,...SRNG.rt)}">${s.rt.toFixed(2)}</span></td><td class="n">${Math.round(s.acs)}</td><td class="n">${s.kd.toFixed(2)}</td><td class="n">${Math.round(s.kast)}%</td><td class="n">${s.adr.toFixed(1)}</td><td class="n">${s.k}</td><td class="n">${s.d}</td><td class="n">${s.as}</td></tr>`};
+  const qrow=(y,st,t)=>{const cs=pstat({...p,st});return cs.m?crow(y,S.teams[t]||null,cs,1):''};
+  const seasonRow=(s.m?crow(SYEAR(),(p.st.t&&S.teams[p.st.t])||T,s):'')+(p.qs&&p.qs.m?qrow(SYEAR(),p.qs,p.qs.t):'')+[...(p.car||[]).map(c=>({...c,k:0})),...(p.qcar||[]).map(c=>({...c,k:1}))].sort((a,b)=>b.y-a.y||a.k-b.k).map(c=>c.k?qrow(c.y,c.st,c.t):(()=>{const cs=pstat({...p,st:c.st});return cs.m?crow(c.y,S.teams[c.t],cs):''})()).join('');
   const past=`<table class="mtab"><thead><tr><th class="pc">Season</th><th>Team</th><th class="n">Maps</th><th class="n">R</th><th class="n">ACS</th><th class="n">K:D</th><th class="n">KAST</th><th class="n">ADR</th><th class="n">K</th><th class="n">D</th><th class="n">A</th></tr></thead><tbody>${seasonRow||'<tr><td colspan="11" class="note">No maps played yet.</td></tr>'}</tbody></table>`;
   const teams=careerStints(p).reverse().map(st=>{const n=st.b-st.a+1;return `<div class="ptm">${tLink(st.t,`${mini(st.t)}<b>${esc(S.teams[st.t].name)}</b>`)}<small>${st.a}${st.now?' – now':st.b>st.a?' – '+st.b:''} · ${n} season${n>1?'s':''}${st.now?' · current':''}</small></div>`}).join('');
   const log=playerLog(pid).reverse().slice(0,8);
@@ -3810,7 +3865,7 @@ function viewPlayerProf(pid){
   <div class="pgrid"><div><h3 class="mlbl">Attributes</h3><div class="panel">${ATTRS.map(([k,n])=>attr(n,dat(p,k))).join('')}<div class="pool"><span>Agent pool</span>${p.ag.map(agIcon).join('')}</div></div></div>
   <div><h3 class="mlbl">Agents this season</h3><div class="panel">${agRows}</div></div></div>
   <h3 class="mlbl">Progression</h3>${progChart(p)}
-  <h3 class="mlbl">Season ${SNUM()} stats</h3>${tiles?`<div class="ptiles">${tiles}</div>`:'<div class="panel"><p class="note" style="margin:0">No maps played yet this season.</p></div>'}
+  ${qTiles(p)}<h3 class="mlbl">Season ${SNUM()} stats</h3>${tiles?`<div class="ptiles">${tiles}</div>`:'<div class="panel"><p class="note" style="margin:0">No maps played yet this season.</p></div>'}
   <div class="pgrid"><div><h3 class="mlbl">Recent matches</h3><div class="panel prl">${logH}</div></div>
   <div><h3 class="mlbl">Teams</h3><div class="panel">${teams||'<p class="note" style="margin:0">Not on a team right now.</p>'}</div></div></div>
   <h3 class="mlbl">Career by season</h3><div class="mteam"><div class="scroll">${past}</div></div>${p.fa&&FAMAP.get(String(p.vid))?`<h3 class="mlbl">Open qualifier stats</h3><div class="mteam"><div class="scroll">${qualTable(FAMAP.get(String(p.vid)))}</div></div>`:''}`;
@@ -3818,7 +3873,7 @@ function viewPlayerProf(pid){
 // A released pro's stats in the free agent list: this season's games if he has any, else his latest season in the game,
 // else his real 2026 VCT stats, else his qualifier stats.
 function proStats(p){const pk=(st,src)=>{const r=pstat({...p,st});return{m:r.m,rt:r.rt,acs:r.acs,kd:r.kd,src}};
-  if(p.st&&p.st.m)return pk(p.st,'This season');const c=(p.car||[]).filter(c=>c.st&&c.st.m).slice(-1)[0];if(c)return pk(c.st,SLBL(c.y));
+  if(p.st&&p.st.m)return pk(p.st,'This season');if(p.qs&&p.qs.m)return pk(p.qs,'Open qualifiers');const c=(p.car||[]).filter(c=>c.st&&c.st.m).slice(-1)[0];if(c)return pk(c.st,SLBL(c.y));
   if(p.vct)return{m:p.vct.maps||0,rt:p.vct.rt??null,acs:p.vct.acs??null,kd:p.vct.kd??0,src:'VCT 2026'};
   const f=p.vid&&FAMAP.get(String(p.vid));if(f)return{m:f.maps,rt:f.rt,acs:f.acs,kd:f.kd,src:evName(f.ev)};return{m:0,rt:null,acs:null,kd:0,src:''}}
 function proAct(pid,pg){const T=S.teams[S.user],p=S.players[pid];if(!T||!p)return'';if(p.ret)return `<span class="note">Retired after the ${p.ret} season</span>`;const ask=salFor(eovr(p)),k='p:'+pid,full=T.players.length>=ROSTERMAX;
@@ -4078,10 +4133,28 @@ function viewEvent(){
 }
 // The open qualifiers that filled seeds 9–12 of a 12-team regional event: one card per path, every series in order.
 const OQX=new Set();
+// data-match attributes for a qualifier game that has a box score (games from older saves don't).
+const oqLink=(x,mk)=>{const E=x&&x.ev&&S.events[x.ev],M=E&&mk&&E.m[mk];return M&&M.res?` data-match="${esc(x.ev)}|${esc(mk)}" role="button" tabindex="0" title="Open the match"`:''};
+// News > open qualifier story: every path of that region as a bracket, matches open their stats, plus the top performers.
+function viewOQ(){const [key,reg]=String(NWV.oq||'').split('|'),R=S.oqr&&S.oqr[key]&&S.oqr[key][reg];
+  const back=`<div class="row" style="margin-bottom:14px"><button data-act="oqback">← Back to News</button></div>`;
+  if(!R)return back+'<div class="panel"><p class="note" style="margin:0">This qualifier is from an earlier season and its brackets are no longer stored.</p></div>';
+  const [y,sk]=key.split(':'),evn=(PH[OQPH[sk]]||{}).n||'';
+  const nm=id=>{const T=S.teams[id];return T?`${mini(id)}<span>${tLink(id,esc(T.name))}${T.chal&&!T.chal.org?' <i class="oqmx">mix</i>':''}</span>`:'<span>TBD</span>'};
+  const game=(x,g)=>{const [a,b,sa,sb,mk]=g,L=oqLink(x,mk);return `<div class="oqg ${L?'oqk':''}"${L}><div class="oqt ${sa>sb?'w':''}">${nm(a)}<b>${sa}</b></div><div class="oqt ${sb>sa?'w':''}">${nm(b)}<b>${sb}</b></div></div>`};
+  const path=x=>{const n=x.games.length,cols=n===7?[['Quarterfinals',0,4],['Semifinals',4,6],['Final',6,7]]:n===3?[['Semifinals',0,2],['Final',2,3]]:n===2?[['Semifinal',0,1],['Final',1,2]]:[['Final',0,n]];
+    return `<section class="oqpath"><h3>${esc(x.n)}<span>${x.q.map(id=>esc((S.teams[id]||{}).name||'')).join(' and ')} qualified</span></h3><div class="panel"><div class="oqb c${cols.length}">${cols.map(([h,a,b])=>`<div class="oqcol"><h5>${h}</h5><div class="oqgs">${x.games.slice(a,b).map(g=>game(x,g)).join('')}</div></div>`).join('')}</div></div></section>`};
+  // Top performers over all of the region's qualifier matches (4+ maps).
+  const agg={};for(const x of R.paths){const E=x.ev&&S.events[x.ev];if(!E)continue;for(const [id,o] of Object.entries(eventStats(E))){const t=agg[id]=agg[id]||{t:o.t,st:{m:0,k:0,d:0,a:0,r:0,as:0,dm:0,ka:0,fk:0,fd:0,hs:0,cw:0,cn:0,mx:0,g:{}}};t.t=o.t;for(const k in o.st)if(k==='g'){for(const a in o.st.g)t.st.g[a]=(t.st.g[a]||0)+o.st.g[a]}else if(k==='mx')t.st.mx=Math.max(t.st.mx,o.st.mx);else t.st[k]+=o.st[k]}}
+  const lead=Object.entries(agg).map(([id,o])=>{const p=S.players[id];return p?{id,p,t:o.t,s:pstat({...p,st:o.st})}:null}).filter(x=>x&&x.s.m>=4&&x.s.rt!=null).sort((a,b)=>b.s.rt-a.s.rt).slice(0,10);
+  const lt=lead.length?`<h3 class="mlbl" style="margin-top:20px">Top performers</h3><div class="mteam"><div class="scroll"><table class="mtab oqlead"><thead><tr><th class="pc">Player</th><th>Team</th><th class="n">Maps</th><th class="n">R</th><th class="n">ACS</th><th class="n">K:D</th><th class="n">KAST</th><th class="n">ADR</th></tr></thead><tbody>${lead.map(x=>`<tr><td class="pc">${pLink(x.id,`<span class="mpn">${pfl(x.p)}<b>${esc(x.p.name)}</b></span>`)}</td><td>${S.teams[x.t]?tLink(x.t,`<span class="mpn">${mini(x.t)}<b>${esc(S.teams[x.t].short)}</b></span>`):'–'}</td><td class="n">${x.s.m}</td><td class="n"><span class="cb rt" style="${heat(x.s.rt,...SRNG.rt)}">${x.s.rt.toFixed(2)}</span></td><td class="n">${Math.round(x.s.acs)}</td><td class="n">${x.s.kd.toFixed(2)}</td><td class="n">${Math.round(x.s.kast)}%</td><td class="n">${x.s.adr.toFixed(1)}</td></tr>`).join('')}</tbody></table></div></div>`:'';
+  const pk=(R.pick||[]).map(([id,old])=>`${esc(old)} → ${tLink(id,esc((S.teams[id]||{}).name||''))}`).join(', ');
+  return `${back}<div class="shead"><div><h2 style="margin:0">${esc(REG[reg])} open qualifiers</h2><p class="note" style="margin:2px 0 0">${esc(evn)} ${esc(y)} · Bo3 single elimination · ${R.q.length} spots · click a match for its stats</p></div></div>
+  ${pk?`<p class="note">Picked up by an org after qualifying: ${pk}.</p>`:''}${R.paths.map(path).join('')}${lt}`}
 function oqHtml(ev){const R=ev.oq&&S.oqr&&S.oqr[ev.oq]&&S.oqr[ev.oq][ev.reg];if(!R)return'';const open=OQX.has(ev.id);
   const nm=id=>{const T=S.teams[id];return T?`${mini(id)}<span>${tLink(id,esc(T.name))}${T.chal&&!T.chal.org?' <i class="oqmx">mix</i>':''}</span>`:'?'};
   const card=x=>{const n=x.games.length,lab=i=>i===n-1?'Final':n===7&&i<4?'Quarterfinal':'Semifinal';
-    return `<div class="oqc"><h4>${esc(x.n)}<span>${x.q.map(id=>esc((S.teams[id]||{}).short||'')).join(' · ')} qualified</span></h4>${x.games.map(([a,b,sa,sb],i)=>`<div class="oqg ${x.q.includes(a)||x.q.includes(b)?'':''}"><small>${lab(i)}</small><div class="oqt ${sa>sb?'w':''}">${nm(a)}<b>${sa}</b></div><div class="oqt ${sb>sa?'w':''}">${nm(b)}<b>${sb}</b></div></div>`).join('')}</div>`};
+    return `<div class="oqc"><h4>${esc(x.n)}<span>${x.q.map(id=>esc((S.teams[id]||{}).short||'')).join(' · ')} qualified</span></h4>${x.games.map(([a,b,sa,sb,mk],i)=>`<div class="oqg ${oqLink(x,mk)?'oqk':''}"${oqLink(x,mk)}><small>${lab(i)}</small><div class="oqt ${sa>sb?'w':''}">${nm(a)}<b>${sa}</b></div><div class="oqt ${sb>sa?'w':''}">${nm(b)}<b>${sb}</b></div></div>`).join('')}</div>`};
   const pk=(R.pick||[]).map(([id,old])=>`${esc(old)} → ${esc((S.teams[id]||{}).name||'')}`).join(', ');
   return `<div class="bwrap oqw"><div class="bsec"><h3><button type="button" class="oqtog" data-act="oqtog" data-ev="${esc(ev.id)}" aria-expanded="${open}">Open qualifiers<span class="note" style="margin-left:8px;font-weight:400">${R.q.map(id=>esc((S.teams[id]||{}).name||'')).join(', ')}</span><span aria-hidden="true">${open?'▾':'▸'}</span></button></h3>
   ${open?`${pk?`<p class="note">Picked up by an org after qualifying: ${pk}.</p>`:''}<div class="oqp">${R.paths.map(card).join('')}</div>`:''}</div></div>`}
@@ -4782,6 +4855,8 @@ function strip(){
   for(const p of Object.values(S.players)){if(!p.pg)continue;const tm=p.team||p.acad;if(!tm||!isHuman(tm))delete p.pg;else if(p.pg.length>12)p.pg=p.pg.slice(-12)}
   const keep=new Set(Object.values(S.lastBy||{}).map(x=>x&&x.ev+'|'+x.m));
   for(const id of S.order){const ev=S.events[id];for(const k of ev.ord){const r=ev.m[k].res;if(!r||keep.has(id+'|'+k))continue;for(const mp of r.maps){delete mp.la;delete mp.lb;delete mp.rd}delete r.veto}}
+  // Open qualifier matches keep their box scores (player lines) but not round-by-round data.
+  for(const id of S.oqOrd||[]){const ev=S.events[id];if(!ev)continue;for(const k of ev.ord){const r=ev.m[k].res;if(r)for(const mp of r.maps)delete mp.rd}}
 }
 async function commish(a){
   if(BUSY||!ADMIN)return;BUSY=true;LERR='';render();
@@ -4850,6 +4925,7 @@ app.addEventListener('click',e=>{
   if(e.target.closest('[data-act="cfwoff"]')&&e.target.closest('button')){FWOFF=null;render();return}
   const pr=e.target.closest('[data-prof]');if(pr&&S){e.preventDefault();const [k,...r]=pr.dataset.prof.split(':');const id=r.join(':');if((k==='t'&&S.teams[id])||(k==='p'&&S.players[id])||(k==='f'&&FAMAP.has(id))||(k==='c'&&coachById(id))){if(k==='c')CBSEL=null;PSTACK.push({prof:VIEWP,msel:MSEL,tab:S.tab,y:window.scrollY||0});VIEWP={k,id};render();window.scrollTo(0,0)}return}
   const ntb=e.target.closest('[data-ntab]');if(ntb&&S){S.tab='news';MSEL=null;MRET=null;VIEWP=null;PSTACK=[];render();window.scrollTo(0,0);return}
+  const oqv=e.target.closest('[data-oqv]');if(oqv&&S&&!e.target.closest('a,[data-match],[data-tl],[data-pl]')){NWV.oq=oqv.dataset.oqv;S.tab='news';MSEL=null;VIEWP=null;render();window.scrollTo(0,0);return}
   const mc=e.target.closest('[data-match]');if(mc&&S){if(!MSEL)MRETY=VIEWP?0:window.scrollY||0;MRET=(S.tab==='home'||S.tab==='news')&&!VIEWP?S.tab:MSEL?MRET:null;VIEWP=null;const [ev,m,mt]=mc.dataset.match.split('|');const E=S.events[ev],M=E&&E.m[m];if(M&&(M.res||(src(E,M.a)&&src(E,M.b)))){MSEL={ev,m};MTAB=+mt||0;S.tab='event';render();window.scrollTo(0,0)}return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.aedag){agPickTog(d.aedag,b);return}
@@ -4872,7 +4948,7 @@ app.addEventListener('click',e=>{
   if(d.claim){claim(d.claim);return}
   if(d.unclaim){unclaim(d.unclaim);return}
   if(d.pick){if(!FAREADY)return;newGame(d.pick);S.tab='home';render();window.scrollTo(0,0);return}
-  if(d.tab){if(!S)return;S.tab=d.tab;MSEL=null;MRET=null;VIEWP=null;PSTACK=[];render();window.scrollTo(0,0);return}
+  if(d.tab){if(!S)return;if(d.tab==='news')NWV.oq=null;S.tab=d.tab;MSEL=null;MRET=null;VIEWP=null;PSTACK=[];render();window.scrollTo(0,0);return}
   if(d.mtab){MTAB=+d.mtab||0;render();return}
   if(d.offstep&&S&&S.off){OFFMSG="";offStep(+d.offstep);save();render();return}
   if(d.resign&&S&&S.off){const [pid,y]=d.resign.split(':');resign(S.user,pid,+y);save();render();return}
@@ -4925,6 +5001,7 @@ app.addEventListener('click',e=>{
   const a=d.act;if(!a||a==='noop')return;
   if(a==='prof'){SHOWPROF=true;PENDAV=null;render();setTimeout(()=>{const n=$('profname');if(n)n.focus()},0);return}
   if(a==='cprof'){if(e.target.closest('.box')&&!b.matches('[type=button]'))return;SHOWPROF=false;PENDAV=null;render();return}
+  if(a==='oqback'){NWV.oq=null;render();window.scrollTo(0,0);return}
   if(a==='mback'){MSEL=null;if(MRET){S.tab=MRET;MRET=null}render();scrollBack(MRETY);return}
   if(a==='pback'){const x=PSTACK.pop();VIEWP=x?x.prof:null;if(x){MSEL=x.msel;S.tab=x.tab}render();scrollBack(x?x.y||0:0);return}
   if(a==='league'){openLeague();return}
@@ -5050,7 +5127,7 @@ app.addEventListener('click',e=>{
   else if(a==='next'){nextPhase();}
   render();
 });
-app.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.match){e.preventDefault();e.target.click()}});
+app.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&(e.target.dataset.match||e.target.dataset.oqv)){e.preventDefault();e.target.click()}});
 app.addEventListener('submit',e=>{
   if(e.target.id==='proff'){e.preventDefault();PROF=cleanProf({name:$('profname').value,avatar:PENDAV||PROF.avatar});try{localStorage.setItem('circuit-manager-profile',JSON.stringify(PROF))}catch(x){}SHOWPROF=false;PENDAV=null;render();return}
   if(e.target.id!=='renf')return;e.preventDefault();
