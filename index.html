@@ -2125,11 +2125,11 @@ function seasonAwards(){if(!S||!S.over)return null;const y=SYEAR();S.awards=S.aw
     // Player of the Year can't also take another award, so the honors spread out the way the real ones do.
     const poy=best(el);if(poy)A.poy=ent(poy);const rest=el.filter(x=>x!==poy);
     for(const r of['Duelist','Initiator','Controller','Sentinel']){const w=best(rest.filter(x=>x.p.role===r));if(w)A[r]=ent(w)}
-    // IGL: each team's in-game leader is the player whose attributes lean most on game sense: IQ as a share of all
-    // attribute points, so a balanced star doesn't outrank a true shotcaller. The award leans on team success.
-    const iqs=p=>{const t=ATTRS.reduce((a,[k])=>a+dat(p,k),0);return t?dat(p,'iq')/t:0};
+    // IGL: each team's in-game leader is the player whose attributes lean most on game sense: how far IQ sits above the
+    // average of the other six attributes, so a balanced star doesn't outrank a true shotcaller. The award leans on team success.
+    const iqs=p=>{const o=ATTRS.filter(([k])=>k!=='iq');return dat(p,'iq')-o.reduce((a,[k])=>a+dat(p,k),0)/o.length};
     const igl=TS.map(T=>el.filter(x=>x.t===T.id&&T.players.includes(x.p.id)).sort((a,b)=>iqs(b.p)-iqs(a.p))[0]).filter(x=>x&&x!==poy);
-    igl.forEach(x=>x.ig=tb(x.t)*10+x.s.rt*10);const ig=igl.sort((a,b)=>b.ig-a.ig)[0];if(ig)A.igl=ent(ig,{iq:dat(ig.p,'iq'),iqs:Math.round(iqs(ig.p)*1000)/10});
+    igl.forEach(x=>x.ig=tb(x.t)*10+x.s.rt*10);const ig=igl.sort((a,b)=>b.ig-a.ig)[0];if(ig)A.igl=ent(ig,{iq:dat(ig.p,'iq'),iql:Math.round(iqs(ig.p)*10)/10});
     // Most Improved: needs a previous top-flight season. Overall gained since the start of last season (most growth comes
     // in the offseason), plus rating gained on last season.
     const mi=rest.map(x=>{const c=(x.p.car||[]).filter(c=>c.y<y&&c.st&&c.st.m>=10).pop();if(!c)return null;const pr=pstat({st:c.st}).rt;const k=(x.p.pg||[]).find(g=>g[0]===yy);
@@ -2160,7 +2160,7 @@ function recordEvent(ev){S.hist=S.hist||[];if(S.hist.some(h=>h.y===SYEAR()&&h.id
 function backfillHist(){S.hist=S.hist||[];for(const h of S.hist){const ev=h.y===SYEAR()&&S.events[h.id];if(ev&&ev.done&&(!h.mvp||h.mvp.v!==2))h.mvp=evMVP(ev)}for(const id of S.order||[]){const ev=S.events[id];if(ev&&ev.done&&ev.place&&!S.hist.some(h=>h.y===SYEAR()&&h.id===id))S.hist.push(histEntry(ev))}}
 let HSEL=null;
 function awTable(y){const AW=(S.awards||{})[y];if(!AW)return'';const regs=RK.filter(r=>AW[r]);if(!regs.length)return'';
-  const cell=(k,e)=>{if(!e)return'<td><span class="note">–</span></td>';const T=S.teams[e.t],sub=k==='igl'&&e.iqs?`${T?esc(T.short)+' · ':''}IQ ${e.iq} · ${e.iqs}% of attributes`:k==='coy'?`${T?esc(T.short)+' · ':''}${ordinal(e.rk)}, expected ${ordinal(e.x)}`:k==='mip'?`${e.g>0?'+'+e.g+' OVR · ':''}${e.prt.toFixed(2)} → ${e.rt.toFixed(2)} R`:`${T?esc(T.short)+' · ':''}${e.rt.toFixed(2)} R · ${e.acs} ACS`;
+  const cell=(k,e)=>{if(!e)return'<td><span class="note">–</span></td>';const T=S.teams[e.t],sub=k==='igl'&&e.iql!=null?`${T?esc(T.short)+' · ':''}IQ ${e.iq} · ${e.iql>=0?'+':''}${e.iql} over their other attributes`:k==='coy'?`${T?esc(T.short)+' · ':''}${ordinal(e.rk)}, expected ${ordinal(e.x)}`:k==='mip'?`${e.g>0?'+'+e.g+' OVR · ':''}${e.prt.toFixed(2)} → ${e.rt.toFixed(2)} R`:`${T?esc(T.short)+' · ':''}${e.rt.toFixed(2)} R · ${e.acs} ACS`;
     const nm=e.pid&&S.players[e.pid]?pLink(e.pid,`<b>${esc(e.n)}</b>`):`<b>${esc(e.n)}</b>`;return`<td><span class="mpn">${flag(e.f)}${T?mini(e.t):''}${nm}</span><small class="note awsub">${sub}</small></td>`};
   return `<h3 class="mlbl" style="margin-top:22px">${y} season awards</h3><div class="mteam"><div class="scroll"><table class="awt"><thead><tr><th>Award</th>${regs.map(r=>`<th>${esc(REG[r])}</th>`).join('')}</tr></thead><tbody>
   ${AWK.map(([k,n])=>`<tr><th>${n}</th>${regs.map(r=>cell(k,AW[r][k])).join('')}</tr>`).join('')}</tbody></table></div></div>`}
