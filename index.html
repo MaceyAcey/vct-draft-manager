@@ -842,7 +842,8 @@ const chalTag=o=>String(o[1]||o[0]).replace(/[^\p{L}\p{N}]/gu,'').toUpperCase().
 // contracts run 1-2 years, and the org's bank gets T2ALLOW a year plus whatever prize money it wins in the qualifiers and
 // in tier 1 events. Unspent money carries over, the same rule as tier 1.
 const T2ALLOW=350000,T2BANK0=600000;
-const chalSal=p=>Math.max(MINSAL,Math.round(salFor(eovr(p))/5000)*5000);
+// Unsigned players take qualifier deals at 60% of a tier 1 salary: playing beats sitting out (Belle, Dec 22).
+const chalSal=p=>Math.max(MINSAL,Math.round(salFor(eovr(p))*.6/5000)*5000);
 const chalPay=T=>T.players.reduce((x,id)=>{const c=(S.players[id]||{}).con;return x+(c&&c.yrs>0?c.sal||0:0)},0);
 const chalRoom=T=>T.chal&&T.chal.org?Math.min((T.bank==null?(T.bank=T2BANK0):T.bank)-chalPay(T),SALCAP-chalPay(T)):1e12;
 // A player on a challenger roster: free for partner teams to sign, but not for another challenger team.
@@ -917,7 +918,7 @@ function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)c
 // Challenger signing rule: at most MAXIMP imports, like partner teams. Players on an org's real roster (imported from vlr
 // or the 2027 qualifiers) are exempt. Challengers only build rosters once free agency is over (open qualifiers run when
 // the split starts), so partner teams get first pick of every free agent.
-const chalCan=(T,f)=>!(fImp(f,T)&&importsOf(T)>=MAXIMP);
+const chalCan=(T,f)=>!(fImp(f,T)&&importsOf(T)>=MAXIMP)&&!(outSub(f,T)&&outsOf(T)>=CHOUT);
 // A team that qualified for the event now being played keeps its roster until that event ends: nobody can sign its players.
 const chalLock=T=>!!(T&&T.chal&&T.chal.q&&S.order&&curEvents().some(e=>!e.done&&e.teams.includes(T.id)));
 // Role-aware picks (Belle, Dec 22): a qualifier team builds toward one of each role plus a fifth in the role the current
@@ -928,10 +929,18 @@ function chalMetaRole(){const c={};for(const a in (typeof AGPOP!=='undefined'?AG
 function chalNeeds(T){const want={Duelist:1,Initiator:1,Controller:1,Sentinel:1};const m=chalMetaRole();want[m]=(want[m]||0)+1;let flex=0;
   for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.role==='Flex'){flex++;continue}if(want[p.role]>0)want[p.role]--}
   let open=Object.values(want).reduce((x,v)=>x+v,0)-flex;return{want,flex,open}}
-const chalPick=(T,L,r)=>{let ok=L.filter(f=>chalCan(T,f));if(!ok.length)return null;if(T.chal.org){const room=chalRoom(T),slots=Math.max(1,5-T.players.length),fit=ok.filter(f=>chalSal(f)<=room-(slots-1)*MINSAL);ok=fit.length?fit:ok.slice().sort((a,b)=>chalSal(a)-chalSal(b)).slice(0,8)}const N=chalNeeds(T);
-  const fit=ok.filter(f=>f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0);const pool=fit.length?fit:ok;
+const chalPick=(T,L,r)=>{let ok=L.filter(f=>chalCan(T,f));if(!ok.length)return null;if(T.chal.org){const room=chalRoom(T),slots=Math.max(1,5-T.players.length),fit=ok.filter(f=>chalSal(f)<=room-(slots-1)*MINSAL);ok=fit.length?fit:ok.filter(f=>chalSal(f)<=MINSAL)}if(!ok.length)return null;const N=chalNeeds(T);
+  const best=fo(ok[0]),fit=ok.filter(f=>(f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0)&&fo(f)>=best-6);const pool=fit.length?fit:ok;
   const f=pool[Math.floor(r()*r()*Math.min(pool.length,4))];L.splice(L.indexOf(f),1);return f};
-const faAvail=(reg,path)=>FA.filter(f=>f.reg===reg&&!faTeam(f.vid)&&!chalOwn(f.vid)&&(reg==='CN'||subOfFlag(reg,f.flag)===path)).sort((a,b)=>b.ovr-a.ovr);
+// Qualifier teams sign from their own sub-region, plus up to CHOUT players from elsewhere in the region (Belle, Dec 22):
+// a Türkiye team can take a couple of good unsigned Europeans rather than a 40-rated local.
+const CHOUT=2;
+const outSub=(f,T)=>T.reg!=='CN'&&!!T.chal&&subOfFlag(T.reg,f.flag)!==T.chal.p;
+const outsOf=T=>T.players.map(id=>S.players[id]).filter(p=>p&&!p.trial&&outSub(p,T)).length;
+// A free agent who has played in this save (signed and released, developed or declined) is judged on his current
+// rating, not the pool's starting number.
+const fo=f=>{const p=S.players[faId(f.vid)];return p&&!p.trial?ovr(p):f.ovr};
+const faAvail=(reg,path)=>FA.filter(f=>f.reg===reg&&!faTeam(f.vid)&&!chalOwn(f.vid)&&!(S.players[faId(f.vid)]||{}).ret).sort((a,b)=>fo(b)-fo(a));
 // Fill to 5 from the best available: each pick is random among the top 6 left, so rosters come out uneven, like real qualifiers.
 // Pool orgs imported from vlr carry their roster: those players are signed first when the org enters, if they're free agents.
 function chalPref(T,o){for(const v of(Array.isArray(o&&o[6])?o[6]:[])){if(T.players.length>=5)break;(T.chal.pv=T.chal.pv||[]).includes(String(v))||T.chal.pv.push(String(v));const f=FAMAP.get(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid))chalSign(T,f)}}
@@ -966,8 +975,10 @@ function oqPlayEv(ev,pri,r){for(const k of ev.ord){const m=ev.m[k];const a=src(e
     m.ta=a;m.tb=b;m.res=res}}
 const oqGames=ev=>ev.ord.filter(k=>ev.m[k].res).map(k=>{const m=ev.m[k];return[m.ta,m.tb,m.res.sc[0],m.res.sc[1],k]});
 // An org swaps its weakest player for a clearly better free agent from its sub-region, at most once a split.
-function chalUpgrade(T,path,r){for(let n=0;n<2;n++)if(!chalUp1(T,path,r))break}
-function chalUp1(T,path,r){if(!T.chal.org||T.players.length<5)return;const ps=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>ovr(a)-ovr(b));const w=ps[0],L0=faAvail(T.reg,path).filter(f=>!(fImp(f,T)&&importsOf(T)-(isImport(w,T)?1:0)>=MAXIMP));if(!w)return;const N=chalNeeds({players:T.players.filter(x=>x!==w.id)}),L=L0.filter(f=>f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0);const room=chalRoom(T)+(((w.con||{}).yrs>0&&(w.con||{}).sal)||0),L2=L.filter(f=>chalSal(f)<=room);if(!L2.length||L2[0].ovr<ovr(w)+3)return;L.splice(0,L.length,...L2);
+function chalUpgrade(T,path,r){for(let n=0;n<3;n++)if(!chalUp1(T,path,r))break}
+function chalUp1(T,path,r){if(!T.chal.org||T.players.length<5)return;const ps=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>ovr(a)-ovr(b));const w=ps[0],L0=w?faAvail(T.reg,path).filter(f=>!(fImp(f,T)&&importsOf(T)-(isImport(w,T)?1:0)>=MAXIMP)&&!(outSub(f,T)&&outsOf(T)-(outSub(w,T)?1:0)>=CHOUT)):[];if(!w)return;const N=chalNeeds({players:T.players.filter(x=>x!==w.id)}),L=L0.filter(f=>f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0);const room=chalRoom(T)+(((w.con||{}).yrs>0&&(w.con||{}).sal)||0);let L2=L.filter(f=>chalSal(f)<=room);
+  // No better player for his role: a much better player of another role still takes the spot (the lineup reshuffles).
+  if(!L2.length||fo(L2[0])<ovr(w)+3){L2=L0.filter(f=>chalSal(f)<=room);if(!L2.length||fo(L2[0])<ovr(w)+6)return}L.splice(0,L.length,...L2);
   T.players=T.players.filter(x=>x!==w.id);T.starters=T.starters.filter(x=>x!==w.id);if(w.trial)delete S.players[w.id];else{w.team=null;w.con=null;const h=w.hist&&w.hist[w.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}chalSign(T,L[0]);return true}
 // One qualifier path: 8 entrants, seeded single elimination, Bo3. F lists teams that must qualify (the real 2027 Kickoff results).
 // Pool rows and teams from before LATAM was split into North and South: the known South orgs go South, the rest North.
