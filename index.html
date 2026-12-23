@@ -2289,6 +2289,8 @@ function beginOffseason(){
     const o=ovr(p),od=dov(p),st=p.st&&p.st.m?pstat(p):null,aa=DAGE(p.age),xr=parRt(od),pf=st&&st.m>=8&&st.rt!=null?clamp((st.rt-xr)*15,-3,3):0;
     const t1=!!(st&&st.m>=8&&st.rt!=null),qs=!t1&&p.qs&&p.qs.m>=6?pstat({...p,st:p.qs}):null,mW=t1?st.m:qs&&qs.rt!=null?qs.m*QW.m:0;
     if(p.dp==null)p.dp=dpot(p);
+    // The ceiling this offseason is the potential he started it with: any raise earned this season counts from next year.
+    const dp0=p.dp;
     // This season's stats move the odds first: every 0.01 of rating above or below 1.00 (8+ maps) shifts the boom chance by
     // about 0.6 points (up to ±15), mostly at the expense of (or in favour of) the bust chance. The new odds stick.
     const dt=p.sr||'avg',rt=t1?st.rt:qs&&qs.rt!=null?xr+clamp(qs.rt-qPar(od),-.3,.3)*QW.rt:null,gap=Math.max(0,p.dp-od);
@@ -2296,28 +2298,29 @@ function beginOffseason(){
     // A season below that (or without 8 maps) resets the streak.
     if(t1&&rt>=xr+.06){p.gs=(p.gs||0)+1;if(p.age<=26)p.dp=Math.min(99,Math.max(p.dp,od)+(p.gs>=2?2:1))}else p.gs=0;
     // The season roll already showed up in how the player performed; the overall now follows age and that performance
-    // (every 0.01 of rating above or below the expected rating for his overall, parRt, is worth about a third of a point), plus a small nudge from the roll itself.
-    const sp=rt!=null?clamp((rt-xr)*40,p.age<=28?-3:-5,t1?5:QW.up)*Math.min(1,mW/20):0,ab=ABR(p.age);
+    // (every 0.01 of rating above or below the expected rating for his overall, parRt, is worth about a fifth of a point, at most 3.5), plus a small nudge from the roll itself.
+    const sp=rt!=null?clamp((rt-xr)*22,p.age<=28?-3:-5,t1?3.5:QW.up)*Math.min(1,mW/20):0,ab=ABR(p.age);
     // From 29 the decline is real and speeds up every year, and playing well can only slow it a little (vets can't out-perform age).
     // The boom bonus only counts as much as he played to it: none at 0.10+ below his expected rating, full at 0.05+ above (half without 8 maps).
     // A rostered player who didn't play (under 8 maps) can't prove anything: a quarter of the boom bonus, the same
     // age growth as an average season, no breakout, and at most +3 (20 and under) or +2 in one offseason.
     const bench=rt==null&&!!p.team,pq=rt==null?(bench?.25:.5):clamp((rt-xr+.1)/.15,0,1);
     const CT=S.teams[p.team||p.acad],vet=p.age>=28,vd=vet?-(1+Math.max(0,p.age-28)*.5)*(1-.45*cbl(CT,'pe')):0,vup=p.age>=31?.2:vet?.4:1,yg=p.age<=23;
-    let d=(vet?vd:aa*(rt!=null?1-(yg?.25:.6)*Math.min(1,mW/20):bench?1-(yg?.25:.6):1))+sp*(sp>=0?AGEUP[ab]*vup:AGEDN[ab])+rnd(-.6,.6)+(dt==='boom'?pq*(yg?1.5+gap*.5:p.age<=25?1+gap*.35:1+gap*.15):dt==='bust'?-.5:0);
-    // Breakout: a boom year at 23 or younger that he actually played well in also lifts his ceiling by 2.
-    if(dt==='boom'&&yg&&pq>=.5&&t1)p.dp=Math.min(99,p.dp+2);
+    let d=(vet?vd:aa*(rt!=null?1-(yg?.25:.6)*Math.min(1,mW/20):bench?1-(yg?.25:.6):1))+sp*(sp>=0?AGEUP[ab]*vup:AGEDN[ab])+rnd(-.6,.6)+(dt==='boom'?pq*(yg?1.5+Math.min(gap,12)*.25:p.age<=25?1+gap*.2:1+gap*.1):dt==='bust'?-.5:0);
+    // Breakout: a boom year at 23 or younger that he actually played well in also lifts his ceiling by 2 (not on top of the good-season raise).
+    if(dt==='boom'&&yg&&pq>=.5&&t1)p.dp=Math.min(99,Math.max(p.dp,dp0+2));
     // Coach badges: Talent Developer (22 and under) and Stud Finder (academy players) add growth.
     if(p.age<=22)d+=1.2*cbl(CT,'td');
     if(t1)d+=.6*Math.min(1,st.m/30);
     // Late bloomers grow at half speed until 19, then get an extra point a year from 20 to 22.
     if(p.arch==='late'){if(p.age<=19&&d>0)d*=.5;else if(p.age<=22)d+=1}if(p.acad&&!p.team)d+=2.5*cbl(CT,'sf');
-    // One offseason can add at most 8 (20 and under), 6 (21-23) or 4 (older).
-    d=Math.min(d,p.age<=20?8:yg?6:4);if(bench)d=Math.min(d,p.age<=20?3:2);
+    // One offseason can add at most 7 (20 and under), 5 (21-23) or 4 (older).
+    d=Math.min(d,p.age<=20?7:yg?5:4);if(bench)d=Math.min(d,p.age<=20?3:2);
     // A boom year also closes part of the gap to potential (about 30% of it at 25 and under, 15% after), so high-potential
     // players who boom reach their peak sooner.
     if(dt==='bust')p.dp=Math.max(od,p.dp-2);
-    if(d>0)d=Math.min(d*clamp(yg?(98-od)/10:(95-od)/12,.1,1),Math.max(0,p.dp-od)+.4);
+    // Growth also scales with how much of his potential is left: full with 6+ points of room, a third with 2, a quarter at the ceiling.
+    if(d>0)d=Math.min(d*clamp(yg?(98-od)/10:(95-od)/12,.1,1)*clamp(Math.max(0,dp0-od)/6,.25,1),Math.max(0,dp0-od)+.4);
     if(d>0&&inAcadNow(p))d=Math.min(d*acCapF(od,acCapOf(p)),Math.max(0,acCapOf(p)-od));
     // Then this season's stats move next season's odds: every 0.01 of rating above or below 1.00 (8+ maps) shifts the boom
     // chance by about 0.4 points (up to ±8), mostly against the bust chance. The new odds stick.
