@@ -897,7 +897,16 @@ function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)c
 const chalCan=(T,f)=>!(fImp(f,T)&&importsOf(T)>=MAXIMP);
 // A team that qualified for the event now being played keeps its roster until that event ends: nobody can sign its players.
 const chalLock=T=>!!(T&&T.chal&&T.chal.q&&S.order&&curEvents().some(e=>!e.done&&e.teams.includes(T.id)));
-const chalPick=(T,L,r)=>{const ok=L.filter(f=>chalCan(T,f));if(!ok.length)return null;const f=ok[Math.floor(r()*Math.min(ok.length,6))];L.splice(L.indexOf(f),1);return f};
+// Role-aware picks (Belle, Dec 22): a qualifier team builds toward one of each role plus a fifth in the role the current
+// meta leans on most (from agent pick rates). Each pick is random among the top 6 players who fill a role still open (a
+// Flex fills any open role, at most two Flex per team); only if nobody fits does it take the best left.
+function chalMetaRole(){const c={};for(const a in (typeof AGPOP!=='undefined'?AGPOP:{}))for(const R of ROLES)if(R!=='Flex'&&(AG[R]||[]).includes(a))c[R]=(c[R]||0)+AGPOP[a];return Object.keys(c).sort((x,z)=>c[z]-c[x])[0]||'Controller'}
+function chalNeeds(T){const want={Duelist:1,Initiator:1,Controller:1,Sentinel:1};const m=chalMetaRole();want[m]=(want[m]||0)+1;let flex=0;
+  for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.role==='Flex'){flex++;continue}if(want[p.role]>0)want[p.role]--}
+  let open=Object.values(want).reduce((x,v)=>x+v,0)-flex;return{want,flex,open}}
+const chalPick=(T,L,r)=>{const ok=L.filter(f=>chalCan(T,f));if(!ok.length)return null;const N=chalNeeds(T);
+  const fit=ok.filter(f=>f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0);const pool=fit.length?fit:ok;
+  const f=pool[Math.floor(r()*Math.min(pool.length,6))];L.splice(L.indexOf(f),1);return f};
 const faAvail=(reg,path)=>FA.filter(f=>f.reg===reg&&!faTeam(f.vid)&&!chalOwn(f.vid)&&(reg==='CN'||subOfFlag(reg,f.flag)===path)).sort((a,b)=>b.ovr-a.ovr);
 // Fill to 5 from the best available: each pick is random among the top 6 left, so rosters come out uneven, like real qualifiers.
 // Pool orgs imported from vlr carry their roster: those players are signed first when the org enters, if they're free agents.
@@ -933,7 +942,7 @@ function oqPlayEv(ev,pri,r){for(const k of ev.ord){const m=ev.m[k];const a=src(e
     m.ta=a;m.tb=b;m.res=res}}
 const oqGames=ev=>ev.ord.filter(k=>ev.m[k].res).map(k=>{const m=ev.m[k];return[m.ta,m.tb,m.res.sc[0],m.res.sc[1],k]});
 // An org swaps its weakest player for a clearly better free agent from its sub-region, at most once a split.
-function chalUpgrade(T,path,r){if(!T.chal.org||T.players.length<5||r()<.4)return;const ps=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>ovr(a)-ovr(b));const w=ps[0],L0=faAvail(T.reg,path).filter(f=>!(fImp(f,T)&&importsOf(T)-(isImport(w,T)?1:0)>=MAXIMP)),L=L0;if(!w||!L.length||L[0].ovr<ovr(w)+3)return;
+function chalUpgrade(T,path,r){if(!T.chal.org||T.players.length<5||r()<.4)return;const ps=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>ovr(a)-ovr(b));const w=ps[0],L0=faAvail(T.reg,path).filter(f=>!(fImp(f,T)&&importsOf(T)-(isImport(w,T)?1:0)>=MAXIMP));if(!w)return;const N=chalNeeds({players:T.players.filter(x=>x!==w.id)}),L=L0.filter(f=>f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0);if(!L.length||L[0].ovr<ovr(w)+3)return;
   T.players=T.players.filter(x=>x!==w.id);T.starters=T.starters.filter(x=>x!==w.id);if(w.trial)delete S.players[w.id];else{w.team=null;w.con=null;const h=w.hist&&w.hist[w.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}chalSign(T,L[0])}
 // One qualifier path: 8 entrants, seeded single elimination, Bo3. F lists teams that must qualify (the real 2027 Kickoff results).
 // Pool rows and teams from before LATAM was split into North and South: the known South orgs go South, the rest North.
