@@ -1024,10 +1024,10 @@ const RBUNDO=['2164','3685','4828','7458','7871','8082','17433','20959','24228',
 // 2027 saves made before it: signed qualifier players take the new line when it is higher.
 // t2f4: edits saved after v8 were lifted a second time; signed tier 2 players are reset to the pool's (corrected) line.
 // Dec 2026 full re-rate: 2027 saves take every player's new line (pros from PSTAT, free agents from fa.json v9).
-function t2FloorSave(s){if(s.rr9||FAVER<9)return;s.rr9=1;if((s.season||2027)!==2027)return;const K=['aim','util','iq','hsr','ent','dmg','clu'],PI=[0,1,2,7,8,9,10];for(const [id,p] of Object.entries(s.players||{})){if(id.startsWith('fa')){const f=FAMAP.get(id.slice(2));if(f)for(const [k] of ATTRS)p[k]=f[k];continue}const ps=!p.trial&&PSTAT[p.name];if(ps&&ps.length>=11&&!ROSFA[p.name])K.forEach((k,i)=>{if(Number.isFinite(ps[PI[i]]))p[k]=ps[PI[i]]});else if(ROSFA[p.name])rosFA(p)}}
+function t2FloorSave(s){if(s.rr9||FAVER<9)return;s.rr9=1;if((s.season||2027)!==2027)return;const K=['aim','util','iq','hsr','ent','dmg','clu'],PI=[0,1,2,7,8,9,10];for(const [id,p] of Object.entries(s.players||{})){if(id.startsWith('fa')){const f=FAMAP.get(id.slice(2));if(f)for(const [k] of ATTRS)p[k]=f[k];continue}const ps=!p.trial&&PSTAT[p.name];if(ps&&ps.length>=11&&!ROSFA[p.name]){K.forEach((k,i)=>{if(Number.isFinite(ps[PI[i]]))p[k]=ps[PI[i]]});const pt=p.pot;bakeP(p,CVB);p.pot=pt}else if(ROSFA[p.name])rosFA(p)}}
 function qRerateSave(s){if(s.qrate===4){s.qrate=3;if((s.season||2027)===2027)for(const v of RBUNDO){const f=FAMAP.get(v),p=s.players&&s.players['fa'+v];if(f&&p)for(const [k] of ATTRS)p[k]=f[k]}return}if((s.qrate||0)>=3)return;s.qrate=3;if((s.season||2027)!==2027)return;for(const v of Object.keys(QRATE)){const f=FAMAP.get(v),p=s.players&&s.players['fa'+v];if(f&&p)for(const [k] of ATTRS)p[k]=f[k]}}
 let FAVER=0,T2SH={};function setFA(j){try{FAVER=j&&+j.ver||0;T2SH=j&&j.t2sh&&typeof j.t2sh==='object'?j.t2sh:{};FAEV=j&&typeof j.events==='object'?j.events:{};FATIER=j&&typeof j.tiers==='object'?j.tiers:{};FA=(j&&Array.isArray(j.players)?j.players:[]).filter(FAOK).map(r=>({vid:String(r[0]),name:r[1].trim()||'player',flag:FLAGS.has(r[3])?r[3]:'un',tag:String(r[2]||'').slice(0,8),reg:r[4],ev:String(r[5]),role:r[6],ag:r[7].filter(a=>ALLAG.includes(a)).slice(0,5),maps:+r[8],rt:r[9]===null?null:+r[9],acs:r[10]===null?null:+r[10],kd:+r[11],aim:clamp(Math.round(+r[12]),20,90),util:clamp(Math.round(+r[13]),20,90),iq:clamp(Math.round(+r[14]),20,90),...(r.length>=19?{hsr:clamp(Math.round(+r[15]),20,90),ent:clamp(Math.round(+r[16]),20,90),dmg:clamp(Math.round(+r[17]),20,90),clu:clamp(Math.round(+r[18]),20,90)}:{}),vct26:r[19]===1&&String(r[5])!=='2026'})).filter(f=>f.ag.length);
-  FA.forEach(f=>{fillAttrs(f,'fa'+f.vid);f.ovr=ovr(f)});FAMAP=new Map(FA.map(f=>[f.vid,f]));qRerate();FAREG={};for(const f of FA)(FAREG[f.reg]=FAREG[f.reg]||[]).push(f)}catch(e){FA=[];FAMAP=new Map();FAREG={}}FAREADY=true;injectRookies(typeof S!=='undefined'&&S||null)}
+  FA.forEach(f=>{fillAttrs(f,'fa'+f.vid);bakeP(f,CVB);f.ovr=ovr(f)});FAMAP=new Map(FA.map(f=>[f.vid,f]));qRerate();FAREG={};for(const f of FA)(FAREG[f.reg]=FAREG[f.reg]||[]).push(f)}catch(e){FA=[];FAMAP=new Map();FAREG={}}FAREADY=true;injectRookies(typeof S!=='undefined'&&S||null)}
 async function loadFA(){try{const r=await fetch('fa.json?v=9',{cache:'no-cache'});if(!r.ok)throw 0;setFA(await r.json())}catch(e){setFA(null)}}
 const evName=id=>FAEV[id]||'Open qualifier';
 const TMULT={1:'1.0',2:'0.975',3:'0.95'};const tierOf=id=>[1,2,3].includes(FATIER[id])?FATIER[id]:3;const tierTxt=id=>`Tier ${tierOf(id)} · ${TMULT[tierOf(id)]}x`;
@@ -1209,7 +1209,7 @@ function migrate(s){if(s&&s.teams&&!s.agw){s.agw=AGW0();s.agwv=0}if(s.players)fo
     if(ps.length){const L={};for(const [k] of ATTRS)L[k]=ps.reduce((x,p)=>x+(p[k]||0),0)/ps.length;const G=ATTRS.reduce((x,[k])=>x+L[k],0)/ATTRS.length;
       const sh={};for(const [k] of ATTRS)sh[k]=G-L[k];const adj=ATTRS.reduce((x,[k])=>x+OVW[k]*sh[k],0);
       if(ATTRS.some(([k])=>Math.abs(sh[k])>2))for(const p of Object.values(s.players)){if(p.ret)continue;for(const [k] of ATTRS)if(p[k]!=null){const v=p[k]+sh[k]-adj;p[k]=clamp(Math.floor(v)+(Math.random()<v-Math.floor(v)?1:0),20,99)}}}}
-  if(FAREADY)injectRookies(s);if(!s.cv)s.cv=buildCurve(s)||CV0;if(!s.pcv)s.pcv=buildCurve(s,p=>p.pot??ovr(p))||PCV0;s.v=2;try{chalSweep(s)}catch(e){}if(FAREADY&&(s.season||2027)===2027){const s1=S;S=s;try{qRerateSave(s);t2FloorSave(s);oq27Fix();oq27Pick()}catch(e){console.error(e)}finally{S=s1}}if(FAREADY&&(s.season||2027)===2027&&!s.rosfa){const s0=S;S=s;try{for(const p of Object.values(s.players||{}))if(!p.fa&&!p.rfa&&ROSFA[p.name])rosFA(p);s.rosfa=1}finally{S=s0}}return s}
+  if(!s.cvb&&s.players){const C=s.cvRef||s.cv||CV0;for(const p of Object.values(s.players))bakeP(p,C);s.cv=s.cvRef=IDCV;s.cvb=1;s.eBase=null}if(FAREADY)injectRookies(s);if(!s.cv)s.cv=buildCurve(s)||CV0;if(!s.pcv)s.pcv=buildCurve(s,p=>p.pot??ovr(p))||PCV0;s.v=2;try{chalSweep(s)}catch(e){}if(FAREADY&&(s.season||2027)===2027){const s1=S;S=s;try{qRerateSave(s);t2FloorSave(s);oq27Fix();oq27Pick()}catch(e){console.error(e)}finally{S=s1}}if(FAREADY&&(s.season||2027)===2027&&!s.rosfa){const s0=S;S=s;try{for(const p of Object.values(s.players||{}))if(!p.fa&&!p.rfa&&ROSFA[p.name])rosFA(p);s.rosfa=1}finally{S=s0}}return s}
 const isHuman=id=>!!id&&(id===S.user||!!(S.teams[id]&&S.teams[id].set));
 const setOf=id=>id===S.user?{tactic:S.tactic,focus:S.focus,practice:S.practice,ban:S.ban,pick:S.pick}:((S.teams[id]&&S.teams[id].set)||null);
 function teamLog(id,msg){S.logBy=S.logBy||{};const L=S.logBy[id]=S.logBy[id]||[];L.unshift(msg);L.length=Math.min(L.length,20)}
@@ -1233,7 +1233,12 @@ const cvMap=(F,G,y)=>{const q=cvqOf(F,y);return q<0?G[0][1]-q:q>1?G[G.length-1][
 const cvShift=y=>cvMap(CVT_OLD,CVT,y),cvBack=y=>cvMap(CVT,CVT_OLD,y);
 const cvAt=q=>{for(let i=1;i<CVT.length;i++)if(q<=CVT[i][0]){const [a,ya]=CVT[i-1],[b,yb]=CVT[i];return ya+(yb-ya)*(q-a)/(b-a)}return CVT[CVT.length-1][1]};
 const eovr=p=>ATTRS.reduce((s,[k])=>s+(p[k]??p.aim??70)*OVW[k],0);
-function buildCurve(s,potf){const ps=Object.values(s.teams||{}).filter(T=>!T.chal).flatMap(T=>T.players.map(id=>s.players[id])).filter(Boolean);if(ps.length<20)return null;
+// Dec 2026 (Belle): the 2K curve is baked into players' actual ratings, so the overall shown is the rating the game uses.
+// Source ratings (PSTAT, fa.json) are on the old internal scale; mkPro and setFA move them onto the curve with CVB (the
+// curve a new game started on before this change), and the display curve is the identity from then on.
+const IDCV=[[0,0],[200,200]],CVB=[[71,67.58],[72,67.98],[73,68.38],[74,68.78],[75,69.18],[76,69.58],[77,71.23],[78,73.41],[79,75.01],[80,76.35],[81,77.56],[82,79.35],[83,81.08],[84,84.31],[85,88.01],[86,89.65],[87,90.06],[89,92.47]];
+function bakeP(p,C){if(!p)return p;const e=eovr(p),sh=cvI(C,e)-e;for(const [k] of ATTRS)if(Number.isFinite(p[k]))p[k]=clamp(Math.round((p[k]+sh)*100)/100,1,99);if(Number.isFinite(p.pot))p.pot=clamp(Math.round(cvI(C,p.pot)),1,99);return p}
+function buildCurve(s,potf){if(!potf)return IDCV;const ps=Object.values(s.teams||{}).filter(T=>!T.chal).flatMap(T=>T.players.map(id=>s.players[id])).filter(Boolean);if(ps.length<20)return null;
   const v=ps.map(potf||eovr).sort((a,b)=>b-a),n=v.length,bins=new Map();
   v.forEach((x,i)=>{const k=Math.round(x),b=bins.get(k)||[0,0];b[0]+=cvAt((i+.5)/n);b[1]++;bins.set(k,b)});
   const pts=[...bins.entries()].map(([k,[t,c]])=>[k,t/c]).sort((a,b)=>a[0]-b[0]);
@@ -1758,7 +1763,7 @@ function mkPro(id,base,i,n){
       let P;const trial=typeof n==='object';const nm=trial?n.trial:n;const pid=id+'_'+i;
       const r=seeded(pid+nm);const b=78+(base-78)*.65+(trial?-5:0)+(STARS.includes(nm)?3:0)+(i>=5?-3:0);
       const ps=!trial&&PSTAT[nm];
-      P={id:pid,team:id,name:nm,flag:PFLAG[nm]||'un',trial,aim:ps?ps[0]:clamp(Math.round(b+(r()-.5)*10),55,97),util:ps?ps[1]:clamp(Math.round(b+(r()-.5)*10),55,97),iq:ps?ps[2]:clamp(Math.round(b+(r()-.5)*10),55,97),st:{m:0,k:0,d:0,a:0}};if(ps&&ps.length>=11)Object.assign(P,{hsr:ps[7],ent:ps[8],dmg:ps[9],clu:ps[10]});fillAttrs(P);rosFA(P);
+      P={id:pid,team:id,name:nm,flag:PFLAG[nm]||'un',trial,aim:ps?ps[0]:clamp(Math.round(b+(r()-.5)*10),55,97),util:ps?ps[1]:clamp(Math.round(b+(r()-.5)*10),55,97),iq:ps?ps[2]:clamp(Math.round(b+(r()-.5)*10),55,97),st:{m:0,k:0,d:0,a:0}};if(ps&&ps.length>=11)Object.assign(P,{hsr:ps[7],ent:ps[8],dmg:ps[9],clu:ps[10]});fillAttrs(P);bakeP(P,CVB);rosFA(P);
       if(ps)P.vct={maps:ps[3],rt:ps[4],acs:ps[5],kd:ps[6]};giveAgents(P,i);{const pr=!trial&&PROLE[nm];if(pr&&ROLES.includes(pr[0])&&pr[1].length){P.role=pr[0];P.ag=pr[1].filter(a=>ALLAG.includes(a))}}
       return P}
 function newGame(uid){
@@ -1789,7 +1794,7 @@ function newGame(uid){
   for(const id in teams){if(id===uid&&FA.length)continue;if(fwSoon)continue;if(FA.length)autoFill(id);while(teams[id].players.length<5)addTrial(id)}
   if(FA.length&&uid)openFW('pre');
   if(FA.length)for(const id in teams)if(id!==uid)aiAcademy(teams[id]);
-  S.atfix=1;S.cv=buildCurve(S)||CV0;S.cvRef=S.cv;applyProEdits(S);if(FAREADY)injectRookies(S);S.eBase=null;{const ps=PTV().flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);S.dRef=ps.length?ps.reduce((x,p)=>x+cvI(S.cv,eovr(p)),0)/ps.length:74.1;S.dSd=ps.length?Math.sqrt(ps.reduce((x,p)=>x+(cvI(S.cv,eovr(p))-S.dRef)**2,0)/ps.length):6.2}S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;rollSeason();startPhase(0);if(uid)aiOffers();
+  S.atfix=1;S.cvb=1;S.cv=buildCurve(S)||CV0;S.cvRef=S.cv;applyProEdits(S);if(FAREADY)injectRookies(S);S.eBase=null;{const ps=PTV().flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);S.dRef=ps.length?ps.reduce((x,p)=>x+cvI(S.cv,eovr(p)),0)/ps.length:74.1;S.dSd=ps.length?Math.sqrt(ps.reduce((x,p)=>x+(cvI(S.cv,eovr(p))-S.dRef)**2,0)/ps.length):6.2}S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;rollSeason();startPhase(0);if(uid)aiOffers();
 }
 
 // ---------- event formats ----------
