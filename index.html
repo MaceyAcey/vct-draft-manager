@@ -890,6 +890,15 @@ function chalMoveTo(T,U){
   for(const pid of T.players){const p=S.players[pid];if(!p)continue;p.team=U.id;p.con={sal:chalSal(p),yrs:1};const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}(p.hist=p.hist||[]).push([U.id,hiL(),null,hiY()])}
   U.players=T.players.slice();U.starters=T.starters.slice();Object.assign(U.chal,{org:true,q:true,miss:0,gone:false,p:T.chal.p,pv:T.chal.pv});
   T.players=[];T.starters=[];T.chal.q=false;T.chal.gone=true;return U.id}
+// Turnover (Belle, Dec 22). One player walks: back to the free agent pool, history closed.
+function chalLeave(pid){const p=S.players[pid];if(!p)return;const T=chalDetach(pid);if(!T)return;if(p.trial){delete S.players[pid];return}p.team=null;p.con=null;(T.chal.ex=T.chal.ex||[]).includes(pid)||T.chal.ex.push(pid)}
+// Between cups: players chase better teams. Each player on an org leaves with this chance: 45% if it missed the last
+// event, 25% if it played in it. Teams locked into an event that is still running keep their rosters.
+function chalChurn(reg,r){for(const T of CHV(reg)){if(!T.chal.org||!T.players.length||chalLock(T))continue;const pr=T.chal.q?.25:.45;for(const id of T.players.slice())if(r()<pr)chalLeave(id)}}
+// End of season: every qualifier roster breaks up and the players hit free agency, so tier 1 teams can sign them in the
+// offseason. Before the next Kickoff qualifier each org tries to re-sign about half of its old players who are still free.
+function chalSeasonEnd(){for(const T of Object.values(S.teams))if(T.chal){T.chal.ex=[];for(const id of T.players.slice())chalLeave(id);T.chal.q=false}}
+function chalResign(T,r){const ex=T.chal.ex||[];T.chal.ex=[];if(SYEAR()<=2027)return;for(const id of ex){if(T.players.length>=5)break;const p=S.players[id];if(!p||p.team||p.ret||r()<.5)continue;const f=FAMAP.get(String(p.vid||''));if(f&&(faTeam(f.vid)||chalOwn(f.vid)))continue;if(f){chalSign(T,f);continue}}}
 function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.trial){delete S.players[id];continue}p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}T.players=[];T.starters=[]}
 // Challenger signing rule: at most MAXIMP imports, like partner teams. Players on an org's real roster (imported from vlr
 // or the 2027 qualifiers) are exempt. Challengers only build rosters once free agency is over (open qualifiers run when
@@ -955,7 +964,7 @@ function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.in
   const used=new Set(Object.values(S.teams).filter(T=>T.players.length||!T.chal).map(T=>T.name.toLowerCase()));
   while(act.length+F.length+RU.length<8){const free=pool.filter(o=>!used.has(o[0].toLowerCase()));let T;
     // Pool teams (Admin > Challenger orgs) enter first; random mixes only fill what the pool can't.
-    if(free.length){const o=free[Math.floor(r()*free.length)];T=Object.values(S.teams).find(U=>U.chal&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0;chalPref(T,o)}
+    if(free.length){const o=free[Math.floor(r()*free.length)];T=Object.values(S.teams).find(U=>U.chal&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0;chalResign(T,r);if(SYEAR()<=2027)chalPref(T,o)}
     else{const L=faAvail(reg,k);const c=L[Math.floor(r()*Math.min(L.length,10))],cn=c?c.name:'Mix';let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',cn);if(used.has(nm.toLowerCase()))nm='Team '+cn+' '+(act.length+1);T=chalMake(reg,k,[nm,cn.slice(0,4)],false);T._mx=1}
     chalFill(T,k,r);
     // A mix is named after its best player once the roster is set (the name is picked before anyone signs).
@@ -970,6 +979,7 @@ function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr
   const r=seeded('oq'+key+reg+(S.seed||(S.seed=String(Math.floor(Math.random()*1e9)))));
   // Mixes that missed the last event break up. An org that misses three splits running may drop its roster.
   for(const T of CHV(reg)){if(T.chal.q)continue;if(!T.chal.org){chalRelease(T);T.chal.gone=true}else if(++T.chal.miss>=3&&r()<.5){chalRelease(T);T.chal.miss=0;T.chal.gone=true}}
+  if(splitK!=='kick')chalChurn(reg,r);
   for(const T of CHV(reg))T.chal.q=false;
   const force={},ruf={};if(SYEAR()===2027&&splitK==='kick'&&OQ27[reg]){for(const [nm,vids] of Object.entries(OQ27[reg])){const p=OQ27P[nm],home=p==='LCQ'?(OQ27RU[nm]||(reg==='AM'?'NA':'SEA')):p;const o=chalPool(reg).find(x=>x[0]===nm)||CHAL0[reg].find(x=>x[0]===nm)||[nm,'',chalCol(nm),home];
     let T=Object.values(S.teams).find(U=>U.chal&&U.name===nm);if(!T)T=chalMake(reg,home,o,o[4]!==0);T.chal.p=home;T.chal.gone=false;
@@ -2150,7 +2160,7 @@ const QW={rt:.6,m:.5,up:2.5};
 function qParFit(){const L=Object.values(S.players).filter(p=>!p.ret&&p.qs&&p.qs.m>=6).map(p=>[dov(p),pstat({...p,st:p.qs}).rt]).filter(x=>x[1]!=null);
   if(L.length<10)return()=>1;const mo=L.reduce((a,x)=>a+x[0],0)/L.length,mr=L.reduce((a,x)=>a+x[1],0)/L.length;return o=>mr+.0137*(o-mo)}
 function beginOffseason(){
-  if(S.off||!S.over)return;const dev=[],did=[];rollBudgets();
+  if(S.off||!S.over)return;const dev=[],did=[];rollBudgets();try{chalSeasonEnd()}catch(e){console.error(e)}
   if(!S.cvRef)S.cvRef=S.cv;S.cv=S.cvRef;const rets=retirePlayers(),qret=retireQualifiers();
   const qPar=qParFit();
   for(const p of Object.values(S.players)){initMeta(p);if(p.ret||!p.team&&p.fa&&!p.acad&&!p.t1&&!(p.qs&&p.qs.m>=6))continue;
