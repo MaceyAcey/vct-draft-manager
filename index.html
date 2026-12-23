@@ -1016,7 +1016,11 @@ function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr
   for(const T of CHV(reg))delete T.chal.fz;
   // Unsigned mixes that qualify usually get picked up by a salaried org from the pool before the event.
   for(const T of CHV(reg))if(T.chal.org)for(const pid of T.players){const p=S.players[pid];if(p&&!p.trial&&!(p.con&&p.con.sal))p.con={sal:chalSal(p),yrs:1}}
-  const pick=[];for(const id of q){const T=S.teams[id];T.chal.q=true;T.chal.miss=0;if(T.chal.org||(!Object.keys(force).length&&r()>=.85))continue;const used=new Set(Object.values(S.teams).filter(U=>U.players.length).map(U=>U.name.toLowerCase()));const free=chalPool(reg).filter(o=>o[4]!==0&&!used.has(o[0].toLowerCase()));if(!free.length)continue;
+  const pick=[];for(const id of q){const T=S.teams[id];T.chal.q=true;T.chal.miss=0;if(T.chal.org||(!Object.keys(force).length&&r()>=.85))continue;const used=new Set(Object.values(S.teams).filter(U=>U.players.length).map(U=>U.name.toLowerCase()));let free=chalPool(reg).filter(o=>o[4]!==0&&!used.has(o[0].toLowerCase()));
+    // Every salaried org already has a roster (orgs keep theirs on contracts now): an org that didn't qualify buys the
+    // qualified roster instead and releases its own, the way orgs swap rosters in real life. Weakest org first.
+    if(!free.length){const B=CHV(reg).filter(U=>U.chal.org&&U.players.length&&!q.includes(U.id)&&!U.chal.q).sort((a,b)=>chalStr(a)-chalStr(b))[0];const o=B&&(chalPool(reg).find(x=>x[0].toLowerCase()===B.name.toLowerCase()));if(o){chalRelease(B);free=[o]}}
+    if(!free.length)continue;
     const o=free[Math.floor(r()*free.length)],old=T.name,nid=chalPickup(T,o);if(nid!==id)q[q.indexOf(id)]=nid;pick.push([nid,old])}
   if(Object.keys(force).length)for(const T of CHV(reg))if(!T.chal.q&&T.players.length)chalRelease(T);
   const out=S.oqr[key]=S.oqr[key]||{};out[reg]={paths:res,q:q.slice(0,4),pick};try{nwQual(reg,out[reg],splitK)}catch(e){}return q.slice(0,4)}
