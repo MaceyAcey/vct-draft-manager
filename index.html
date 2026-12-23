@@ -844,7 +844,7 @@ const chalTag=o=>String(o[1]||o[0]).replace(/[^\p{L}\p{N}]/gu,'').toUpperCase().
 const T2ALLOW=350000,T2BANK0=600000;
 const chalSal=p=>Math.max(MINSAL,Math.round(salFor(eovr(p))/5000)*5000);
 const chalPay=T=>T.players.reduce((x,id)=>{const c=(S.players[id]||{}).con;return x+(c&&c.yrs>0?c.sal||0:0)},0);
-const chalRoom=T=>T.chal&&T.chal.org?(T.bank==null?(T.bank=T2BANK0):T.bank)-chalPay(T):1e12;
+const chalRoom=T=>T.chal&&T.chal.org?Math.min((T.bank==null?(T.bank=T2BANK0):T.bank)-chalPay(T),SALCAP-chalPay(T)):1e12;
 // A player on a challenger roster: free for partner teams to sign, but not for another challenger team.
 const chalOwn=v=>{const p=S.players[faId(v)];return!!(p&&p.team&&S.teams[p.team]&&S.teams[p.team].chal)};
 function chalId(name){const b='c_'+(String(name).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'').slice(0,14)||'team');let id=b,i=2;while(S.teams[id])id=b+i++;return id}
@@ -910,7 +910,7 @@ function chalSeasonEnd(){for(const T of Object.values(S.teams))if(T.chal){T.chal
   if(!T.chal.org){T.chal.q=false;for(const id of T.players.slice())chalLeave(id);continue}
   // Salaried orgs: contracts already ticked down with everyone else's; expiring players become free agents (the org may re-sign some before Kickoff).
   // The bank rolls over like tier 1: what's left after salaries, plus the yearly allowance.
-  const left=chalRoom(T);T.chal.lastPrize=T.prizeY||0;T.prizeY=0;T.bank=Math.min(SPENDCAP,Math.max(T2ALLOW*.5,left+T2ALLOW));
+  const left=chalRoom(T);T.chal.lastPrize=T.prizeY||0;T.prizeY=0;T.bank=Math.max(T2ALLOW*.5,left+T2ALLOW);
   for(const id of T.players.slice()){const p=S.players[id];if(!p)continue;if(!(p.con&&p.con.yrs>0))chalLeave(id)}}}
 function chalResign(T,r){const ex=T.chal.ex||[];T.chal.ex=[];if(SYEAR()<=2027)return;for(const id of ex){if(T.players.length>=5)break;const p=S.players[id];if(!p||p.team||p.ret||r()<.5)continue;const f=FAMAP.get(String(p.vid||''));if(f&&(faTeam(f.vid)||chalOwn(f.vid)))continue;if(f&&chalSal(p)<=chalRoom(T)){chalSign(T,f);continue}}}
 function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.trial){delete S.players[id];continue}p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}T.players=[];T.starters=[]}
@@ -1497,7 +1497,14 @@ const payroll=T=>coachSal(T)+T.players.reduce((x,id)=>{const c=S.players[id].con
 // Payroll is locked in when the season's first match is played; after that, signings add to the season's spend and releases do not refund it.
 const budget=T=>T.bank==null?(T.bank=T.chal?T2BANK0:CAP):T.bank;
 const spentOf=T=>S.locked&&T.spent!=null?T.spent:payroll(T);
-const capRoom=T=>budget(T)-spentOf(T);
+// Salary cap (Belle, Dec 22): what a team pays its players (contracts on the main roster) can't go over SALCAP, however much
+// money it has. Money above that (savings, prize money) goes to coaching badges, coach buyouts and the academy.
+// moneyRoom is cash left for anything; capRoom, used for player signings, is the smaller of that and the room under the cap.
+const SALCAP=1400000;
+const plPay=T=>T.players.reduce((x,id)=>{const c=(S.players[id]||{}).con;return x+(c&&c.yrs>0?c.sal||0:0)},0);
+const moneyRoom=T=>budget(T)-spentOf(T);
+const salOK=(T,add,rem=0)=>plPay(T)-rem+add<=SALCAP;
+const capRoom=T=>Math.min(moneyRoom(T),SALCAP-plPay(T));
 const charge=(T,v)=>{if(S.locked)T.spent=(T.spent??payroll(T))+v};
 function lockBudgets(){if(S.locked)return;for(const T of PTV())T.spent=payroll(T);S.locked=true}
 // End of season: unspent money rolls into next season's budget on top of the new allowance.
@@ -1526,7 +1533,7 @@ const coachSal=T=>{const b=coachOf(T).b||{};return 30000+Object.values(b).reduce
 const cbKey=()=>S.off||S.over?SYEAR()+1:SYEAR();
 const cbUsed=T=>T.cbuy&&T.cbuy.y===cbKey()?T.cbuy.n:0;
 function cbCost(T,k){const l=cbl(T,k);return l>=2?null:l===1?CB_ELITE:Object.keys(coachOf(T).b).length>=CSLOTS?null:CB_NEW}
-function cbBuy(tid,k){const T=S.teams[tid];if(!T||!BADGES[k]||cbUsed(T)>=CBUYMAX)return false;const cost=cbCost(T,k);if(cost==null)return false;if(capRoom(T)<cost+15000)return false;const C=coachOf(T);C.b[k]=(C.b[k]||0)+1;T.bank=budget(T)-cost;charge(T,15000);T.cbuy={y:cbKey(),n:cbUsed(T)+1};(T.cspent=T.cspent||{})[cbKey()]=((T.cspent||{})[cbKey()]||0)+cost;return true}
+function cbBuy(tid,k){const T=S.teams[tid];if(!T||!BADGES[k]||cbUsed(T)>=CBUYMAX)return false;const cost=cbCost(T,k);if(cost==null)return false;if(moneyRoom(T)<cost+15000)return false;const C=coachOf(T);C.b[k]=(C.b[k]||0)+1;T.bank=budget(T)-cost;charge(T,15000);T.cbuy={y:cbKey(),n:cbUsed(T)+1};(T.cspent=T.cspent||{})[cbKey()]=((T.cspent||{})[cbKey()]||0)+cost;return true}
 function cbDrop(tid,k){const T=S.teams[tid];const C=coachOf(T);if(!C.b[k])return false;delete C.b[k];return true}
 
 // ---- Coach movement ----
@@ -1554,7 +1561,7 @@ function coachOffseason(won,cht){const xr=S.xr||xRanks(),P=coachPool(),open=[];
     const mover=up.sort((a,b)=>(coachOf(a).miss??0)-(coachOf(b).miss??0))[0];
     if(mover&&Math.random()<.5){const c=coachOf(mover);mover.coach=interimCoach(mover);(c.h||[]).at(-1)&&((c.h.at(-1).b=SYEAR()));const old=setCoach(T,c,why);old.cy=null;P.push(old);
       open.push({T:mover,why:`${c.name} left for ${T.short}`});continue}
-    const pick=P.filter(c=>cSalOf(c)<=Math.max(60000,capRoom(T)+coachSal(T))).sort((a,b)=>cBsum(b)-cBsum(a)).slice(0,3);
+    const pick=P.filter(c=>cSalOf(c)<=Math.max(60000,moneyRoom(T)+coachSal(T))).sort((a,b)=>cBsum(b)-cBsum(a)).slice(0,3);
     const c=pick.length?pick[Math.floor(Math.random()*pick.length)]:interimCoach(T);const k=P.indexOf(c);if(k>=0)P.splice(k,1);const old=setCoach(T,c,why);old.cy=null;P.push(old)}
   // The coaches of the two most successful challenger teams this year join the coach market; their orgs hire new coaches.
   const qn=T=>Object.entries(S.oqr||{}).filter(([k,x])=>k.startsWith(SYEAR()+':')&&x[T.reg]&&x[T.reg].q.includes(T.id)).length;
@@ -1565,12 +1572,12 @@ function coachOffseason(won,cht){const xr=S.xr||xRanks(),P=coachPool(),open=[];
 function userCoachLeave(){const T=S.teams[S.user];if(!T)return;const C=coachOf(T);if(C.cy==null||C.cy>0)return;const P=coachPool();const old=setCoach(T,interimCoach(T),'contract ended');old.cy=null;P.push(old);
   OFFMSG=`${old.name} left when his contract ended, badges and all. ${T.coach.name} is your interim head coach: hire someone from the coach market on the Coach tab before the season.`}
 const cBuyout=T=>{const C=coachOf(T);return C.cy>0?coachSal(T)*C.cy:0};
-function hireCoach(tid,i){const T=S.teams[tid],P=coachPool(),c=P[i];if(!T||!c||!(S.off||S.over))return false;const fee=cBuyout(T);if(fee&&capRoom(T)<fee)return false;if(fee)T.bank=budget(T)-fee;P.splice(i,1);const old=setCoach(T,c,fee?'previous coach bought out':'');old.cy=null;P.push(old);return true}
+function hireCoach(tid,i){const T=S.teams[tid],P=coachPool(),c=P[i];if(!T||!c||!(S.off||S.over))return false;const fee=cBuyout(T);if(fee&&moneyRoom(T)<fee)return false;if(fee)T.bank=budget(T)-fee;P.splice(i,1);const old=setCoach(T,c,fee?'previous coach bought out':'');old.cy=null;P.push(old);return true}
 // AI teams with spare money buy one badge a year (an empty slot or an upgrade), keeping a $300k reserve. Teams that finished
 // low in their region are keener to invest than contenders, so badges don't snowball with prize money.
 function aiCoachBuys(){for(const T of PTV()){if(isHuman(T.id))continue;for(let i=0;i<1;i++){if(wealth(T)<.2||Math.random()>.2+.6*regRank(T))break;
   const C=coachOf(T),r=Math.random();const own=Object.keys(C.b),open=own.length<CSLOTS;const k=open&&(r<.6||!own.some(x=>C.b[x]<2))?BKEYS.filter(x=>!C.b[x]).sort(()=>Math.random()-.5)[0]:own.filter(x=>C.b[x]<2).sort(()=>Math.random()-.5)[0];
-  if(!k)break;const cost=cbCost(T,k);if(cost==null||capRoom(T)<cost+300000)break;cbBuy(T.id,k)}}}
+  if(!k)break;const cost=cbCost(T,k);if(cost==null||moneyRoom(T)<cost+300000)break;cbBuy(T.id,k)}}}
 
 
 // Exact effect per tier (Normal, Elite), shown on coach profiles.
@@ -1606,7 +1613,7 @@ function coachReRow(T){const C=coachOf(T);if(C.cy==null||C.cy>0||MODE==='league'
   return `<h3 class="mlbl" style="margin-top:6px">Head coach</h3><div class="mteam" style="margin-bottom:12px"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Coach</th><th>Badges</th><th class="n">Salary</th><th>Re-sign</th></tr></thead><tbody><tr><td class="pc">${cLink(T.id,`<span class="mpn">${flag(C.flag)}<b>${esc(C.name)}</b></span>`)}${w?'<small class="sub" title="He wants a new challenge. He leaves when free agency opens unless he is persuaded.">Wants a move</small>':C.pr1===SYEAR()?'<small class="sub">Persuaded · 1 more year</small>':''}</td><td><span class="ccb">${bIcons(C.b,24)||'<span class="note">No badges</span>'}</span></td><td class="n">${money(coachSal(T))}</td><td class="ract">${act}</td></tr></tbody></table></div></div>
     <p class="note" style="margin-top:-4px">His contract is up. Re-sign him, hire a new coach from the market below, or he leaves with his badges when free agency opens.</p>${coachMarket(T)}`}
 function coachMarket(T){const P=coachPool();return `<h3 class="mlbl" style="margin-top:20px">Coach market</h3><p class="note">Between seasons you can hire a different head coach. Your current coach takes his place in the market, badges and all${cBuyout(T)?`, and you pay out the rest of his contract (${money(cBuyout(T))})`:''}. Coaches fired or released by other teams land here too.</p>
-    <div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Coach</th><th>Badges</th><th class="n">Salary</th><th></th></tr></thead><tbody>${P.map((c,i)=>`<tr><td class="pc">${cLink('pool:'+c.name,`<span class="mpn">${flag(c.flag)}<b>${esc(c.name)}</b></span>`)}</td><td><span class="ccb">${bIcons(c.b,24)||'<span class="note">No badges</span>'}</span></td><td class="n">${money(30000+Object.values(c.b).reduce((x,l)=>x+l*15000,0))}</td><td><button class="edit" data-act="chire" data-i="${i}" ${cBuyout(T)>capRoom(T)?'disabled':''}>Hire${cBuyout(T)?` · buyout ${money(cBuyout(T))}`:''}</button></td></tr>`).join('')}</tbody></table></div></div>`}
+    <div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Coach</th><th>Badges</th><th class="n">Salary</th><th></th></tr></thead><tbody>${P.map((c,i)=>`<tr><td class="pc">${cLink('pool:'+c.name,`<span class="mpn">${flag(c.flag)}<b>${esc(c.name)}</b></span>`)}</td><td><span class="ccb">${bIcons(c.b,24)||'<span class="note">No badges</span>'}</span></td><td class="n">${money(30000+Object.values(c.b).reduce((x,l)=>x+l*15000,0))}</td><td><button class="edit" data-act="chire" data-i="${i}" ${cBuyout(T)>moneyRoom(T)?'disabled':''}>Hire${cBuyout(T)?` · buyout ${money(cBuyout(T))}`:''}</button></td></tr>`).join('')}</tbody></table></div></div>`}
 let OFFMSG='',CBSEL=null,CVW={sel:null,pick:null};
 function viewCoachProf(id){const C=coachById(id);if(!C){VIEWP=null;return viewHome()}const T=S.teams[id],ks=Object.keys(C.b);const sel=ks.includes(CBSEL)?CBSEL:ks[0];
   const list=ks.map(k=>`<button type="button" class="cbl${k===sel?' on':''}" data-act="cbsel" data-k="${k}">${bIcon(k,C.b[k],34)}<span>${esc(bName(k,C.b[k]).toUpperCase())}</span></button>`).join('')+Array.from({length:CSLOTS-ks.length},()=>`<div class="cbl empty"><span class="cbe"></span><span>EMPTY SLOT</span></div>`).join('');
@@ -1669,9 +1676,7 @@ function aiPoach(){const lost=new Set(),cht=new Set(((S.events||{}).ch||{}).team
 function aiRichAcad(){for(const T of PTV()){if(isHuman(T.id))continue;const A=acadOf(T);if(!A.lvl&&wealth(T)>.35&&Math.random()<.5){A.lvl=1;fillAcad(T.id)}}}
 // Yearly allowance every team receives at the end of a season (the first season starts at CAP).
 let ALLOW=1300000;
-// Spending cap (Belle, Dec 22): savings and prize money carry over, but no team starts a season able to spend more than SPENDCAP.
-const SPENDCAP=1600000;
-function rollBudgets(){for(const T of PTV()){const left=budget(T)-spentOf(T);T.lastSaved=left;T.lastPrize=T.prizeY||0;T.prizeY=0;T.bank=Math.min(SPENDCAP,Math.max(ALLOW*.5,left+ALLOW));T.spent=null}S.locked=false;if(S.mkt)delete S.mkt}
+function rollBudgets(){for(const T of PTV()){const left=budget(T)-spentOf(T);T.lastSaved=left;T.lastPrize=T.prizeY||0;T.prizeY=0;T.bank=Math.max(ALLOW*.5,left+ALLOW);T.spent=null}S.locked=false;if(S.mkt)delete S.mkt}
 function faMeta(f){if(f.pro){const p=S.players[f.pro];return{age:p.age,pot:p.pot,ask:salFor(eovr(p)),o:ovr(p)}}const sp=S&&S.players[faId(f.vid)];if(sp){initMeta(sp);return{age:sp.age,pot:sp.pot,ask:salFor(eovr(sp)),o:ovr(sp)}}
   if(f.rk)return{age:f.rkA+SYEAR()+(S.off?1:0)-f.rk,pot:f.rkP,ask:salFor(eovr(f)),o:f.ovr};
   if(!f._m){const r=seeded('meta'+f.vid);let a=clamp(Math.round(20+(r()+r()+r()-1.5)*4),16,32);if(FABD[f.vid])a=bdAge(FABD[f.vid],2027);if(FAAGE[f.vid])a=FAAGE[f.vid];if(edAge(f.vid)!=null)a=edAge(f.vid);f._m={a,pot:FAPOT[f.vid]||potFor(f.ovr,a,r)}}
@@ -2273,8 +2278,8 @@ function beginOffseason(){
    for(const T of PTV())for(const id of T.players){const p=S.players[id];if(p&&won.has(T.id))p.ttl=SYEAR();if(p&&p.con&&p.con.yrs<=0&&!p.trial&&Math.random()<leaveP(p,T,{won:won.has(T.id),champs:cht.has(T.id)}))p.wo=SYEAR()}}
   for(const T of PTV()){if(isHuman(T.id))continue;const avg=teamOvr(T);
     for(const id of T.players.slice()){const p=S.players[id];if(!p.con||p.con.yrs>0)continue;const ask=askRe(p);
-      if(!p.trial&&wantsOut(p)&&ovr(p)>=avg-2&&canPersuade(T,p)&&persuade(T,p)){const a2=askRe(p);if(payroll(T)-p.con.sal+a2<=budget(T)){p.con={sal:a2,yrs:1};continue}}
-      if(!p.trial&&!wantsOut(p)&&p.pr1!==SYEAR()&&ovr(p)>=avg-5&&payroll(T)-p.con.sal+ask<=budget(T))p.con={sal:ask,yrs:1+Math.floor(Math.random()*3)};else releaseAny(T.id,id)}}
+      if(!p.trial&&wantsOut(p)&&ovr(p)>=avg-2&&canPersuade(T,p)&&persuade(T,p)){const a2=askRe(p);if(payroll(T)-p.con.sal+a2<=budget(T)&&salOK(T,a2,p.con.sal)){p.con={sal:a2,yrs:1};continue}}
+      if(!p.trial&&!wantsOut(p)&&p.pr1!==SYEAR()&&ovr(p)>=avg-5&&payroll(T)-p.con.sal+ask<=budget(T)&&salOK(T,ask,p.con.sal))p.con={sal:ask,yrs:1+Math.floor(Math.random()*3)};else releaseAny(T.id,id)}}
   {const won=new Set(Object.values(S.events||{}).map(e=>e&&e.place&&e.place[0]).filter(Boolean)),cht=new Set(((S.events||{}).ch||{}).teams||[]);coachOffseason(won,cht)}
   for(const T of PTV())for(const id of ((T.acad||{}).ids||[])){const p=S.players[id];if(p){p.acg=0}}
   for(const T of Object.values(S.teams))for(const m of MAPS)T.maps[m]=Math.round(T.maps[m]*.6*4)/4;
@@ -2286,7 +2291,7 @@ function beginOffseason(){
 }
 const inAcadAny=p=>!!(p&&p.acad&&!p.team);
 function expiring(T){return T.players.filter(id=>{const c=S.players[id].con;return c&&c.yrs<=0})}
-function resign(tid,pid,yrs){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!p.con||p.con.yrs>0||wantsOut(p))return false;if(p.pr1===SYEAR())yrs=1;const ask=askRe(p);if(payroll(T)+ask>budget(T))return false;p.con={sal:ask,yrs:clamp(yrs,1,3)};return true}
+function resign(tid,pid,yrs){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!p.con||p.con.yrs>0||wantsOut(p))return false;if(p.pr1===SYEAR())yrs=1;const ask=askRe(p);if(payroll(T)+ask>budget(T)||!salOK(T,ask,(p.con&&p.con.sal)||0))return false;p.con={sal:ask,yrs:clamp(yrs,1,3)};return true}
 
 // ---------- rookie classes ----------
 // Every offseason each region gets a class of 20-25 players aged 16–21 for next season: a core of 8 to 18 set by its hidden theme, filled out with
@@ -2516,7 +2521,7 @@ function logMove(tid,kind,inn,out,d,ii,oi){const ph=S.over||S.off?'Offseason':ph
 // Where a team sits in its region on points (0 = top, 1 = bottom), used to decide how aggressive it is.
 function regRank(T){const rs=PTV().filter(t=>t.reg===T.reg).sort((a,b)=>(S.pts[b.id]||0)-(S.pts[a.id]||0)||teamOvr(b)-teamOvr(a));return rs.length>1?rs.indexOf(T)/(rs.length-1):0}
 // AI teams open an academy in the preseason or offseason when they have the money, weaker teams first.
-function aiAcademy(T){const A=acadOf(T);if(A.lvl||!acadOpen())return;const room=capRoom(T)-ACPP*ACSZ;const rk=regRank(T);
+function aiAcademy(T){const A=acadOf(T);if(A.lvl||!acadOpen())return;const room=moneyRoom(T)-ACPP*ACSZ;const rk=regRank(T);
   if(room>=60000&&(rk>=.6||Math.random()<.2+rk*.3)&&setAcad(T.id,1)){if(!fwOpen())fillAcad(T.id);logMove(T.id,'acad')}}
 // Replace the weakest starter with a clearly better player the team can afford: its own academy first, then released pros, then qualifier players.
 function aiUpgrade(T,maxMoves,minGain){let done=0;
@@ -2702,7 +2707,8 @@ function tradeEval(a,b,give,get,mA,mB,fair){const A=S.teams[a],B=S.teams[b];cons
   {const u=get.find(id=>isUntouch(B,id));if(u){r.why=untouchWhy(B,u);r.lock=1;return r}const v=give.find(id=>isUntouch(A,id));if(v){r.why=untouchWhy(A,v);r.lock=1;return r}}
   const sIn=get.reduce((x,id)=>x+salOf(id),0),sOut=give.reduce((x,id)=>x+salOf(id),0);
   const ra=capRoom(A)-sIn+sOut-mA+mB,rb=capRoom(B)-sOut+sIn-mB+mA;
-  if(mA>Math.max(0,capRoom(A))||mB>Math.max(0,capRoom(B))){r.why=`${mA>Math.max(0,capRoom(A))?A.short:B.short} does not have that much budget left.`;return r}
+  if(mA>Math.max(0,moneyRoom(A))||mB>Math.max(0,moneyRoom(B))){r.why=`${mA>Math.max(0,moneyRoom(A))?A.short:B.short} does not have that much budget left.`;return r}
+  if(!salOK(A,sIn,sOut)&&sIn>sOut){r.why=`${A.short} would go over the ${money(SALCAP)} salary cap.`;return r}if(!salOK(B,sOut,sIn)&&sOut>sIn){r.why=`${B.short} would go over the ${money(SALCAP)} salary cap.`;return r}
   if(ra<0&&ra<capRoom(A)){r.why=`${A.short} would go over budget by ${money(-ra)}.`;return r}
   if(rb<0&&rb<capRoom(B)){r.why=`${B.short} would go over budget by ${money(-rb)}.`;return r}
   // Several lesser players are worth less than their sum to the team getting them: the best counts in full, the next 60%, then 35%.
@@ -3039,7 +3045,7 @@ function closeFW(){const F=S.fw;if(!F||F.done)return;F.done=true;F.rc=1;F.bids={
 function finishFW(){let g=0;while(fwOpen()&&g++<10)resolveWeek()}
 // When offseason free agency opens, expired contracts end: AI teams re-sign who they can afford, everyone else
 // (including your own players you didn't re-sign) goes to free agency, off the payroll.
-function endExpired(){for(const T of PTV())for(const id of expiring(T)){if(!isHuman(T.id)&&payroll(T)+salFor(eovr(S.players[id]))<=Math.min(budget(T),CAP)*.97&&resign(T.id,id,1+Math.floor(Math.random()*3)))continue;releaseAny(T.id,id);logMove(T.id,'rel',S.players[id].name,null,null,id)}}
+function endExpired(){for(const T of PTV())for(const id of expiring(T)){if(!isHuman(T.id)&&payroll(T)+salFor(eovr(S.players[id]))<=Math.min(budget(T),CAP)*.97&&salOK(T,salFor(eovr(S.players[id])),((S.players[id].con)||{}).sal||0)&&resign(T.id,id,1+Math.floor(Math.random()*3)))continue;releaseAny(T.id,id);logMove(T.id,'rel',S.players[id].name,null,null,id)}}
 // Offseason: before bidding opens, an AI team promotes an academy player when he helps the top 5 at least as much, for the
 // money, as the best free agent it could bid on (a promotion costs only a rookie deal).
 // Academies are for young players. In the offseason AI teams move on from prospects who've aged out (ACAGE, 25, or 24 with
@@ -3625,7 +3631,7 @@ function bidMenu(key,ask,why,acWhy){const cur=S.fw.bids[key];
 function viewOffseason(){
   offMig();const T=S.teams[S.user],o=S.off,v=o.view||o.step;
   const steps=[[1,'Retirements'],[2,'Patch notes'],[3,'Development'],[4,'Contracts'],[5,'Free agency'],[6,'Agent camp']].map(([n,l])=>`<button type="button" data-offstep="${n}" class="${v===n?'on':''}" ${n>o.step+1?'disabled':''}><small>Step ${n}</small>${l}</button>`).join('');
-  const cap=`<div class="capbar"><span>Payroll <b>${money(payroll(T))}</b> of your <b>${money(budget(T))}</b> budget${budget(T)>(SNUM()>1||S.off?ALLOW:CAP)?` (${money((SNUM()>1||S.off?ALLOW:CAP))} + ${money(budget(T)-(SNUM()>1||S.off?ALLOW:CAP))} saved)`:''}</span><div class="bar"><i style="width:${clamp(payroll(T)/budget(T)*100,0,100)}%"></i></div><span>${money(Math.max(0,capRoom(T)))} room</span></div>`;
+  const cap=`<div class="capbar"><span>Player salaries <b>${money(plPay(T))}</b> of the <b>${money(SALCAP)}</b> salary cap · Payroll <b>${money(payroll(T))}</b> of your <b>${money(budget(T))}</b> budget${budget(T)>(SNUM()>1||S.off?ALLOW:CAP)?` (${money((SNUM()>1||S.off?ALLOW:CAP))} + ${money(budget(T)-(SNUM()>1||S.off?ALLOW:CAP))} saved)`:''}</span><div class="bar"><i style="width:${clamp(payroll(T)/budget(T)*100,0,100)}%"></i></div><span>${money(Math.max(0,capRoom(T)))} room</span></div>`;
   let body='';
   if(v===1){const R=(o.ret||[]).filter(x=>S.players[x.id]).sort((a,b)=>(b.mine?1:0)-(a.mine?1:0)||b.o-a.o);
     const car=p=>{const c=(p.car||[]).filter(x=>x.st&&x.st.m);return{y:c.length,m:c.reduce((a,x)=>a+x.st.m,0)}};
@@ -3651,7 +3657,7 @@ function viewOffseason(){
     body=`<div class="banner" style="margin-bottom:10px">${T.lastSaved>=0?`You saved <b>${money(T.lastSaved)}</b> last season. Your budget for ${SYEAR()+1} is <b>${money(budget(T))}</b>: the ${money(ALLOW)} yearly allowance plus your savings.`:`You overspent by <b>${money(-T.lastSaved)}</b> last season, so your ${SYEAR()+1} budget is <b>${money(budget(T))}</b>.`}</div><p class="note">Every player aged a year. Each change comes from age (young players grow, players past 27 decline), and last season's rating. The boom, average or bust roll happened before the season: it changed how well the player played, and that shows up in his rating. Players who rated 1.00+ don't drop before 30. Overalls are graded on a curve against the whole league, so a player has to improve more than the field to climb.</p><div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th class="n">Age</th><th class="n">Last R</th><th class="n">Old OVR</th><th class="n">New OVR</th><th class="n">Change</th><th class="n">POT</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div></div>
       <div class="actions"><button class="pri" data-offstep="4">Next: contracts</button></div>`}
   else if(v===4){const ex=expiring(T);
-    const rows=ex.map(id=>{const p=S.players[id],ask=askRe(p),fits=payroll(T)-p.con.sal+ask<=budget(T);
+    const rows=ex.map(id=>{const p=S.players[id],ask=askRe(p),fits=payroll(T)-p.con.sal+ask<=budget(T)&&salOK(T,ask,p.con.sal);
       return `<tr><td class="pc">${pLink(id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}${wantsOut(p)?'<small class="sub" title="He wants a team that can push his career further. He leaves in free agency unless your coach persuades him.">Wants a move</small>':p.pr1===SYEAR()?'<small class="sub" title="Persuaded to stay one more year. Only a 1-year deal, at 30% more.">Persuaded · 1 more year</small>':''}</td><td>${esc(p.role)}</td><td class="n">${p.age}</td><td class="n">${dov(p)}</td><td class="n">${potG(p)}</td><td class="n">${money(p.con.sal)}</td><td class="n"><b>${money(ask)}</b></td><td class="ract">${wantsOut(p)?(canPersuade(T,p)?`<button class="edit" data-act="persuade" data-pid="${id}">Persuade · ${Math.round(PRCH[cbl(T,'pr')]*100)}%</button>`:`<span class="note">${p.prT===SYEAR()?'Refused. Leaving':prBlocked(p)?'Persuaded last year. Leaving':'Leaving'} in free agency</span>`):(p.pr1===SYEAR()?[1]:[1,2,3]).map(y=>`<button class="edit" data-resign="${id}:${y}" ${fits?'':'disabled'}>${y} yr</button>`).join('')}<button class="edit" data-rel="${id}">Release</button></td></tr>`}).join('');
     const signed=T.players.filter(id=>!ex.includes(id)).map(id=>{const p=S.players[id];return `<span class="tag">${esc(p.name)} · ${money(p.con.sal)} · ${p.con.yrs} yr${p.con.yrs>1?'s':''} left</span>`}).join('');
     body=`${cap}${coachReRow(T)}<p class="note">${ex.length?`${ex.length} contract${ex.length>1?'s':''} expired. Re-sign at the player's new asking salary, based on their new overall, or release them to free agency. Anyone left unsigned leaves when the season starts.`:'No contracts expired this year.'}</p>
@@ -4308,7 +4314,7 @@ const mbar=v=>`<span class="mbar"><b>${v}</b><i style="--w:${clamp((v-20)/77*100
 function acadHtml(T){const A=acadOf(T),L=ACAD[A.lvl],open=acadOpen(),full=T.players.length>=ROSTERMAX;
   const lv=ACAD.map((x,i)=>{const fits=payroll(T)-acadCost(T)+x.c<=budget(T),ok=open&&i!==A.lvl&&fits;
     return `<button type="button" class="aclv ${i===A.lvl?'on':''}" data-acl="${i}" ${ok?'':'disabled'}><b>${i?'Run an academy':'No academy'}</b><small>${x.c?`${money(x.c)} of budget · ${ACSZ} × ${money(ACPP)}`:'Free'}</small><small>${x.sl?`${ACSZ} players signed from free agency`:'Academy players return to free agency'}</small></button>`}).join('');
-  const rows=A.ids.map(id=>{const p=S.players[id];if(!p)return'';const o=ovr(p),dc=demCon(p),sal=dc?0:rookieSal(o),impX=isImport(p,T)&&importsOf(T)>=MAXIMP,can=!full&&!impX&&(dc||capRoom(T)>=sal);
+  const rows=A.ids.map(id=>{const p=S.players[id];if(!p)return'';const o=ovr(p),dc=demCon(p),sal=dc?0:rookieSal(o),impX=isImport(p,T)&&importsOf(T)>=MAXIMP,can=!full&&!impX&&(dc||moneyRoom(T)>=sal);
     return `<tr><td class="pc rpc"><span class="pnr">${pLink(id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}${isImport(p,T)?`<span class="tg imp" title="Counts toward your ${MAXIMP} import slots if promoted">Import · ${importsOf(T)}/${MAXIMP} used</span>`:''}</span></td><td>${esc(p.role)}</td><td class="mag">${p.ag.map(agIcon).join('')}</td><td class="n">${p.age}</td><td class="n"><span class="cb hp" style="${heat(dov(p),60,92)}">${dov(p)}</span></td><td class="n">${potG(p)}</td><td class="n">${p.acg?`<span class="up">+${p.acg}</span>`:'–'}</td>
       <td class="ract"><button class="edit" data-acp="${id}" ${can?'':'disabled'} title="${impX?`Import limit reached (${MAXIMP}/${MAXIMP}): release an import first`:full?'Main roster is full':can?(dc?'Back to the main roster on his current contract':''):'Not enough budget left'}">${impX?'Import limit':dc?`Move up · ${money(dc.sal)}`:`Promote · ${money(sal)}`}</button><button class="edit" data-acr="${id}">Cut</button></td></tr>`}).join('')
     +(A.lvl?Array.from({length:L.sl-A.ids.length},()=>`<tr class="open"><td colspan="9"><span class="note">Open slot</span> <button class="edit" data-tab="fa">Sign from free agents</button> <button class="edit" data-act="acfill">${fwOpen()?'Make offers for me':'Fill for me'}</button>${T.players.filter(id=>!sendDownWhy(T,id)).map(id=>`<button class="edit" data-sdn="${id}" title="Send this bench player down. He keeps his contract.">Send down ${esc(S.players[id].name)}</button>`).join(' ')}</tr>`).join(''):'');
@@ -4400,7 +4406,7 @@ function viewFA(){
 }
 const agentOpts=(sel,extra='')=>Object.keys(AG).map(r=>`<optgroup label="${r}">${AG[r].map(a=>`<option ${a===sel?'selected':''}>${a}</option>`).join('')}</optgroup>`).join('');
 
-function viewCoach(){const T=S.teams[S.user],C=coachOf(T),used=cbUsed(T),left=CBUYMAX-used,room=capRoom(T),off=!!(S.off||S.over),league=MODE==='league';
+function viewCoach(){const T=S.teams[S.user],C=coachOf(T),used=cbUsed(T),left=CBUYMAX-used,room=moneyRoom(T),off=!!(S.off||S.over),league=MODE==='league';
   const own=Object.keys(C.b),free=BKEYS.filter(k=>!C.b[k]),canBuy=!league&&left>0;
   if(CVW.sel!=='new'&&!own.includes(CVW.sel))CVW.sel=own[0]||(league?null:'new');if(CVW.pick&&!free.includes(CVW.pick))CVW.pick=null;
   const adding=CVW.sel==='new',pv=adding&&CVW.pick;
