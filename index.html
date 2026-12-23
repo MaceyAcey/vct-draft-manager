@@ -4256,9 +4256,11 @@ function viewSeason(){
       <h3>${esc(p.n)}</h3><div class="note">${esc(p.when)} · ${esc(where)}</div><p>${esc(p.info)}</p>${res}</div>`}).join('');
   const regions=RK.map(r=>{
     const c2=S.events['cup2_'+r],cp=c2&&c2.done?c2.place:[],ci=id=>{const i=cp.indexOf(id);return i<0?99:i};
-    const ts=regionTeams(r).sort((a,b)=>S.pts[b.id]-S.pts[a.id]||ci(a.id)-ci(b.id)||a.name.localeCompare(b.name));const max=Math.max(1,...ts.map(t=>S.pts[t.id]));
+    // Tier 2 teams that played a tier 1 event this season (via the open qualifiers) are listed with their points too.
+    const t2=[...new Set(Object.values(S.events).filter(e=>e.teams&&!e.oqp).flatMap(e=>e.teams))].map(id=>S.teams[id]).filter(t=>t&&t.chal&&t.reg===r);
+    const ts=[...regionTeams(r),...t2].sort((a,b)=>(S.pts[b.id]||0)-(S.pts[a.id]||0)||ci(a.id)-ci(b.id)||a.name.localeCompare(b.name));const max=Math.max(1,...ts.map(t=>S.pts[t.id]||0));
     const rows=ts.map((t,i)=>{const br=ptsBreak(t.id);const q=S.chq&&S.chq[t.id];
-      return `<div class="pt ${t.id===S.user?'me':''}"><span class="rk">${i+1}</span>${tLink(t.id,mini(t.id))}<span class="tn"><b>${tLink(t.id,esc(t.name))}</b>${q?`<span class="qtag">Champions · ${q==='cup1'?'seed 1, Stage 2 Cup winner':q==='cup2'?'seed 2, Stage 2 Cup runner-up':q==='points'?'on points':'via Stage 2 Cup'}</span>`:''}<span class="brk2">${br.map(([k,v])=>`<i>${k} ${v}</i>`).join('')}</span></span><span class="pbar"><i style="width:${S.pts[t.id]/max*100}%;background:${tbar(t.id)}"></i></span><span class="pv">${S.pts[t.id]}</span></div>`}).join('');
+      return `<div class="pt ${t.id===S.user?'me':''}"><span class="rk">${i+1}</span>${tLink(t.id,mini(t.id))}<span class="tn"><b>${tLink(t.id,esc(t.name))}</b>${t.chal?'<span class="tg" title="Tier 2 team from the open qualifiers">T2</span>':''}${q?`<span class="qtag">Champions · ${q==='cup1'?'seed 1, Stage 2 Cup winner':q==='cup2'?'seed 2, Stage 2 Cup runner-up':q==='points'?'on points':'via Stage 2 Cup'}</span>`:''}<span class="brk2">${br.map(([k,v])=>`<i>${k} ${v}</i>`).join('')}</span></span><span class="pbar"><i style="width:${(S.pts[t.id]||0)/max*100}%;background:${tbar(t.id)}"></i></span><span class="pv">${S.pts[t.id]||0}</span></div>`}).join('');
     return `<div class="panel rp"><h3>${REG[r]}</h3>${rows}</div>`}).join('');
   return `<div class="shead"><div><h2 style="margin:0">${SYEAR()} circuit · Season ${SNUM()}</h2><p class="note" style="margin:2px 0 0">${S.over?'Season complete.':`Event ${S.phase+1} of ${PH.length} · ${esc(PH[S.phase].n)}`}</p></div>
   <div class="prog" aria-label="Season progress">${PH.map((p,i)=>`<i class="${i<cur?'d':i===S.phase&&!S.over?'n':''}"></i>`).join('')}</div></div>
