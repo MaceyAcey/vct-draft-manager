@@ -1291,6 +1291,10 @@ const cvqAt=(T,q)=>{for(let i=1;i<T.length;i++)if(q<=T[i][0]){const [a,ya]=T[i-1
 const cvqOf=(T,y)=>{if(y>=T[0][1])return -(y-T[0][1]);for(let i=1;i<T.length;i++)if(y>=T[i][1]){const [a,ya]=T[i-1],[b,yb]=T[i];return a+(b-a)*(ya-y)/(ya-yb)}return 1+(T[T.length-1][1]-y)};
 const cvMap=(F,G,y)=>{const q=cvqOf(F,y);return q<0?G[0][1]-q:q>1?G[G.length-1][1]-(q-1):cvqAt(G,q)};
 const cvShift=y=>cvMap(CVT_OLD,CVT,y),cvBack=y=>cvMap(CVT,CVT_OLD,y);
+// Belle, Dec 23: the NBA 2K16 launch spread, measured on tier 1 starters only: 1.3% at 90-94, 4.2% at 85-89, 8.4% at
+// 80-84, 22.4% at 75-79, 40.2% at 70-74, 22.7% at 65-69 and 0.7% at 64 or below. Given as the share of starters above
+// each tier boundary.
+const T2K=[[0,94.4],[.0133,89.5],[.0555,84.5],[.1399,79.5],[.3643,74.5],[.7665,69.5],[.9932,64.5],[1,62]];
 const cvAt=q=>{for(let i=1;i<CVT.length;i++)if(q<=CVT[i][0]){const [a,ya]=CVT[i-1],[b,yb]=CVT[i];return ya+(yb-ya)*(q-a)/(b-a)}return CVT[CVT.length-1][1]};
 const eovr=p=>ATTRS.reduce((s,[k])=>s+(p[k]??p.aim??70)*OVW[k],0);
 // Dec 2026 (Belle): the 2K curve is baked into players' actual ratings, so the overall shown is the rating the game uses.
@@ -1307,9 +1311,9 @@ const cvInv=(c,y)=>{const L=c.length;if(y<=c[0][1])return c[0][0]-(c[0][1]-y);if
 const cvb2=v=>cvI(CVB,cvInv(CVB1,v));
 function cvb2Save(s){for(const p of Object.values(s.players||{})){if(!p)continue;const e=eovr(p),sh=cvb2(e)-e;if(Math.abs(sh)<.005)continue;for(const [k] of ATTRS)if(Number.isFinite(p[k]))p[k]=clamp(Math.round((p[k]+sh)*100)/100,1,99);if(Number.isFinite(p.pot))p.pot=clamp(Math.round(cvb2(p.pot)),1,99)}}
 function bakeP(p,C){if(!p)return p;const e=eovr(p),sh=cvI(C,e)-e;for(const [k] of ATTRS)if(Number.isFinite(p[k]))p[k]=clamp(Math.round((p[k]+sh)*100)/100,1,99);if(Number.isFinite(p.pot))p.pot=clamp(Math.round(cvI(C,p.pot)),1,99);return p}
-function buildCurve(s,potf){if(!potf)return IDCV;const ps=Object.values(s.teams||{}).filter(T=>!T.chal).flatMap(T=>T.players.map(id=>s.players[id])).filter(Boolean);if(ps.length<20)return null;
+function buildCurve(s,potf,TT){if(!potf)return IDCV;const ps=Object.values(s.teams||{}).filter(T=>!T.chal).flatMap(T=>T.players.map(id=>s.players[id])).filter(Boolean);if(ps.length<20)return null;
   const v=ps.map(potf||eovr).sort((a,b)=>b-a),n=v.length,bins=new Map();
-  v.forEach((x,i)=>{const k=Math.round(x),b=bins.get(k)||[0,0];b[0]+=cvAt((i+.5)/n);b[1]++;bins.set(k,b)});
+  v.forEach((x,i)=>{const k=Math.round(x),b=bins.get(k)||[0,0];b[0]+=TT?cvqAt(TT,(i+.5)/n):cvAt((i+.5)/n);b[1]++;bins.set(k,b)});
   const pts=[...bins.entries()].map(([k,[t,c]])=>[k,t/c]).sort((a,b)=>a[0]-b[0]);
   for(let i=1;i<pts.length;i++)pts[i][1]=Math.max(pts[i][1],pts[i-1][1]+.4);
   return pts.map(([x,y])=>[x,Math.round(y*100)/100])}
@@ -1418,7 +1422,7 @@ const canRelease=p=>!!p&&!isLocked(p);
 // Ages come from real birth dates where known (AGEB); otherwise they are this game's own seeded estimates. Potential is this game's own estimate from age and match rating.
 const CAP=1500000,MINSAL=20000,MAXSAL=400000;
 // Pay rises with overall on a power curve: about $45k at 70, $100k at 75, $180k at 80, $305k at 85, and the $400k max from 88.
-const salFor=o=>{let d=dO(o);if(typeof S==='undefined'||!S||S.cvv>=2)d=cvBack(d);return clamp(Math.round((d>=63?60000+(d-63)*11000:60000-(63-d)*5000)/5000)*5000,MINSAL,MAXSAL)};
+const salFor=o=>{let d=dO(o);if(typeof S==='undefined'||!S||S.cvv===2)d=cvBack(d);return clamp(Math.round((d>=63?60000+(d-63)*11000:60000-(63-d)*5000)/5000)*5000,MINSAL,MAXSAL)};
 // Academy: a youth side that costs a fixed chunk of the cap and develops prospects every stage.
 const ACPP=40000,ACSZ=5;
 const ACAD=[{n:'None',c:0,sl:0,g:0},{n:'Academy',c:ACPP*ACSZ,sl:ACSZ,g:1}];
@@ -1707,7 +1711,7 @@ function rollBudgets(){for(const T of PTV()){const left=budget(T)-spentOf(T);T.l
 function faMeta(f){if(f.pro){const p=S.players[f.pro];return{age:p.age,pot:p.pot,ask:salFor(eovr(p)),o:ovr(p)}}const sp=S&&S.players[faId(f.vid)];if(sp){initMeta(sp);return{age:sp.age,pot:sp.pot,ask:salFor(eovr(sp)),o:ovr(sp)}}
   if(f.rk)return{age:f.rkA+SYEAR()+(S.off?1:0)-f.rk,pot:f.rkP,ask:salFor(eovr(f)),o:f.ovr};
   if(!f._m){const r=seeded('meta'+f.vid);let a=clamp(Math.round(20+(r()+r()+r()-1.5)*4),16,32);if(FABD[f.vid])a=bdAge(FABD[f.vid],2027);if(FAAGE[f.vid])a=FAAGE[f.vid];if(edAge(f.vid)!=null)a=edAge(f.vid);f._m={a,pot:FAPOT[f.vid]||potFor(f.ovr,a,r)}}
-  return{age:f._m.a+SYEAR()-2027,pot:f.dp!=null?Math.max(f.ovr,Math.round(invO(f.dp))):f._m.pot,ask:salFor(eovr(f)),o:f.ovr}}
+  const pd=(S&&S.fpd&&S.fpd[f.vid])||0;return{age:f._m.a+SYEAR()-2027,pot:f.dp!=null?Math.max(f.ovr,Math.round(invO(f.dp)+pd)):Math.max(f.ovr,Math.round(f._m.pot+pd)),ask:salFor(eovr(f)),o:f.ovr}}
 const proFAs=()=>Object.values(S.players).filter(p=>!p.team&&(!p.fa||p.t1)&&!p.trial&&!p.acad&&!p.ret);
 function releaseAny(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p)return;p.relBy=tid+SYEAR();T.players=T.players.filter(x=>x!==pid);T.starters=T.starters.filter(x=>x!==pid);p.lastReg=T.reg;p.lastTeam=tid;p.team=null;p.con=null;const h=(p.hist||[]).filter(x=>x[0]===tid&&!x[2]).pop();if(h){h[2]=hiL();h[4]=hiE()}}
 function signPro(tid,pid,yrs=2){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||T.players.length>=ROSTERMAX)return false;if(isImport(p,T)&&importsOf(T)>=MAXIMP)return false;const ask=salFor(eovr(p));if(capRoom(T)<ask)return false;
@@ -2269,7 +2273,7 @@ function stageCenter(){const pr=PTV().flatMap(T=>T.players.map(id=>S.players[id]
 // "average"): about 0.86 at 70, 0.94 at 75, 1.02 at 80, 1.10 at 85, flattening to about 1.20 at 95. Development judges each
 // season against this, so an average year at any overall is a par season, a star needs to beat a star's mark, and a young
 // player beating his own mark grows even if a veteran star would call that number a slump.
-const parRt=o=>clamp(o<=85?.973+.0137*(o-76.9):1.084+.0055*(o-85),.72,1.2);
+const parRt=o0=>{const o=S&&S.rr2k?cvMap(T2K,CVT,o0):o0;return clamp(o<=85?.973+.0137*(o-76.9):1.084+.0055*(o-85),.72,1.2)};
 // Open qualifier play counts for development too, but for less than tier 1: a qualifier season is judged against the other
 // qualifier players at the same overall (their ratings run high against weaker teams), counts at 60% of the gap and half
 // the maps, can add at most +2.5 from performance (tier 1: +5), and never raises potential. Tier 1 maps also give a small
@@ -2513,11 +2517,37 @@ function rookieClass(){S.seed=S.seed||String(Math.floor(Math.random()*1e9));S.ro
       S.rookies.push(row)}}
   injectRookies(S)}
 // Puts this save's rookies into the free agent pool. Rookies still unsigned three seasons after their class leave it.
+// The yearly re-rate, the way 2K re-rates its whole league each season: when the offseason ends, the tier 1
+// starters are lined up by rating and mapped onto the 2K16 spread above, and every player in the game (bench, academy,
+// qualifier players, free agents, rookies) is moved by the same map at his rating. Nobody changes rank; a player only
+// rises or falls against everyone else. Below the weakest starter the map moves everyone by the same amount as him, and
+// above the best by 0.8 a point, so free agents land exactly where they'd rank among the starters and can't float above them.
+function rr2kMap(){const st=PTV().flatMap(T=>T.starters.map(id=>S.players[id])).filter(p=>p&&!p.trial);if(st.length<40)return null;
+  const v=st.map(eovr).sort((a,b)=>b-a),n=v.length,bins=new Map();
+  v.forEach((x,i)=>{const k=Math.round(x*2)/2,b=bins.get(k)||[0,0];b[0]+=cvqAt(T2K,(i+.5)/n);b[1]++;bins.set(k,b)});
+  const pts=[...bins.entries()].map(([k,[t,c]])=>[k,t/c]).sort((a,b)=>a[0]-b[0]);for(let i=1;i<pts.length;i++)pts[i][1]=Math.max(pts[i][1],pts[i-1][1]+.2);return pts}
+function leagueRerate(){if(!S||!FAREADY)return;const M=rr2kMap();if(!M)return;const sh=e=>cvI(M,e)-e;
+  const mv=o=>{const e=eovr(o),d=sh(e);for(const [k] of ATTRS)if(Number.isFinite(o[k]))o[k]=clamp(Math.round((o[k]+d)*100)/100,1,99)};
+  const pv=v=>clamp(Math.round(v+sh(v)),1,99);
+  for(const p of Object.values(S.players)){if(!p||p.ret)continue;mv(p);if(Number.isFinite(p.pot))p.pot=pv(p.pot)}
+  S.fad=S.fad||{};S.fpd=S.fpd||{};
+  for(const f of FA){const p=S.players[faId(f.vid)];
+    if(f.rk){const x=(S.rookies||[]).find(z=>z.vid===f.vid);if(!p){const d=sh(eovr(f));for(const [k] of ATTRS)if(f[k]!=null){f[k]=clamp(Math.round((f[k]+d)*100)/100,1,99);if(x&&x[k]!=null)x[k]=f[k]}}
+      if(x&&Number.isFinite(x.rkP)){x.rkP=pv(x.rkP);f.rkP=x.rkP;if(f._m)f._m.pot=x.rkP}f.ovr=ovr(f);continue}
+    const b=f._b0||f;if(p){const ks=ATTRS.map(([k])=>k).filter(k=>p[k]!=null&&b[k]!=null);if(ks.length)S.fad[f.vid]=Math.round(ks.reduce((x,k)=>x+p[k]-b[k],0)/ks.length*100)/100}
+    else S.fad[f.vid]=Math.round(((S.fad[f.vid]||0)+sh(eovr(f)))*100)/100;
+    const pt=faMeta(f).pot;if(Number.isFinite(pt))S.fpd[f.vid]=Math.round(((S.fpd[f.vid]||0)+sh(pt))*100)/100}
+  faApplyDev(S);
+  // Salaries and development already read the new scale (cvv 3, parRt); re-anchor the development centre and the potential curve.
+  S.cvv=3;S.rr2k=(S.rr2k||0)+1;const ps=PTV().flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);
+  if(ps.length){S.dRef=ps.reduce((x,p)=>x+eovr(p),0)/ps.length;S.dSd=Math.sqrt(ps.reduce((x,p)=>x+(eovr(p)-S.dRef)**2,0)/ps.length)}
+  S.pcv=buildCurve(S,p=>p.pot??ovr(p),T2K)||S.pcv}
 function injectRookies(s){metaApply();if(!FAREADY)return;FA=FA.concat(FAHID).filter(f=>!f.rk&&!f.cu);FAHID=[];faCustom(s);{const R=DELS();if(R.size){FAHID=FA.filter(f=>R.has('f:'+f.vid));FA=FA.filter(f=>!R.has('f:'+f.vid))}}
   // Qualifier players who retired (S.faRet) leave the pool for good.
   if(s&&s.faRet&&s.faRet.length){const X=new Set(s.faRet);FAHID=FAHID.concat(FA.filter(f=>X.has(f.vid)));FA=FA.filter(f=>!X.has(f.vid))}if(s&&s.rookies){const yr=s.season||2027;
   for(const x of s.rookies){if(!s.players[faId(x.vid)]&&yr-x.rk>=3)continue;const f={...x,ag:x.ag.slice()};f.ovr=ovr(f);f._m={a:x.rkA-(x.rk-2027),pot:x.rkP};FA.push(f);if(!FAEV[x.ev])FAEV[x.ev]=`${x.rk} rookie class`}}
-  faApplyEdits(s);faApplyDev(s);FAMAP=new Map(FA.map(f=>[f.vid,f]));FAREG={};for(const f of FA)(FAREG[homeOf(f)]=FAREG[homeOf(f)]||[]).push(f)}
+  faApplyEdits(s);faApplyDev(s);FAMAP=new Map(FA.map(f=>[f.vid,f]));FAREG={};for(const f of FA)(FAREG[homeOf(f)]=FAREG[homeOf(f)]||[]).push(f);
+  if(s&&typeof S!=='undefined'&&s===S&&!S.rr2k&&PTV().length)try{leagueRerate()}catch(e){console.error(e)}}
 // Qualifier free agents develop too: each offseason the young ones grow toward their potential (a few boom, a few stall)
 // and players past 27 slowly decline, so new talent rises through the pool. Each player's total change is kept in the save
 // (S.fad, in attribute points) and put back on the base data whenever the pool is loaded.
@@ -3246,7 +3276,9 @@ function finishOffseason(auto){
   for(const T of PTV())for(const id of expiring(T)){if(auto&&resign(T.id,id,2))continue;releaseAny(T.id,id)}
   offMig();if(S.off.step<5)offFA();finishFW();
   aiFillShort();for(const T of PTV()){if(T.players.length<5&&FA.length)autoFill(T.id);while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id)}
-  if(S.cvRef)S.cv=S.cvRef;S.eBase=starterAvg();if(!S.pcv)S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;try{newsScan()}catch(e){console.error(e)}nextSeason();
+  if(S.cvRef)S.cv=S.cvRef;
+  // Re-rate once the offseason's moves are done, so it lines up the starters who'll actually play the new season.
+  try{leagueRerate()}catch(e){console.error(e)}S.eBase=starterAvg();if(!S.pcv)S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;try{newsScan()}catch(e){console.error(e)}nextSeason();
 }
 // At the start of each season every player rolls boom, average or bust from his odds. It changes how well he plays all
 // season (a boom plays about 2.5–5 points above his ratings, a bust 2.5–5 below), and so his stats and his growth afterwards.
