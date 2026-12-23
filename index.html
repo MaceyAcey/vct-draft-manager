@@ -2281,10 +2281,15 @@ const parRt=o0=>{const o=S&&S.rr2k?cvMap(T2K,CVT,o0):o0;return clamp(o<=85?.973+
 const QW={rt:.6,m:.5,up:2.5};
 function qParFit(){const L=Object.values(S.players).filter(p=>!p.ret&&p.qs&&p.qs.m>=6).map(p=>[dov(p),pstat({...p,st:p.qs}).rt]).filter(x=>x[1]!=null);
   if(L.length<10)return()=>1;const mo=L.reduce((a,x)=>a+x[0],0)/L.length,mr=L.reduce((a,x)=>a+x[1],0)/L.length;return o=>mr+.0137*(o-mo)}
+// How much a team won this season: a regional event title 1 (final 0.5), a Masters title 1.5 (final 0.75, top 4 0.4),
+// Champions 2 (final 1, top 4 0.5). Qualifier events don't count.
+function teamSuccess(){const W={};for(const [id,e] of Object.entries(S.events||{})){if(!e||!e.place||!e.place.length||/^oq_/.test(id))continue;
+  const sc=id==='ch'?[2,1,.5,.5]:/^m[12]$/.test(id)?[1.5,.75,.4,.4]:/^(kick|cup)/.test(id)?[1,.5]:null;if(!sc)continue;
+  sc.forEach((v,i)=>{const t=e.place[i];if(t)W[t]=(W[t]||0)+v})}return W}
 function beginOffseason(){
   if(S.off||!S.over)return;try{seasonAwards()}catch(e){console.error(e)}const dev=[],did=[];rollBudgets();
   if(!S.cvRef)S.cvRef=S.cv;S.cv=S.cvRef;const rets=retirePlayers(),qret=retireQualifiers();
-  const qPar=qParFit();
+  const qPar=qParFit(),TW=teamSuccess();
   for(const p of Object.values(S.players)){initMeta(p);if(p.ret||!p.team&&p.fa&&!p.acad&&!p.t1&&!(p.qs&&p.qs.m>=6))continue;
     const o=ovr(p),od=dov(p),st=p.st&&p.st.m?pstat(p):null,aa=DAGE(p.age),xr=parRt(od),pf=st&&st.m>=8&&st.rt!=null?clamp((st.rt-xr)*15,-3,3):0;
     const t1=!!(st&&st.m>=8&&st.rt!=null),qs=!t1&&p.qs&&p.qs.m>=6?pstat({...p,st:p.qs}):null,mW=t1?st.m:qs&&qs.rt!=null?qs.m*QW.m:0;
@@ -2309,6 +2314,9 @@ function beginOffseason(){
     let d=(vet?vd:aa*(rt!=null?1-(yg?.25:.6)*Math.min(1,mW/20):bench?1-(yg?.25:.6):1))+sp*(sp>=0?AGEUP[ab]*vup:AGEDN[ab])+rnd(-.6,.6)+(dt==='boom'?pq*(yg?1.5+Math.min(gap,12)*.25:p.age<=25?1+gap*.2:1+gap*.1):dt==='bust'?-.5:0);
     // Breakout: a boom year at 23 or younger that he actually played well in also lifts his ceiling by 2 (not on top of the good-season raise).
     if(dt==='boom'&&yg&&pq>=.5&&t1)p.dp=Math.min(99,Math.max(p.dp,dp0+2));
+    // Winning counts: a starter (8+ maps) on a team that won this season gets half a point per point of team success
+    // (a regional title is 1), up to 1.5, still under his potential ceiling below.
+    const ws=t1&&p.team&&TW[p.team]?Math.min(3,TW[p.team]):0;if(ws&&p.age<=27)d+=Math.min(1.5,.5*ws);
     // Coach badges: Talent Developer (22 and under) and Stud Finder (academy players) add growth.
     if(p.age<=22)d+=1.2*cbl(CT,'td');
     if(t1)d+=.6*Math.min(1,st.m/30);
@@ -2326,7 +2334,9 @@ function beginOffseason(){
     // chance by about 0.4 points (up to ±8), mostly against the bust chance. The new odds stick.
     let bbd=0;if(rt!=null){const [b0,a0,u0]=devPct(p);bbd=Math.round(clamp((rt-xr)*50,-8,8)*Math.min(1,mW/20));
       let b=clamp(b0+bbd,3,35),u=clamp(Math.round(u0-bbd*.6),2,40);p.bb=[b,100-b-u,u];bbd=b-b0}
-    p._d=d;p._od=od;p._dt=dt;p.ldt=dt;p._rt=rt;p._xr=xr;p.gy=(rt!=null&&rt>=xr+.03&&mW>=8)||(dt==='boom'&&pq>=.5)?SYEAR():0;did.push(p);if(p.team){p.tn=p.tnT===p.team?(p.tn||0)+1:1;p.tnT=p.team}p.age++;delete p.sr;delete p.sf;
+    p._d=d;p._od=od;p._dt=dt;p.ldt=dt;p._rt=rt;p._xr=xr;p.gy=(rt!=null&&rt>=xr+.03&&mW>=8)||(dt==='boom'&&pq>=.5)?SYEAR():0;
+    // A trophy-winning starter (27 and under, within 0.08 of expected) or a young player (23 and under) who held his own (within 0.05 of his expected rating, 8+ maps) keeps the overall he had: the re-rate can take back his growth but not push him below it.
+    p.hy=(p.age<=23&&rt!=null&&mW>=8&&rt>=xr-.05)||(ws>=1&&p.age<=27&&rt!=null&&rt>=xr-.08)?SYEAR():0;p.hod=od;did.push(p);if(p.team){p.tn=p.tnT===p.team?(p.tn||0)+1:1;p.tnT=p.team}p.age++;delete p.sr;delete p.sf;
     if(p.con&&(p.team||p.dem))p.con.yrs=Math.max(0,p.con.yrs-1);if(p.dem&&p.con&&p.con.yrs<=0){delete p.dem;p.con=null}
     if(p.team===S.user)dev.push({id:p.id,o,od,age:p.age,rt:st?st.rt:null,m:st?st.m:0,aa:aa>=1?1:aa<0?-1:0,pf:pf>=1?1:pf<=-1?-1:0,dt,bbd})}
   // Keep the league on the curve: the total growth of rostered pros is taken back mostly from the veterans (who decline as the
@@ -2346,6 +2356,8 @@ function beginOffseason(){
     // A clearly good season (0.03+ over his expected rating on 8+ maps) or a boom he played to keeps its full growth, so a
     // breakout shows as one. The yearly 2K16 re-rate, not this squeeze, keeps the league on its scale.
     if(p.gy===SYEAR())return p._od+p._d;
+    // A trophy winner or a young player who held his own keeps his overall and up to 2 of his growth.
+    if(p.hy===SYEAR())return p._od+Math.max(0,Math.min(2,p._d));
     // 23 and under, an average-or-better season (within 0.12 of his expected rating) keeps its growth, up to 1.5; at 24-25 (within 0.08) he drops at most 0.3.
     if(a<=23&&p._rt>=X-.12)return p._od+Math.max(0,Math.min(1.5,p._d));
     if(a<=25&&p._rt>=X-.08)return p._od+Math.max(-.3,Math.min(1,p._d));
@@ -2550,9 +2562,9 @@ function rr2kMap(proj){const st=rr2kPool(proj);if(st.length<40)return null;
 // his growth stands, so a Demon1-style breakout shows in full. The very first pass on a save (soft=false) is a full one.
 function leagueRerate(proj,soft){if(!S||!FAREADY)return;const M=rr2kMap(proj);if(!M)return;const k=1,cap=soft?4:99,y=SYEAR();
   const sh=e=>clamp((cvI(M,e)-e)*k,-cap,cap);
-  const mv=(o,keep)=>{const e=eovr(o),d=keep?Math.max(0,sh(e)):sh(e);for(const [k] of ATTRS)if(Number.isFinite(o[k]))o[k]=clamp(Math.round((o[k]+d)*100)/100,1,99)};
+  const mv=(o,keep,flo)=>{const e=eovr(o);let d=keep?Math.max(0,sh(e)):sh(e);if(flo!=null)d=Math.max(d,Math.min(0,flo));for(const [k] of ATTRS)if(Number.isFinite(o[k]))o[k]=clamp(Math.round((o[k]+d)*100)/100,1,99)};
   const pv=(v,keep)=>clamp(Math.round(v+(keep?Math.max(0,sh(v)):sh(v))),1,99);
-  for(const p of Object.values(S.players)){if(!p||p.ret)continue;const kp=soft&&p.gy===y;mv(p,kp);if(Number.isFinite(p.pot))p.pot=pv(p.pot,kp);if(Number.isFinite(p.dp))p.dp=pv(p.dp,kp)}
+  for(const p of Object.values(S.players)){if(!p||p.ret)continue;const kp=soft&&p.gy===y,hd=soft&&!kp&&p.hy===y&&Number.isFinite(p.hod)?p.hod-dov(p)+.4:null;mv(p,kp,hd);if(Number.isFinite(p.pot))p.pot=pv(p.pot,kp);if(Number.isFinite(p.dp))p.dp=pv(p.dp,kp)}
   S.fad=S.fad||{};S.fpd=S.fpd||{};
   for(const f of FA){const p=S.players[faId(f.vid)];
     if(f.rk){const x=(S.rookies||[]).find(z=>z.vid===f.vid);if(!p){const d=sh(eovr(f));for(const [k] of ATTRS)if(f[k]!=null){f[k]=clamp(Math.round((f[k]+d)*100)/100,1,99);if(x&&x[k]!=null)x[k]=f[k]}}
