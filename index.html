@@ -3363,7 +3363,12 @@ function afterHumanMatch(id,m){
 
 // ---------- views ----------
 const app=$('app');
-function render(){try{render0()}catch(e){console.error(e);if(S&&S.tab!=='home'){S.tab='home';try{render0();return}catch(e2){console.error(e2)}}app.innerHTML='<p style="padding:24px">Something went wrong showing this page. Reload to try again.</p>'}}
+// Saving (Belle, Dec 22): every screen change also queues a save a second later, and leaving or reloading the page (or
+// switching away from the tab) saves at once, so a reload never loses progress.
+let RSVT=0;function saveSoon(){if(MODE!=='solo'||!S)return;clearTimeout(RSVT);RSVT=setTimeout(()=>{try{save()}catch(e){}},1000)}
+function saveNow(){if(MODE!=='solo'||!S)return;clearTimeout(RSVT);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{slotSync(true)}catch(e){}}
+window.addEventListener('pagehide',saveNow);window.addEventListener('beforeunload',saveNow);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveNow()});
+function render(){saveSoon();try{render0()}catch(e){console.error(e);if(S&&S.tab!=='home'){S.tab='home';try{render0();return}catch(e2){console.error(e2)}}app.innerHTML='<p style="padding:24px">Something went wrong showing this page. Reload to try again.</p>'}}
 function render0(){try{applyLocs()}catch(e){}rzAll();if(SHOWADMIN&&typeof SBADMIN!=='undefined'&&SBADMIN){renderAdmin();return}if(MODE==='league'){if(!S)renderLeagueShell();else{renderGame();scheduleSave()}return}if(SHOWSAVES){renderSaves();return}if(!S){renderPick();return}renderGame();save()}
 
 
