@@ -2777,6 +2777,12 @@ function tradeEval(a,b,give,get,mA,mB,fair){const A=S.teams[a],B=S.teams[b];cons
   const lowOk=T=>MODE==='solo';if((na<5&&!lowOk(A))||(nb<5&&!lowOk(B))){r.why=`${na<5&&!lowOk(A)?A.short:B.short} would have fewer than 5 players.`;return r}
   r.short=na<5&&lowOk(A)?5-na:nb<5&&lowOk(B)?5-nb:0;
   if(na>ROSTERMAX||nb>ROSTERMAX){r.why=`${na>ROSTERMAX?A.short:B.short} would have more than ${ROSTERMAX} players.`;return r}
+  // Qualifier orgs trade too: not mid-qualifier, at most 5 players, and within their limit on players from outside their sub-region.
+  for(const [T,n,out,inn] of [[A,na,give,get],[B,nb,get,give]]){if(!T.chal)continue;
+    if(!T.chal.org){r.why=`${T.short} is a team without an org, so there's no one to trade with. Its players can be signed as free agents.`;return r}
+    if(chalLock(T)){r.why=`${T.short} is playing a qualifier right now. Try again once it's over.`;return r}
+    if(n>5){r.why=`Qualifier teams carry 5 players, so ${T.short} would need to send one back.`;return r}
+    if(T.players.filter(id=>!out.includes(id)).concat(inn).filter(id=>outSub(S.players[id],T)).length>CHOUT){r.why=`${T.short} can only have ${CHOUT} players from outside ${T.chal.p||'its area'}.`;return r}}
   const imp=(T,out,inn)=>T.players.filter(id=>!out.includes(id)).concat(inn).filter(id=>isImport(S.players[id],T)).length;
   if(imp(A,give,get)>MAXIMP||imp(B,get,give)>MAXIMP){r.why='That would break the import limit.';return r}
   {const u=get.find(id=>isUntouch(B,id));if(u){r.why=untouchWhy(B,u);r.lock=1;return r}const v=give.find(id=>isUntouch(A,id));if(v){r.why=untouchWhy(A,v);r.lock=1;return r}}
@@ -2799,11 +2805,12 @@ function applyTrade(a,b,give,get,mA,mB){const A=S.teams[a],B=S.teams[b];mA=Math.
   // Remember what a team paid in cash for the players it received, so it doesn't sell them on at a loss the same season.
   if(mA>=50000&&get.length)for(const id of get){const q=S.players[id];if(q)q.buy={t:a,y:SYEAR(),m:Math.round(mA/get.length)}}
   if(mB>=50000&&give.length)for(const id of give){const q=S.players[id];if(q)q.buy={t:b,y:SYEAR(),m:Math.round(mB/give.length)}}
-  const mv=(id,F,T)=>{const p=S.players[id];if(inAcad(F,id)){F.acad.ids=F.acad.ids.filter(x=>x!==id);delete p.acad;if(demCon(p))delete p.dem;else{delete p.dem;p.con={sal:rookieSal(eovr(p)),yrs:2};p.rookie=true;p.t1=true}}F.players=F.players.filter(x=>x!==id);F.starters=F.starters.filter(x=>x!==id);T.players.push(id);p.team=T.id;p.lastTeam=F.id;lockNew(p);
+  const mv=(id,F,T)=>{const p=S.players[id];if(!T.chal&&p.fa)p.t1=true;if(!p.con||!(p.con.yrs>0))p.con={sal:T.chal?chalSal(p):salFor(eovr(p)),yrs:1};if(inAcad(F,id)){F.acad.ids=F.acad.ids.filter(x=>x!==id);delete p.acad;if(demCon(p))delete p.dem;else{delete p.dem;p.con={sal:rookieSal(eovr(p)),yrs:2};p.rookie=true;p.t1=true}}F.players=F.players.filter(x=>x!==id);F.starters=F.starters.filter(x=>x!==id);T.players.push(id);p.team=T.id;p.lastTeam=F.id;lockNew(p);
     const h=(p.hist||[]).filter(x=>x[0]===F.id&&!x[2]).pop();if(h){h[2]=hiL();h[4]=hiE()};(p.hist=p.hist||[]).push([T.id,hiL(),null,hiY()])};
   const lostAc=[A,B].filter(T=>(T===A?give:get).some(id=>inAcad(T,id)));
   give.forEach(id=>mv(id,A,B));get.forEach(id=>mv(id,B,A));
   for(const T of lostAc)if(!isHuman(T.id))fillAcad(T.id);
+  for(const T of [A,B])if(T.chal&&T.players.length<5)chalFill(T,T.chal.p,Math.random);
   for(const T of [A,B]){for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id);T.chem=clamp(T.chem*(1-.1*(1-.45*cbl(T,'vm'))),0,chCap(T))}
   const nm=ids=>ids.map(id=>S.players[id].name);const desc={a,b,ga:nm(give),gb:nm(get),ia:give.slice(),ib:get.slice(),ma:mA,mb:mB};
   logMove(a,'trade',null,null,desc);logMove(b,'trade',null,null,desc)}
@@ -2914,7 +2921,7 @@ function leagueIncoming(){if(MODE!=='league'||!S.user)return[];const out=[];cons
   return out}
 function viewTrades(){const U=S.teams[S.user];if(!U)return viewHome();
   if(!TRV||TRV.me!==U.id)TRV={me:U.id,to:null,give:[],get:[],ma:0,mb:0};
-  const others=PTV().filter(t=>t.id!==U.id);if(!TRV.to||!S.teams[TRV.to])TRV.to=others[0].id;
+  const others=PTV().filter(t=>t.id!==U.id),t2=Object.values(S.teams).filter(t=>t.chal&&t.chal.org&&t.players.length).sort((a,b)=>a.name.localeCompare(b.name));if(!TRV.to||!S.teams[TRV.to])TRV.to=others[0].id;
   const P=S.teams[TRV.to];TRV.give=TRV.give.filter(id=>owns(U,id));TRV.get=TRV.get.filter(id=>owns(P,id));
   const hum=MODE==='league'&&isHuman(P.id);const fair=!hum;
   const ev=tradeEval(U.id,P.id,TRV.give,TRV.get,TRV.ma,TRV.mb,fair);
@@ -2924,8 +2931,8 @@ function viewTrades(){const U=S.teams[S.user];if(!U)return viewHome();
   const pend=MODE==='league'?(S.tq||[]).filter(t=>!(S.tdone||[]).some(x=>x[0]===t.id)):[];
   const hist=(S.tx||[]).filter(x=>x.k==='trade'&&x.d&&(x.t===U.id)).slice(-8).reverse();
   const res=(S.tdone||[]).filter(x=>(S.tq||[]).some(t=>t.id===x[0])||x[2]===U.id).slice(-5).reverse();
-  const opts=RK.map(r=>`<optgroup label="${REG[r]}">${others.filter(t=>t.reg===r).map(t=>`<option value="${t.id}" ${t.id===P.id?'selected':''}>${esc(t.name)}${MODE==='league'&&isHuman(t.id)?' (manager)'+(identOf(t)?' · '+IDN[identOf(t)][0]:''):identOf(t)?' · '+IDN[identOf(t)][0]+(identMod(t)?' ('+IDM[identMod(t)][0]+')':''):''}</option>`).join('')}</optgroup>`).join('');
-  return `<div class="phero" style="--ca:${tglow(U.id)}"><span class="lgw">${chip(U,'xl')}</span><div class="pwho"><small>${esc(REG[U.reg])} · ${esc(U.short)}</small><h1>Trades</h1><p>Trade players and budget money with any team. ${MODE==='solo'?'AI teams accept deals that are fair on value.':'Trades with AI teams must be fair on value. Trades with other managers need their OK, and all trades go through when the league advances.'}</p></div></div>
+  const opts=RK.map(r=>`<optgroup label="${REG[r]}">${others.filter(t=>t.reg===r).map(t=>`<option value="${t.id}" ${t.id===P.id?'selected':''}>${esc(t.name)}${MODE==='league'&&isHuman(t.id)?' (manager)'+(identOf(t)?' · '+IDN[identOf(t)][0]:''):identOf(t)?' · '+IDN[identOf(t)][0]+(identMod(t)?' ('+IDM[identMod(t)][0]+')':''):''}</option>`).join('')}</optgroup>`).join('')+RK.map(r=>{const L=t2.filter(t=>t.reg===r);return L.length?`<optgroup label="${REG[r]} qualifier orgs">${L.map(t=>`<option value="${t.id}" ${t.id===P.id?'selected':''}>${esc(t.name)} · T2${chalLock(t)?' (in a qualifier)':''}</option>`).join('')}</optgroup>`:''}).join('');
+  return `<div class="phero" style="--ca:${tglow(U.id)}"><span class="lgw">${chip(U,'xl')}</span><div class="pwho"><small>${esc(REG[U.reg])} · ${esc(U.short)}</small><h1>Trades</h1><p>Trade players and budget money with any team, including qualifier teams that have an org. ${MODE==='solo'?'AI teams accept deals that are fair on value.':'Trades with AI teams must be fair on value. Trades with other managers need their OK, and all trades go through when the league advances.'}</p></div></div>
   ${TRMSG?`<div class="banner">${TRMSG}</div>`:''}
   <h3 class="mlbl">Offers for you · ${offers.length}</h3>${offers.length?`<div class="trcs">${offers.map(o=>o.acc?`<div class="panel trc"><div class="trh">${mini(o.from)}<b>${esc(S.teams[o.from].name)}</b></div><p class="note">You accepted. It goes through when the league advances.</p></div>`:offerCard(o,MODE==='league'?'h':'a')).join('')}</div>`:`<p class="note">No offers right now. ${MODE==='solo'?'Teams send new offers between stages and in the offseason.':''}</p>`}
   ${pend.length?`<h3 class="mlbl">Your pending proposals</h3><div class="tags">${pend.map(t=>`<span class="tag">${mini(t.to)}${esc(S.teams[t.to].short)} · ${t.give.length} out, ${t.get.length} in${t.ma?` · you add ${money(t.ma)}`:''}${t.mb?` · they add ${money(t.mb)}`:''} <button class="linkb" data-tcan="${esc(t.id)}">Cancel</button></span>`).join('')}</div>`:''}
