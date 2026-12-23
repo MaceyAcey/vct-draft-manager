@@ -838,7 +838,13 @@ const CHV=reg=>Object.values(S.teams).filter(t=>t.chal&&!t.chal.gone&&(!reg||t.r
 const CHCOLS=['#c56839','#c5396f','#4e39c5','#c57f39','#397fc5','#40c539','#39a4c5','#c55539','#8d39c5','#39c58d','#c5b039','#c53939'];
 const chalCol=n=>CHCOLS[hash(String(n))%CHCOLS.length];
 const chalTag=o=>String(o[1]||o[0]).replace(/[^\p{L}\p{N}]/gu,'').toUpperCase().slice(0,5)||'MIX';
-const chalSal=p=>Math.max(MINSAL,Math.round(salFor(eovr(p))*.35/5000)*5000);
+// Salaried qualifier orgs (Belle, Dec 22) run like tier 1 teams on a smaller income: players cost the same as in tier 1,
+// contracts run 1-2 years, and the org's bank gets T2ALLOW a year plus whatever prize money it wins in the qualifiers and
+// in tier 1 events. Unspent money carries over, the same rule as tier 1.
+const T2ALLOW=350000,T2BANK0=600000;
+const chalSal=p=>Math.max(MINSAL,Math.round(salFor(eovr(p))/5000)*5000);
+const chalPay=T=>T.players.reduce((x,id)=>{const c=(S.players[id]||{}).con;return x+(c&&c.yrs>0?c.sal||0:0)},0);
+const chalRoom=T=>T.chal&&T.chal.org?(T.bank==null?(T.bank=T2BANK0):T.bank)-chalPay(T):1e12;
 // A player on a challenger roster: free for partner teams to sign, but not for another challenger team.
 const chalOwn=v=>{const p=S.players[faId(v)];return!!(p&&p.team&&S.teams[p.team]&&S.teams[p.team].chal)};
 function chalId(name){const b='c_'+(String(name).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'').slice(0,14)||'team');let id=b,i=2;while(S.teams[id])id=b+i++;return id}
@@ -847,7 +853,7 @@ function chalMake(reg,path,o,org){const id=chalId(o[0]);const T={id,name:String(
 const chalStr=T=>{const ids=T.starters.length?T.starters:T.players.slice(0,5);return ids.length?ids.reduce((x,id)=>x+ovr(S.players[id]),0)/ids.length+(T.form||0):0};
 function chalSign(T,f){const id=faId(f.vid);let p=S.players[id];const fm=faMeta(f);
   if(p){p.team=T.id}else p=S.players[id]={id,team:T.id,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,rz:faRz(f).slice(),ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.arch?{arch:f.arch}:{}),...(f.dp!=null?{dp:f.dp}:{})};
-  if(p.age==null){p.age=fm.age;p.pot=fm.pot}p.con={sal:T.chal.org?chalSal(p):0,yrs:1};(p.hist=p.hist||[]).push([T.id,hiL(),null,hiY()]);
+  if(p.age==null){p.age=fm.age;p.pot=fm.pot}p.con={sal:T.chal.org?chalSal(p):0,yrs:T.chal.org?1+(hash(id+SYEAR()+T.id)%2):1};(p.hist=p.hist||[]).push([T.id,hiL(),null,hiY()]);
   T.players.push(id);if(T.starters.length<5)T.starters.push(id);return p}
 // A player has one team. Signing someone off a challenger roster (main roster, academy or any other route) takes them off it.
 function chalDetach(pid){const p=S.players[pid];const CT=p&&p.team&&S.teams[p.team]&&S.teams[p.team].chal?S.teams[p.team]:null;if(!CT)return null;CT.players=CT.players.filter(x=>x!==pid);CT.starters=CT.starters.filter(x=>x!==pid);const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===CT.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}return CT}
@@ -894,11 +900,19 @@ function chalMoveTo(T,U){
 function chalLeave(pid){const p=S.players[pid];if(!p)return;const T=chalDetach(pid);if(!T)return;if(p.trial){delete S.players[pid];return}p.team=null;p.con=null;(T.chal.ex=T.chal.ex||[]).includes(pid)||T.chal.ex.push(pid)}
 // Between cups: players chase better teams. Each player on an org leaves with this chance: 45% if it missed the last
 // event, 25% if it played in it. Teams locked into an event that is still running keep their rosters.
-function chalChurn(reg,r){for(const T of CHV(reg)){if(!T.chal.org||!T.players.length||chalLock(T))continue;const pr=T.chal.q?.25:.45;for(const id of T.players.slice())if(r()<pr)chalLeave(id)}}
+function chalChurn(reg,r){for(const T of CHV(reg)){if(!T.players.length||chalLock(T))continue;const pr=T.chal.org?(T.chal.q?0:.15):.45;for(const id of T.players.slice())if(r()<pr)chalLeave(id)}}
 // End of season: every qualifier roster breaks up and the players hit free agency, so tier 1 teams can sign them in the
 // offseason. Before the next Kickoff qualifier each org tries to re-sign about half of its old players who are still free.
-function chalSeasonEnd(){for(const T of Object.values(S.teams))if(T.chal){T.chal.ex=[];for(const id of T.players.slice())chalLeave(id);T.chal.q=false}}
-function chalResign(T,r){const ex=T.chal.ex||[];T.chal.ex=[];if(SYEAR()<=2027)return;for(const id of ex){if(T.players.length>=5)break;const p=S.players[id];if(!p||p.team||p.ret||r()<.5)continue;const f=FAMAP.get(String(p.vid||''));if(f&&(faTeam(f.vid)||chalOwn(f.vid)))continue;if(f){chalSign(T,f);continue}}}
+// Open qualifier prize money for salaried orgs: winner, runner-up and third (the lower final loser).
+const OQPRIZE=[80000,40000,20000];
+function chalPrize(id,v,ev){const T=S.teams[id];if(!T||!T.chal||!T.chal.org||!v)return;T.bank=budget(T)+v;T.prizeY=(T.prizeY||0)+v}
+function chalSeasonEnd(){for(const T of Object.values(S.teams))if(T.chal){T.chal.ex=[];
+  if(!T.chal.org){T.chal.q=false;for(const id of T.players.slice())chalLeave(id);continue}
+  // Salaried orgs: contracts already ticked down with everyone else's; expiring players become free agents (the org may re-sign some before Kickoff).
+  // The bank rolls over like tier 1: what's left after salaries, plus the yearly allowance.
+  const left=chalRoom(T);T.chal.lastPrize=T.prizeY||0;T.prizeY=0;T.bank=Math.min(SPENDCAP,Math.max(T2ALLOW*.5,left+T2ALLOW));
+  for(const id of T.players.slice()){const p=S.players[id];if(!p)continue;if(!(p.con&&p.con.yrs>0))chalLeave(id)}}}
+function chalResign(T,r){const ex=T.chal.ex||[];T.chal.ex=[];if(SYEAR()<=2027)return;for(const id of ex){if(T.players.length>=5)break;const p=S.players[id];if(!p||p.team||p.ret||r()<.5)continue;const f=FAMAP.get(String(p.vid||''));if(f&&(faTeam(f.vid)||chalOwn(f.vid)))continue;if(f&&chalSal(p)<=chalRoom(T)){chalSign(T,f);continue}}}
 function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.trial){delete S.players[id];continue}p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}T.players=[];T.starters=[]}
 // Challenger signing rule: at most MAXIMP imports, like partner teams. Players on an org's real roster (imported from vlr
 // or the 2027 qualifiers) are exempt. Challengers only build rosters once free agency is over (open qualifiers run when
@@ -914,7 +928,7 @@ function chalMetaRole(){const c={};for(const a in (typeof AGPOP!=='undefined'?AG
 function chalNeeds(T){const want={Duelist:1,Initiator:1,Controller:1,Sentinel:1};const m=chalMetaRole();want[m]=(want[m]||0)+1;let flex=0;
   for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.role==='Flex'){flex++;continue}if(want[p.role]>0)want[p.role]--}
   let open=Object.values(want).reduce((x,v)=>x+v,0)-flex;return{want,flex,open}}
-const chalPick=(T,L,r)=>{const ok=L.filter(f=>chalCan(T,f));if(!ok.length)return null;const N=chalNeeds(T);
+const chalPick=(T,L,r)=>{let ok=L.filter(f=>chalCan(T,f));if(!ok.length)return null;if(T.chal.org){const room=chalRoom(T),slots=Math.max(1,5-T.players.length),fit=ok.filter(f=>chalSal(f)<=room-(slots-1)*MINSAL);ok=fit.length?fit:ok.slice().sort((a,b)=>chalSal(a)-chalSal(b)).slice(0,8)}const N=chalNeeds(T);
   const fit=ok.filter(f=>f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0);const pool=fit.length?fit:ok;
   const f=pool[Math.floor(r()*r()*Math.min(pool.length,4))];L.splice(L.indexOf(f),1);return f};
 const faAvail=(reg,path)=>FA.filter(f=>f.reg===reg&&!faTeam(f.vid)&&!chalOwn(f.vid)&&(reg==='CN'||subOfFlag(reg,f.flag)===path)).sort((a,b)=>b.ovr-a.ovr);
@@ -953,7 +967,7 @@ function oqPlayEv(ev,pri,r){for(const k of ev.ord){const m=ev.m[k];const a=src(e
 const oqGames=ev=>ev.ord.filter(k=>ev.m[k].res).map(k=>{const m=ev.m[k];return[m.ta,m.tb,m.res.sc[0],m.res.sc[1],k]});
 // An org swaps its weakest player for a clearly better free agent from its sub-region, at most once a split.
 function chalUpgrade(T,path,r){for(let n=0;n<2;n++)if(!chalUp1(T,path,r))break}
-function chalUp1(T,path,r){if(!T.chal.org||T.players.length<5)return;const ps=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>ovr(a)-ovr(b));const w=ps[0],L0=faAvail(T.reg,path).filter(f=>!(fImp(f,T)&&importsOf(T)-(isImport(w,T)?1:0)>=MAXIMP));if(!w)return;const N=chalNeeds({players:T.players.filter(x=>x!==w.id)}),L=L0.filter(f=>f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0);if(!L.length||L[0].ovr<ovr(w)+3)return;
+function chalUp1(T,path,r){if(!T.chal.org||T.players.length<5)return;const ps=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>ovr(a)-ovr(b));const w=ps[0],L0=faAvail(T.reg,path).filter(f=>!(fImp(f,T)&&importsOf(T)-(isImport(w,T)?1:0)>=MAXIMP));if(!w)return;const N=chalNeeds({players:T.players.filter(x=>x!==w.id)}),L=L0.filter(f=>f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0);const room=chalRoom(T)+(((w.con||{}).yrs>0&&(w.con||{}).sal)||0),L2=L.filter(f=>chalSal(f)<=room);if(!L2.length||L2[0].ovr<ovr(w)+3)return;L.splice(0,L.length,...L2);
   T.players=T.players.filter(x=>x!==w.id);T.starters=T.starters.filter(x=>x!==w.id);if(w.trial)delete S.players[w.id];else{w.team=null;w.con=null;const h=w.hist&&w.hist[w.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}chalSign(T,L[0]);return true}
 // One qualifier path: 8 entrants, seeded single elimination, Bo3. F lists teams that must qualify (the real 2027 Kickoff results).
 // Pool rows and teams from before LATAM was split into North and South: the known South orgs go South, the rest North.
@@ -961,7 +975,7 @@ const LATS=new Set(['EL LEGADO','University War','ARG.MIX','9z Globant']);const 
 function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.includes(id));for(const T of CHV(reg))if(T.chal.p==='LATAM')T.chal.p=latOf(T.name);
   const pool=chalPool(reg).filter(o=>(o[3]==='LATAM'?latOf(o[0]):o[3])===k||(reg==='CN'&&!o[3]));
   const act=CHV(reg).filter(T=>T.chal.p===k&&T.players.length&&!F.includes(T.id)&&!T.chal.fz);
-  for(const T of act){chalUpgrade(T,k,r);chalFill(T,k,r)}
+  for(const T of act){chalResign(T,r);chalUpgrade(T,k,r);chalFill(T,k,r)}
   // A pool team that broke up earlier (no players now) can come back; only teams with a roster are taken.
   const used=new Set(Object.values(S.teams).filter(T=>T.players.length||!T.chal).map(T=>T.name.toLowerCase()));
   while(act.length+F.length+RU.length<8){const free=pool.filter(o=>!used.has(o[0].toLowerCase()));let T;
@@ -975,7 +989,7 @@ function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.in
   act.sort((a,b)=>chalStr(b)-chalStr(a));const ids=[...F,...RU,...act.map(T=>T.id)].slice(0,8);
   // Double elimination, 8 teams: Bo3 throughout, Bo5 lower final and grand final.
   const ev=oqEvent(key,reg,k,n,'de8',ids),pri={};for(const id of RU)pri[id]=1;for(const id of F)pri[id]=2;oqPlayEv(ev,pri,r);
-  const g=ev.m.gf.res;return{k,n,ev:ev.id,teams:ids,games:oqGames(ev),q:slots===2?[g.w,g.l]:[g.w],ru:slots===1?g.l:null}}
+  const g=ev.m.gf.res;chalPrize(g.w,OQPRIZE[0],ev);chalPrize(g.l,OQPRIZE[1],ev);const lf=ev.m.lf&&ev.m.lf.res;if(lf)chalPrize(lf.l,OQPRIZE[2],ev);return{k,n,ev:ev.id,teams:ids,games:oqGames(ev),q:slots===2?[g.w,g.l]:[g.w],ru:slots===1?g.l:null}}
 // Runs a region's open qualifiers for the split about to start and returns the 4 qualified teams. Results are kept on S.oqr.
 function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr[key]&&S.oqr[key][reg])return S.oqr[key][reg].q;
   const r=seeded('oq'+key+reg+(S.seed||(S.seed=String(Math.floor(Math.random()*1e9)))));
@@ -1481,7 +1495,7 @@ function initMeta(p){const r=seeded('meta'+(p.vid||p.id||p.name));
 const payroll=T=>coachSal(T)+T.players.reduce((x,id)=>{const c=S.players[id].con;return x+(c&&c.yrs>0?c.sal||0:0)},0)+acadCost(T)+((T.acad&&T.acad.ids)||[]).reduce((x,id)=>x+((demCon(S.players[id])||{}).sal||0),0);
 // Budget: every team starts with CAP (1.5M) and gets ALLOW (1.3M) at the end of each season. Whatever is not spent carries over to the next season.
 // Payroll is locked in when the season's first match is played; after that, signings add to the season's spend and releases do not refund it.
-const budget=T=>T.bank==null?(T.bank=CAP):T.bank;
+const budget=T=>T.bank==null?(T.bank=T.chal?T2BANK0:CAP):T.bank;
 const spentOf=T=>S.locked&&T.spent!=null?T.spent:payroll(T);
 const capRoom=T=>budget(T)-spentOf(T);
 const charge=(T,v)=>{if(S.locked)T.spent=(T.spent??payroll(T))+v};
@@ -1619,7 +1633,9 @@ const wealth=T=>clamp((budget(T)-CAP)/CAP,0,1.5);
 //  - He has outgrown the team (3+ overall above its average), or he isn't starting.
 //  - Never after his team won an event this year (a title team only splits over money: it can't afford the new deals).
 //  - Loyalty: 3+ seasons on a team that made Champions makes him far less likely to look around.
-function leaveP(p,T,ctx){if(ctx.won)return 0;const r=regRank(T),starter=T.starters.includes(p.id),champs=ctx.champs;
+// Winning breaks rosters up (Belle, Dec 22): a title makes players more wanted and more expensive, so a player whose
+// contract runs out after winning an event leaves 20% of the time (30% after Champions), plus 10% if he's the team's star.
+function leaveP(p,T,ctx){if(ctx.won){const ch=S.events.ch&&S.events.ch.place&&S.events.ch.place[0]===T.id;return clamp((ch?.3:.2)+(dov(p)>=teamOvr(T)+3?.1:0)+(T.starters.includes(p.id)?0:.2),0,.6)}const r=regRank(T),starter=T.starters.includes(p.id),champs=ctx.champs;
   let q=champs?0:.1+.3*r;if(dov(p)>=teamOvr(T)+3)q+=champs?.05:.15;if(!starter)q+=.25;
   if((p.tn||1)>=3&&champs)q*=.3;return clamp(q,0,.6)}
 const wantsOut=p=>!!(p&&p.wo===SYEAR());
@@ -1628,7 +1644,7 @@ const wantsOut=p=>!!(p&&p.wo===SYEAR());
 const PRCH=[0,.5,.9],prBlocked=p=>p.prY===SYEAR()-1,canPersuade=(T,p)=>!!(T&&p&&wantsOut(p)&&cbl(T,'pr')>0&&!prBlocked(p)&&p.prT!==SYEAR());
 function persuade(T,p){if(!canPersuade(T,p))return null;p.prT=SYEAR();if(Math.random()<PRCH[cbl(T,'pr')]){p.wo=null;p.prY=SYEAR();p.pr1=SYEAR();return true}return false}
 // Winning raises a player's price: on a team that won an event this year he asks 20% more at re-signing.
-const askRe=p=>Math.round(salFor(eovr(p))*(wantsOut(p)||p.pr1===SYEAR()?1.3:1)*(p.ttl===SYEAR()?1.2:1)/5000)*5000;
+const askRe=p=>Math.round(salFor(eovr(p))*(wantsOut(p)||p.pr1===SYEAR()?1.3:1)*(p.ttl===SYEAR()?(p.chw===SYEAR()?1.35:1.2):1)/5000)*5000;
 // Rich AI teams can buy out a player with time left on his deal at another AI team, but only one who wants the move:
 // the buyer must be clearly stronger (3+ team overall) and his current team missed Champions or he has outgrown it.
 // The fee is steep: 1.5x what is left on his contract, at least $400k, and the seller must not need him for a title push.
@@ -1653,7 +1669,9 @@ function aiPoach(){const lost=new Set(),cht=new Set(((S.events||{}).ch||{}).team
 function aiRichAcad(){for(const T of PTV()){if(isHuman(T.id))continue;const A=acadOf(T);if(!A.lvl&&wealth(T)>.35&&Math.random()<.5){A.lvl=1;fillAcad(T.id)}}}
 // Yearly allowance every team receives at the end of a season (the first season starts at CAP).
 let ALLOW=1300000;
-function rollBudgets(){for(const T of PTV()){const left=budget(T)-spentOf(T);T.lastSaved=left;T.lastPrize=T.prizeY||0;T.prizeY=0;T.bank=Math.max(ALLOW*.5,left+ALLOW);T.spent=null}S.locked=false;if(S.mkt)delete S.mkt}
+// Spending cap (Belle, Dec 22): savings and prize money carry over, but no team starts a season able to spend more than SPENDCAP.
+const SPENDCAP=1600000;
+function rollBudgets(){for(const T of PTV()){const left=budget(T)-spentOf(T);T.lastSaved=left;T.lastPrize=T.prizeY||0;T.prizeY=0;T.bank=Math.min(SPENDCAP,Math.max(ALLOW*.5,left+ALLOW));T.spent=null}S.locked=false;if(S.mkt)delete S.mkt}
 function faMeta(f){if(f.pro){const p=S.players[f.pro];return{age:p.age,pot:p.pot,ask:salFor(eovr(p)),o:ovr(p)}}const sp=S&&S.players[faId(f.vid)];if(sp){initMeta(sp);return{age:sp.age,pot:sp.pot,ask:salFor(eovr(sp)),o:ovr(sp)}}
   if(f.rk)return{age:f.rkA+SYEAR()+(S.off?1:0)-f.rk,pot:f.rkP,ask:salFor(eovr(f)),o:f.ovr};
   if(!f._m){const r=seeded('meta'+f.vid);let a=clamp(Math.round(20+(r()+r()+r()-1.5)*4),16,32);if(FABD[f.vid])a=bdAge(FABD[f.vid],2027);if(FAAGE[f.vid])a=FAAGE[f.vid];if(edAge(f.vid)!=null)a=edAge(f.vid);f._m={a,pot:FAPOT[f.vid]||potFor(f.ovr,a,r)}}
@@ -2250,6 +2268,8 @@ function beginOffseason(){
   for(const p of did){const dn=dov(p);p.dp=p.age>=27?Math.max(dn,Math.min(p.dp,dn+1)):Math.max(p.dp,dn);p.pot=Math.max(ovr(p),Math.round(invO(p.dp)))}
   for(const x of dev){const p=S.players[x.id];if(p){x.nd=dov(p);x.pd=dpot(p)}}
   {const won=new Set(Object.values(S.events||{}).map(e=>e&&e.place&&e.place[0]).filter(Boolean)),cht=new Set(((S.events||{}).ch||{}).teams||[]);
+   // Champions winners: every player asks for a bigger raise (x1.35), and each one still under contract asks out with a 25% chance (his contract ends now).
+   const chw=S.events.ch&&S.events.ch.place&&S.events.ch.place[0];if(chw&&S.teams[chw]&&!isHuman(chw))for(const id of S.teams[chw].players){const p=S.players[id];if(!p||p.trial)continue;p.chw=SYEAR();if(p.con&&p.con.yrs>0&&Math.random()<.25)p.con.yrs=0}
    for(const T of PTV())for(const id of T.players){const p=S.players[id];if(p&&won.has(T.id))p.ttl=SYEAR();if(p&&p.con&&p.con.yrs<=0&&!p.trial&&Math.random()<leaveP(p,T,{won:won.has(T.id),champs:cht.has(T.id)}))p.wo=SYEAR()}}
   for(const T of PTV()){if(isHuman(T.id))continue;const avg=teamOvr(T);
     for(const id of T.players.slice()){const p=S.players[id];if(!p.con||p.con.yrs>0)continue;const ask=askRe(p);
