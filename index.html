@@ -1294,7 +1294,9 @@ const cvShift=y=>cvMap(CVT_OLD,CVT,y),cvBack=y=>cvMap(CVT,CVT_OLD,y);
 // Belle, Dec 23: the NBA 2K16 launch spread, measured on tier 1 starters only: 1.3% at 90-94, 4.2% at 85-89, 8.4% at
 // 80-84, 22.4% at 75-79, 40.2% at 70-74, 22.7% at 65-69 and 0.7% at 64 or below. Given as the share of starters above
 // each tier boundary.
-const T2K=[[0,94.4],[.0133,89.5],[.0555,84.5],[.1399,79.5],[.3643,74.5],[.7665,69.5],[.9932,64.5],[1,62]];
+// The 2K16 shares on a scale whose bottom is 68 instead of 65 (Belle, Dec 23): every breakpoint is moved by
+// 68+(x-65)*(94.4-68)/(94.4-65), so the tiers are 90-94, 86-89, 81-85, 77-80, 72-76 and 68-71. T2KV bumps when this table changes.
+const T2K=[[0,94.4],[.0133,89.5],[.0555,85.5],[.1399,80.5],[.3643,76.5],[.7665,71.5],[.9932,67.6],[1,67.5]],T2KV=3;
 const cvAt=q=>{for(let i=1;i<CVT.length;i++)if(q<=CVT[i][0]){const [a,ya]=CVT[i-1],[b,yb]=CVT[i];return ya+(yb-ya)*(q-a)/(b-a)}return CVT[CVT.length-1][1]};
 const eovr=p=>ATTRS.reduce((s,[k])=>s+(p[k]??p.aim??70)*OVW[k],0);
 // Dec 2026 (Belle): the 2K curve is baked into players' actual ratings, so the overall shown is the rating the game uses.
@@ -1422,7 +1424,9 @@ const canRelease=p=>!!p&&!isLocked(p);
 // Ages come from real birth dates where known (AGEB); otherwise they are this game's own seeded estimates. Potential is this game's own estimate from age and match rating.
 const CAP=1500000,MINSAL=20000,MAXSAL=400000;
 // Pay rises with overall on a power curve: about $45k at 70, $100k at 75, $180k at 80, $305k at 85, and the $400k max from 88.
-const salFor=o=>{let d=dO(o);if(typeof S==='undefined'||!S||S.cvv===2)d=cvBack(d);return clamp(Math.round((d>=63?60000+(d-63)*11000:60000-(63-d)*5000)/5000)*5000,MINSAL,MAXSAL)};
+// Pay follows where a player ranks, not the number: on the 68-bottom scale an overall is priced as its old 65-bottom equivalent.
+const T2K_OLD=[[0,94.4],[.0133,89.5],[.0555,84.5],[.1399,79.5],[.3643,74.5],[.7665,69.5],[.9932,64.5],[1,62]];
+const salFor=o=>{let d=dO(o);if(typeof S==='undefined'||!S||S.cvv===2)d=cvBack(d);else if(S.t2kv===3)d=cvMap(T2K,T2K_OLD,d);return clamp(Math.round((d>=63?60000+(d-63)*11000:60000-(63-d)*5000)/5000)*5000,MINSAL,MAXSAL)};
 // Academy: a youth side that costs a fixed chunk of the cap and develops prospects every stage.
 const ACPP=40000,ACSZ=5;
 const ACAD=[{n:'None',c:0,sl:0,g:0},{n:'Academy',c:ACPP*ACSZ,sl:ACSZ,g:1}];
@@ -2555,7 +2559,10 @@ function rr2kPool(proj){if(!proj)return PTV().flatMap(T=>T.starters.map(id=>S.pl
 function rr2kMap(proj){const st=rr2kPool(proj);if(st.length<40)return null;
   const v=st.sort((a,b)=>b-a),n=v.length,bins=new Map();
   v.forEach((x,i)=>{const k=Math.round(x*2)/2,b=bins.get(k)||[0,0];b[0]+=cvqAt(T2K,(i+.5)/n);b[1]++;bins.set(k,b)});
-  const pts=[...bins.entries()].map(([k,[t,c]])=>[k,t/c]).sort((a,b)=>a[0]-b[0]);for(let i=1;i<pts.length;i++)pts[i][1]=Math.max(pts[i][1],pts[i-1][1]+.2);return pts}
+  const pts=[...bins.entries()].map(([k,[t,c]])=>[k,t/c]).sort((a,b)=>a[0]-b[0]);for(let i=1;i<pts.length;i++)pts[i][1]=Math.max(pts[i][1],pts[i-1][1]+.2);
+  // Below the weakest starter (qualifier players, free agents) everyone moves by the shift at the top of the bottom tier,
+  // blended in over 4 points, so squeezing the bottom tier into 68-69 lifts the worst starters without lifting everyone below them.
+  const x77=v[Math.min(n-1,Math.floor(.7665*n))],s77=cvI(pts,x77)-x77,lo=pts[0][0];if(lo-4<pts[0][1]+s77)pts.unshift([lo-4,lo-4+s77]);return pts}
 // The yearly pass is a guideline, not a hard reset (Belle, Dec 23): it moves players only halfway to the 2K16 spread and
 // by at most 2 a year, so any drift is worked off over a few seasons without ever turning into long-term inflation. And a
 // player coming off a good season for his rating (at or above his expected rating) or a boom year is never moved down:
@@ -2574,7 +2581,7 @@ function leagueRerate(proj,soft){if(!S||!FAREADY)return;const M=rr2kMap(proj);if
     const pt=faMeta(f).pot;if(Number.isFinite(pt))S.fpd[f.vid]=Math.round(((S.fpd[f.vid]||0)+sh(pt))*100)/100}
   faApplyDev(S);
   // Salaries and development already read the new scale (cvv 3, parRt); re-anchor the development centre and the potential curve.
-  S.cvv=3;S.rr2k=(S.rr2k||0)+1;const ps=PTV().flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);
+  S.cvv=3;S.rr2k=(S.rr2k||0)+1;S.t2kv=T2KV;const ps=PTV().flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);
   if(ps.length){S.dRef=ps.reduce((x,p)=>x+eovr(p),0)/ps.length;S.dSd=Math.sqrt(ps.reduce((x,p)=>x+(eovr(p)-S.dRef)**2,0)/ps.length)}
   S.pcv=buildCurve(S,p=>p.pot??ovr(p),T2K)||S.pcv}
 function injectRookies(s){metaApply();if(!FAREADY)return;FA=FA.concat(FAHID).filter(f=>!f.rk&&!f.cu);FAHID=[];faCustom(s);{const R=DELS();if(R.size){FAHID=FA.filter(f=>R.has('f:'+f.vid));FA=FA.filter(f=>!R.has('f:'+f.vid))}}
@@ -2582,7 +2589,7 @@ function injectRookies(s){metaApply();if(!FAREADY)return;FA=FA.concat(FAHID).fil
   if(s&&s.faRet&&s.faRet.length){const X=new Set(s.faRet);FAHID=FAHID.concat(FA.filter(f=>X.has(f.vid)));FA=FA.filter(f=>!X.has(f.vid))}if(s&&s.rookies){const yr=s.season||2027;
   for(const x of s.rookies){if(!s.players[faId(x.vid)]&&yr-x.rk>=3)continue;const f={...x,ag:x.ag.slice()};f.ovr=ovr(f);f._m={a:x.rkA-(x.rk-2027),pot:x.rkP};FA.push(f);if(!FAEV[x.ev])FAEV[x.ev]=`${x.rk} rookie class`}}
   faApplyEdits(s);faApplyDev(s);FAMAP=new Map(FA.map(f=>[f.vid,f]));FAREG={};for(const f of FA)(FAREG[homeOf(f)]=FAREG[homeOf(f)]||[]).push(f);
-  if(s&&typeof S!=='undefined'&&s===S&&!S.rr2k&&PTV().length)try{leagueRerate()}catch(e){console.error(e)}}
+  if(s&&typeof S!=='undefined'&&s===S&&(!S.rr2k||S.t2kv!==T2KV)&&PTV().length)try{leagueRerate()}catch(e){console.error(e)}}
 // Qualifier free agents develop too: each offseason the young ones grow toward their potential (a few boom, a few stall)
 // and players past 27 slowly decline, so new talent rises through the pool. Each player's total change is kept in the save
 // (S.fad, in attribute points) and put back on the base data whenever the pool is loaded.
