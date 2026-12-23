@@ -2,6 +2,6 @@
   "cleanUrls": true,
   "headers": [
     { "source": "/(logos|agents|flags)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] },
-    { "source": "/fa.json", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] }
+    { "source": "/fa.json", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
   ]
 }
