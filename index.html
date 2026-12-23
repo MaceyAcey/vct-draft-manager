@@ -3682,14 +3682,14 @@ function viewOffseason(){
       <div class="actions"><button data-tab="fa">Open free agents</button><button data-tab="roster">Review roster and academy</button><button class="pri" data-offstep="6">Next: agent camp</button></div>
       ${(()=>{const ex=expiring(T),n=T.players.filter(id=>!ex.includes(id)).length;return n<5?`<div class="banner"${OFFWARN?' style="border-color:#f87171"':''}>You have ${n} signed player${n===1?'':'s'}. Sign ${5-n} more before you can start the season${ex.length?', or re-sign an expiring contract':''}.</div>`:''})()}`}
     else if(v===6){const C=o.camp=o.camp||{},PA=o.patch&&o.patch.ag;
-    const rowsOf=ids=>ids.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>eovr(b)-eovr(a)).map(p=>{const done=C[p.id];
-      const tip=done?null:campTip(p,PA);
+    let TIPS={};const rowsOf=ids=>ids.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>eovr(b)-eovr(a)).map(p=>{const done=C[p.id];
+      const tip=done?null:TIPS[p.id];
       const outSel=`<select id="camp_out_${p.id}" class="dd" aria-label="Agent to replace">${p.ag.length<5?`<option value="" ${tip&&tip.out?'':'selected'}>Nothing (add to pool)</option>`:''}${p.ag.map(a=>`<option value="${esc(a)}" ${tip&&tip.out===a?'selected':''}>${esc(a)}${agMarkP(a,PA)} · ${Math.round(agNext(a))}%</option>`).join('')}</select>`;
       const inSel=`<select id="camp_in_${p.id}" class="dd" aria-label="Agent to learn">${Object.keys(AG).map(r=>`<optgroup label="${r}">${AG[r].filter(a=>!p.ag.includes(a)).sort((x,y)=>agCampScore(y,PA)-agCampScore(x,PA)).map(a=>`<option value="${esc(a)}" ${tip&&tip.in===a?'selected':''}>${esc(a)}${agMarkP(a,PA)} · ${Math.round(agNext(a))}%</option>`).join('')}</optgroup>`).join('')}</select>`;
-      const tipH=tip?`<div class="camptip">Suggested: ${tip.out?`swap out <b>${esc(tip.out)}</b> (${esc(agWhy(tip.out,PA))}) for`:'add'} <b>${esc(tip.in)}</b> (${esc(agWhy(tip.in,PA))}). It's preselected below.</div>`:done?'':'<div class="camptip ok">Pool looks good for the new meta.</div>';
+      const tipH=tip?`<div class="camptip">Suggested: ${tip.out?`swap out <b>${esc(tip.out)}</b> (${esc(agWhy(tip.out,PA))}${tip.dup?', a teammate plays it too':''}) for`:'add'} <b>${esc(tip.in)}</b> (${esc(agWhy(tip.in,PA))}${tip.gap?`, your lineup is short a ${tip.gap.toLowerCase()}`:''}). It's preselected below.</div>`:done?'':'<div class="camptip ok">Pool looks good for the new meta.</div>';
       return `<tr><td class="pc">${pLink(p.id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}</td><td>${esc(p.role)}</td><td class="mag magall">${p.ag.map(a=>agCampIcon(a,PA)).join('')}</td>
       <td>${tipH}${done?`<span class="note">Learned <b>${esc(done.in)}</b>${done.out?` for ${esc(done.out)}`:', added to his pool'}${done.r0!==p.role?`, now a ${esc(p.role)}`:''}</span> <button class="edit" data-act="campundo" data-pid="${p.id}">Undo</button>`:`<span class="row" style="gap:6px;flex-wrap:nowrap">Replace ${outSel} with ${inSel}<button class="edit" data-act="campswap" data-pid="${p.id}">Learn</button></span>`}</td></tr>`}).join('');
-    const rows=rowsOf(T.players),aids=((acadOf(T)||{}).ids||[]).filter(id=>S.players[id]&&!T.players.includes(id)),arows=rowsOf(aids);
+    const aids=((acadOf(T)||{}).ids||[]).filter(id=>S.players[id]&&!T.players.includes(id));TIPS=campTips(T.players,PA);const rows=rowsOf(T.players);TIPS=campTips(aids,PA);const arows=rowsOf(aids);
     body=`<p class="note">The offseason is long, so each player, academy included, can learn one new agent here and swap it into his pool in place of an old one. New agents carry no penalty, but they play a little unpredictably for the first couple of matches. If 3 of a player's 5 agents end up in a new role, he switches roles, the way TenZ moved to controller in 2024. AI teams retool agent pools too.</p>
       ${PA?`<div class="panel" style="margin:10px 0 14px;padding:12px 16px"><h3 class="mlbl" style="margin:0 0 6px">This year's agent balance</h3><div class="row" style="gap:24px;flex-wrap:wrap;align-items:flex-start"><div><div class="rlab">Buffs</div><div class="agbal" style="margin-bottom:0">${PA.buff.map(x=>agChip(x,1)).join('')||'<span class="note">None</span>'}</div></div><div><div class="rlab">Nerfs</div><div class="agbal" style="margin-bottom:0">${PA.nerf.map(x=>agChip(x,0)).join('')||'<span class="note">None</span>'}</div></div></div><p class="note" style="margin:8px 0 0">The agent lists below mark buffed agents ▲ and nerfed agents ▼, and show each agent's pick rate on next season's map pool.</p></div>`:''}
       <div class="panel" style="margin:0 0 14px;padding:12px 16px"><h3 class="mlbl" style="margin:0 0 6px">Next season's meta · ${MAPS.join(', ')}</h3><div class="row" style="gap:24px;flex-wrap:wrap;align-items:flex-start">${['Duelist','Initiator','Controller','Sentinel'].map(r=>`<div><div class="rlab">${r}</div><div class="campmeta">${(AG[r]||[]).slice().sort((x,y)=>agCampScore(y,PA)-agCampScore(x,PA)).slice(0,4).map(a=>`<span>${agCampIcon(a,PA)} ${esc(a)} <small>${Math.round(agNext(a))}%</small></span>`).join('')}</div></div>`).join('')}</div><p class="note" style="margin:8px 0 0">Average pick rate across the new map pool, with this patch's buffs and nerfs already in. Each player gets a suggested swap when a clearly better agent for his role is available; dimmed icons in a pool are barely played on the new maps.</p></div>
@@ -4487,6 +4487,25 @@ const agRoleOf=a=>Object.keys(AG).find(k=>AG[k].includes(a));
 function campTip(p,P){if(!p.ag||!p.ag.length)return null;const sc=a=>agCampScore(a,P);const pool=p.ag.slice().sort((x,y)=>sc(x)-sc(y));
   const cand=ALLAG.filter(a=>!p.ag.includes(a)&&(p.role==='Flex'||agRoleOf(a)===p.role)).sort((x,y)=>sc(y)-sc(x));const inA=cand[0];if(!inA)return null;
   const out=p.ag.length<5?null:pool[0];if(out&&sc(inA)-sc(out)<8)return null;if(!out&&sc(inA)<12)return null;return{out,in:inA}}
+// Team-aware camp suggestions (Belle, Dec 22). Suggestions are worked out for the whole roster at once, best player first:
+// - an agent a teammate already plays (or was just suggested) is worth much less to learn, and is the cheaper one to drop;
+// - a Flex player leans toward the roles the rest of the lineup is short of (one duelist, initiator, controller and
+//   sentinel, plus one more of the meta's favourite role);
+// - two players are never told to learn the same agent.
+// The camp screen redraws after every Learn or Undo, so the other players' suggestions follow the pools as they change.
+function campTips(ids,P,ctx){const out={},T=S.teams[S.user],team=(ctx||T.starters).map(id=>S.players[id]).filter(Boolean),claimed=new Set(),sc=a=>agCampScore(a,P);
+  const has=(a,self)=>team.some(q=>q.id!==self.id&&q.ag&&q.ag.includes(a))||claimed.has(a);
+  const roleCnt=self=>{const c={};for(const q of team)if(q.id!==self.id)c[q.role]=(c[q.role]||0)+1;return c};
+  const want={Duelist:1,Initiator:1,Controller:1,Sentinel:1};want[chalMetaRole()]++;
+  for(const p of ids.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>eovr(b)-eovr(a))){if(!p.ag||!p.ag.length||(S.off.camp||{})[p.id])continue;
+    const rc=roleCnt(p),need=r=>Math.max(0,(want[r]||0)-(rc[r]||0));
+    const gain=a=>{const r=agRoleOf(a);let v=sc(a)*(has(a,p)?.35:1);if(p.role==='Flex')v*=need(r)>0?1.25:.75;return v};
+    const keep=a=>sc(a)*(has(a,p)?.6:1)*(p.role!=='Flex'&&agRoleOf(a)!==p.role?.8:1);
+    const cand=ALLAG.filter(a=>!p.ag.includes(a)&&(p.role==='Flex'||agRoleOf(a)===p.role)).sort((x,y)=>gain(y)-gain(x));const inA=cand[0];if(!inA)continue;
+    const outA=p.ag.length<5?null:p.ag.slice().sort((x,y)=>keep(x)-keep(y))[0];
+    if(outA?gain(inA)-keep(outA)<8:gain(inA)<12)continue;
+    out[p.id]={out:outA,in:inA,dup:has(outA||'',p),gap:p.role==='Flex'&&need(agRoleOf(inA))>0?agRoleOf(inA):null};claimed.add(inA)}
+  return out}
 const agWhy=(a,P)=>{const b=P&&P.buff.some(x=>x[0]===a),n=P&&P.nerf.some(x=>x[0]===a);return`${b?'buffed, ':n?'nerfed, ':''}${Math.round(agNext(a))}% pick rate on the new map pool`};
 // An agent icon marked for camp: ▲ buffed, ▼ nerfed, dimmed if it's barely played on the new pool.
 const agCampIcon=(a,P)=>{const b=P&&P.buff.some(x=>x[0]===a),n=P&&P.nerf.some(x=>x[0]===a),off=agNext(a)<6;return`<span class="agc${off?' off':''}" title="${esc(a)}: ${esc(agWhy(a,P))}">${agIcon(a)}${b?'<i class="up">▲</i>':n?'<i class="dn">▼</i>':''}</span>`};
