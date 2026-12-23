@@ -1231,7 +1231,7 @@ function migrate(s){if(s&&s.teams&&!s.agw){s.agw=AGW0();s.agwv=0}if(s.players)fo
     if(ps.length){const L={};for(const [k] of ATTRS)L[k]=ps.reduce((x,p)=>x+(p[k]||0),0)/ps.length;const G=ATTRS.reduce((x,[k])=>x+L[k],0)/ATTRS.length;
       const sh={};for(const [k] of ATTRS)sh[k]=G-L[k];const adj=ATTRS.reduce((x,[k])=>x+OVW[k]*sh[k],0);
       if(ATTRS.some(([k])=>Math.abs(sh[k])>2))for(const p of Object.values(s.players)){if(p.ret)continue;for(const [k] of ATTRS)if(p[k]!=null){const v=p[k]+sh[k]-adj;p[k]=clamp(Math.floor(v)+(Math.random()<v-Math.floor(v)?1:0),20,99)}}}}
-  if(!s.cvb&&s.players){const C=s.cvRef||s.cv||CV0;for(const p of Object.values(s.players))bakeP(p,C);s.cv=s.cvRef=IDCV;s.cvb=1;s.eBase=null}if(FAREADY)injectRookies(s);if(!s.cv)s.cv=buildCurve(s)||CV0;if(!s.pcv)s.pcv=buildCurve(s,p=>p.pot??ovr(p))||PCV0;s.v=2;try{chalSweep(s)}catch(e){}if(FAREADY&&(s.season||2027)===2027){const s1=S;S=s;try{qRerateSave(s);t2FloorSave(s);oq27Fix();oq27Pick()}catch(e){console.error(e)}finally{S=s1}}if(FAREADY&&(s.season||2027)===2027&&!s.rosfa){const s0=S;S=s;try{for(const p of Object.values(s.players||{}))if(!p.fa&&!p.rfa&&ROSFA[p.name])rosFA(p);s.rosfa=1}finally{S=s0}}return s}
+  if(!s.cvb&&s.players){const C=s.cvRef||s.cv||CV0;for(const p of Object.values(s.players))bakeP(p,C);s.cv=s.cvRef=IDCV;s.cvb=2;s.eBase=null}if(s.cvb===1&&s.players){cvb2Save(s);s.cvb=2}if(FAREADY)injectRookies(s);if(!s.cv)s.cv=buildCurve(s)||CV0;if(!s.pcv)s.pcv=buildCurve(s,p=>p.pot??ovr(p))||PCV0;s.v=2;try{chalSweep(s)}catch(e){}if(FAREADY&&(s.season||2027)===2027){const s1=S;S=s;try{qRerateSave(s);t2FloorSave(s);oq27Fix();oq27Pick()}catch(e){console.error(e)}finally{S=s1}}if(FAREADY&&(s.season||2027)===2027&&!s.rosfa){const s0=S;S=s;try{for(const p of Object.values(s.players||{}))if(!p.fa&&!p.rfa&&ROSFA[p.name])rosFA(p);s.rosfa=1}finally{S=s0}}return s}
 const isHuman=id=>!!id&&(id===S.user||!!(S.teams[id]&&S.teams[id].set));
 const setOf=id=>id===S.user?{tactic:S.tactic,focus:S.focus,practice:S.practice,ban:S.ban,pick:S.pick}:((S.teams[id]&&S.teams[id].set)||null);
 function teamLog(id,msg){S.logBy=S.logBy||{};const L=S.logBy[id]=S.logBy[id]||[];L.unshift(msg);L.length=Math.min(L.length,20)}
@@ -1258,7 +1258,16 @@ const eovr=p=>ATTRS.reduce((s,[k])=>s+(p[k]??p.aim??70)*OVW[k],0);
 // Dec 2026 (Belle): the 2K curve is baked into players' actual ratings, so the overall shown is the rating the game uses.
 // Source ratings (PSTAT, fa.json) are on the old internal scale; mkPro and setFA move them onto the curve with CVB (the
 // curve a new game started on before this change), and the display curve is the identity from then on.
-const IDCV=[[0,0],[200,200]],CVB=[[71,67.58],[72,67.98],[73,68.38],[74,68.78],[75,69.18],[76,69.58],[77,71.23],[78,73.41],[79,75.01],[80,76.35],[81,77.56],[82,79.35],[83,81.08],[84,84.31],[85,88.01],[86,89.65],[87,90.06],[89,92.47]];
+// CVB1 is the curve as first baked (Dec 22). It was nearly flat from raw 71 to 76 (0.4 a point), which squeezed every good
+// tier 2 player into 67-70. CVB (Belle, Dec 22) runs that stretch at about one-for-one up to where tier 1 starts (raw 79), so
+// good T2 players spread out to about 70-74; from raw 79 up, and below 71, nothing changes.
+const CVB1=[[71,67.58],[72,67.98],[73,68.38],[74,68.78],[75,69.18],[76,69.58],[77,71.23],[78,73.41],[79,75.01],[80,76.35],[81,77.56],[82,79.35],[83,81.08],[84,84.31],[85,88.01],[86,89.65],[87,90.06],[89,92.47]];
+const IDCV=[[0,0],[200,200]],CVB=[[71,67.58],[72,68.55],[73,69.5],[74,70.45],[75,71.4],[76,72.3],[77,73.2],[78,74.1],[79,75.01],[80,76.35],[81,77.56],[82,79.35],[83,81.08],[84,84.31],[85,88.01],[86,89.65],[87,90.06],[89,92.47]];
+// Saves baked with CVB1 move onto CVB: each player's shown overall goes back to the source scale through CVB1 and forward
+// through CVB, and his attributes shift by the difference (potential the same way). Nothing changes outside raw 71-79.
+const cvInv=(c,y)=>{const L=c.length;if(y<=c[0][1])return c[0][0]-(c[0][1]-y);if(y>=c[L-1][1])return c[L-1][0]+(y-c[L-1][1])/.8;for(let i=1;i<L;i++)if(y<=c[i][1]){const [x0,y0]=c[i-1],[x1,y1]=c[i];return x0+(y-y0)/(y1-y0||1)*(x1-x0)}return y};
+const cvb2=v=>cvI(CVB,cvInv(CVB1,v));
+function cvb2Save(s){for(const p of Object.values(s.players||{})){if(!p)continue;const e=eovr(p),sh=cvb2(e)-e;if(Math.abs(sh)<.005)continue;for(const [k] of ATTRS)if(Number.isFinite(p[k]))p[k]=clamp(Math.round((p[k]+sh)*100)/100,1,99);if(Number.isFinite(p.pot))p.pot=clamp(Math.round(cvb2(p.pot)),1,99)}}
 function bakeP(p,C){if(!p)return p;const e=eovr(p),sh=cvI(C,e)-e;for(const [k] of ATTRS)if(Number.isFinite(p[k]))p[k]=clamp(Math.round((p[k]+sh)*100)/100,1,99);if(Number.isFinite(p.pot))p.pot=clamp(Math.round(cvI(C,p.pot)),1,99);return p}
 function buildCurve(s,potf){if(!potf)return IDCV;const ps=Object.values(s.teams||{}).filter(T=>!T.chal).flatMap(T=>T.players.map(id=>s.players[id])).filter(Boolean);if(ps.length<20)return null;
   const v=ps.map(potf||eovr).sort((a,b)=>b-a),n=v.length,bins=new Map();
@@ -1816,7 +1825,7 @@ function newGame(uid){
   for(const id in teams){if(id===uid&&FA.length)continue;if(fwSoon)continue;if(FA.length)autoFill(id);while(teams[id].players.length<5)addTrial(id)}
   if(FA.length&&uid)openFW('pre');
   if(FA.length)for(const id in teams)if(id!==uid)aiAcademy(teams[id]);
-  S.atfix=1;S.cvb=1;S.cv=buildCurve(S)||CV0;S.cvRef=S.cv;applyProEdits(S);if(FAREADY)injectRookies(S);S.eBase=null;{const ps=PTV().flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);S.dRef=ps.length?ps.reduce((x,p)=>x+cvI(S.cv,eovr(p)),0)/ps.length:74.1;S.dSd=ps.length?Math.sqrt(ps.reduce((x,p)=>x+(cvI(S.cv,eovr(p))-S.dRef)**2,0)/ps.length):6.2}S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;rollSeason();startPhase(0);if(uid)aiOffers();
+  S.atfix=1;S.cvb=2;S.cv=buildCurve(S)||CV0;S.cvRef=S.cv;applyProEdits(S);if(FAREADY)injectRookies(S);S.eBase=null;{const ps=PTV().flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);S.dRef=ps.length?ps.reduce((x,p)=>x+cvI(S.cv,eovr(p)),0)/ps.length:74.1;S.dSd=ps.length?Math.sqrt(ps.reduce((x,p)=>x+(cvI(S.cv,eovr(p))-S.dRef)**2,0)/ps.length):6.2}S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;rollSeason();startPhase(0);if(uid)aiOffers();
 }
 
 // ---------- event formats ----------
