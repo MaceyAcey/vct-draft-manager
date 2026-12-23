@@ -1109,7 +1109,7 @@ function migrate(s){if(s&&s.teams&&!s.agw){s.agw=AGW0();s.agwv=0}if(s.players)fo
     if(ps.length){const L={};for(const [k] of ATTRS)L[k]=ps.reduce((x,p)=>x+(p[k]||0),0)/ps.length;const G=ATTRS.reduce((x,[k])=>x+L[k],0)/ATTRS.length;
       const sh={};for(const [k] of ATTRS)sh[k]=G-L[k];const adj=ATTRS.reduce((x,[k])=>x+OVW[k]*sh[k],0);
       if(ATTRS.some(([k])=>Math.abs(sh[k])>2))for(const p of Object.values(s.players)){if(p.ret)continue;for(const [k] of ATTRS)if(p[k]!=null){const v=p[k]+sh[k]-adj;p[k]=clamp(Math.floor(v)+(Math.random()<v-Math.floor(v)?1:0),20,99)}}}}
-  if(FAREADY)injectRookies(s);if(!s.cv)s.cv=buildCurve(s)||CV0;if(!s.pcv)s.pcv=buildCurve(s,p=>p.pot??ovr(p))||PCV0;s.v=2;try{chalSweep(s)}catch(e){}return s}
+  if(FAREADY)injectRookies(s);if(!s.cv)s.cv=buildCurve(s)||CV0;if(!s.pcv)s.pcv=buildCurve(s,p=>p.pot??ovr(p))||PCV0;s.v=2;try{chalSweep(s)}catch(e){}if(FAREADY&&(s.season||2027)===2027&&!s.rosfa){const s0=S;S=s;try{for(const p of Object.values(s.players||{}))if(!p.fa&&!p.rfa&&ROSFA[p.name])rosFA(p);s.rosfa=1}finally{S=s0}}return s}
 const isHuman=id=>!!id&&(id===S.user||!!(S.teams[id]&&S.teams[id].set));
 const setOf=id=>id===S.user?{tactic:S.tactic,focus:S.focus,practice:S.practice,ban:S.ban,pick:S.pick}:((S.teams[id]&&S.teams[id].set)||null);
 function teamLog(id,msg){S.logBy=S.logBy||{};const L=S.logBy[id]=S.logBy[id]||[];L.unshift(msg);L.length=Math.min(L.length,20)}
@@ -1647,11 +1647,15 @@ function applyBase(S0){const B=BASEROS;if(!B||!B.teams)return;const byName={};fo
     T.players=ids;T.starters=ids.slice(0,5)}
   for(const p of Object.values(S0.players)){if(used.has(p.id)){const T=Object.values(S0.teams).find(t=>t.players.includes(p.id));p.team=T.id;continue}
     if(p.team&&B.teams[p.team]){if(p.fa){delete S0.players[p.id];continue}p.team=null;p.lastTeam=null;if(p.trial)delete S0.players[p.id]}}}
+// Players who joined the default rosters from free agency (December 2026 signings) keep the exact ratings they had as
+// free agents, so a new save rates them the same as the free agent pool did. Name -> vlr id in fa.json.
+const ROSFA={BerLIN:'7857',Kai:'37494',Yoyo:'11843',Yuicaw:'11218',crownfisher:'64969',david:'12872',deLb:'10821',glacier:'49973',jkuro:'3519',raised:'40858',zhe:'49476'};
+function rosFA(P){const v=!P.trial&&ROSFA[P.name],f=v&&FAMAP.get(v);if(!f)return false;for(const [k] of ATTRS)if(f[k]!=null)P[k]=f[k];P.rfa=1;return true}
 function mkPro(id,base,i,n){
       let P;const trial=typeof n==='object';const nm=trial?n.trial:n;const pid=id+'_'+i;
       const r=seeded(pid+nm);const b=78+(base-78)*.65+(trial?-5:0)+(STARS.includes(nm)?3:0)+(i>=5?-3:0);
       const ps=!trial&&PSTAT[nm];
-      P={id:pid,team:id,name:nm,flag:PFLAG[nm]||'un',trial,aim:ps?ps[0]:clamp(Math.round(b+(r()-.5)*10),55,97),util:ps?ps[1]:clamp(Math.round(b+(r()-.5)*10),55,97),iq:ps?ps[2]:clamp(Math.round(b+(r()-.5)*10),55,97),st:{m:0,k:0,d:0,a:0}};if(ps&&ps.length>=11)Object.assign(P,{hsr:ps[7],ent:ps[8],dmg:ps[9],clu:ps[10]});fillAttrs(P);
+      P={id:pid,team:id,name:nm,flag:PFLAG[nm]||'un',trial,aim:ps?ps[0]:clamp(Math.round(b+(r()-.5)*10),55,97),util:ps?ps[1]:clamp(Math.round(b+(r()-.5)*10),55,97),iq:ps?ps[2]:clamp(Math.round(b+(r()-.5)*10),55,97),st:{m:0,k:0,d:0,a:0}};if(ps&&ps.length>=11)Object.assign(P,{hsr:ps[7],ent:ps[8],dmg:ps[9],clu:ps[10]});fillAttrs(P);rosFA(P);
       if(ps)P.vct={maps:ps[3],rt:ps[4],acs:ps[5],kd:ps[6]};giveAgents(P,i);{const pr=!trial&&PROLE[nm];if(pr&&ROLES.includes(pr[0])&&pr[1].length){P.role=pr[0];P.ag=pr[1].filter(a=>ALLAG.includes(a))}}
       return P}
 function newGame(uid){
