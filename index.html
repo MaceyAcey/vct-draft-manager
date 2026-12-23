@@ -4737,7 +4737,7 @@ const acSame=(a,b)=>JSON.stringify(a.map(o=>[o[0].trim(),o[1].trim(),o[2],o[3],o
 const acLogo=o=>o[5]?`<img src="${esc(o[5])}" alt="" class="${o[7]==='dk'?'dk':o[7]==='glow'?'lglow':''}">`:CHLOGO[o[0]]?`<img src="logos/ch/${CHLOGO[o[0]][0]}.png?v=${LOGOV}" alt="" class="${CHLOGO[o[0]][1]?'dk':CHLOGO[o[0]][3]?'lglow':''}">`:`<span class="acsw" style="background:${esc(o[2])}">${esc(String(o[1]||'?').slice(0,4))}</span>`;
 // Starting roster for a pool org (Belle, Dec 22): set from a vlr import or picked by hand here. These players sign first
 // whenever the org enters a qualifier, as long as they are still free agents.
-let ACRE=-1,ACRQ='';
+let ACRE=-1,ACRQ='',ACRM='';
 const acFaName=v=>{const f=FAMAP.get(String(v));return f?`${f.name}${f.role?' · '+f.role:''} · ${f.ovr}`:'#'+v};
 function acRosRow(o,i){const L=o[6]||[];const names=L.map(v=>{const f=FAMAP.get(String(v));return f?esc(f.name):`<s title="Not in the free agent pool">#${esc(v)}</s>`}).join(', ');
   if(ACRE!==i)return`<div class="acros" title="Signed first when this org enters a qualifier, if they are free agents">${L.length?`Roster: ${names} <button class="lnk" data-act="acrose" data-i="${i}">edit</button> <button class="lnk" data-act="acrosx" data-i="${i}">clear</button>`:`<button class="lnk" data-act="acrose" data-i="${i}">Set a starting roster</button>`}</div>`;
@@ -4746,7 +4746,16 @@ function acRosRow(o,i){const L=o[6]||[];const names=L.map(v=>{const f=FAMAP.get(
     <div>${L.map((v,j)=>`<span class="acchip">${esc(acFaName(v))} <button class="lnk" data-act="acrosdel" data-i="${i}" data-j="${j}" title="Remove">×</button></span>`).join('')||'<span class="note">No players yet.</span>'}</div>
     ${L.length<7?`<input id="acrq" placeholder="Search ${esc(REG[ACR])} free agents" value="${esc(ACRQ)}" autocomplete="off" style="margin-top:6px;width:240px">
     <div>${hits.map(f=>`<button class="acpick" data-act="acrosadd" data-i="${i}" data-v="${esc(String(f.vid))}">${esc(f.name)} <span class="note">${esc(f.role||'')} · ${f.ovr}</span></button>`).join('')}${q&&!hits.length?'<span class="note">No free agent by that name in this region.</span>':''}</div>`:''}
+    <div style="margin-top:8px"><input id="acrv" placeholder="Paste a vlr.gg team link" autocomplete="off" style="width:240px"> <button data-act="acrosvlr" data-i="${i}">Find players</button>${ACRM?`<div class="note">${esc(ACRM)}</div>`:''}</div>
     <button data-act="acrosdone" style="margin-top:6px">Done</button></div>`}
+// Fill one org's starting roster from a vlr.gg team page (players only; name, tag and logo are left alone).
+async function acRosVlr(i){const link=(($('acrv')||{}).value||'').trim(),id=(link.match(/vlr\.gg\/team\/(\d{1,6})/)||link.match(/^(\d{1,6})$/)||[])[1];acRead();
+  if(!id){ACRM='Paste a vlr.gg team link, like vlr.gg/team/10376/contra.';render();return}ACRM='Reading vlr.gg…';render();
+  try{const r=await fetch('/api/vlrteam?id='+id);const j=await r.json().catch(()=>null);if(!r.ok||!j||!j.name)throw new Error(j&&j.error||'vlr.gg could not be read here.');
+    const vids=(j.players||[]).map(p=>String(p.vid)).slice(0,7),o=ACW[i];if(!o)return;o[6]=vids;
+    const inFA=vids.filter(v=>FAMAP.has(v)),miss=(j.players||[]).slice(0,7).filter(p=>!FAMAP.has(String(p.vid))).map(p=>p.name||('#'+p.vid));
+    ACRM=`Found ${vids.length} players on ${j.name}, ${inFA.length} of them in the free agent pool.${miss.length?` Not in the pool: ${miss.join(', ')}.`:''} Press Save orgs to keep it.`}
+  catch(e){ACRM=location.hostname.endsWith('vercel.app')||location.hostname==='localhost'?(e.message||'That did not work.'):'Reading vlr.gg only works on the website (vct-draft-manager.vercel.app).'}render()}
 function acView(){if(!ACW||ACWR!==ACR)acLoad();const P=acPaths(ACR),pn=k=>(OQP[ACR].find(x=>x[0]===k)||[k,k])[1];
   const custom=!!(BASEROS&&BASEROS.chal&&BASEROS.chal[ACR]),dirty=!acSame(ACW,chalPool(ACR)),isDef=acSame(ACW,CHAL0[ACR]||[]);
   const rows=ACW.map((o,i)=>`<tr><td><span class="aclg">${acLogo(o)}</span></td><td><input id="ac_n_${i}" maxlength="32" value="${esc(o[0])}" placeholder="Org name">${acRosRow(o,i)}</td><td><input id="ac_t_${i}" maxlength="5" value="${esc(o[1])}" placeholder="TAG" style="width:80px"></td><td><input id="ac_c_${i}" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(o[2])?o[2]:'#2340d8')}"></td>
@@ -5107,8 +5116,9 @@ app.addEventListener('click',e=>{
   if(a==='acimp'){acImport();return}
   if(a==='aclogos'){acFindLogos();return}
   if(a==='acrosx'){acRead();ACW[+d.i][6]=[];render();return}
-  if(a==='acrose'){acRead();ACRE=+d.i;ACRQ='';render();setTimeout(()=>{const el=$('acrq');if(el)el.focus()},0);return}
-  if(a==='acrosdone'){acRead();ACRE=-1;ACRQ='';render();return}
+  if(a==='acrose'){acRead();ACRE=+d.i;ACRQ='';ACRM='';render();setTimeout(()=>{const el=$('acrq');if(el)el.focus()},0);return}
+  if(a==='acrosvlr'){acRosVlr(+d.i);return}
+  if(a==='acrosdone'){acRead();ACRE=-1;ACRQ='';ACRM='';render();return}
   if(a==='acrosadd'){acRead();const o=ACW[+d.i];o[6]=(o[6]||[]).map(String);if(o[6].length<7&&!o[6].includes(d.v))o[6].push(d.v);ACRQ='';render();setTimeout(()=>{const el=$('acrq');if(el)el.focus()},0);return}
   if(a==='acrosdel'){acRead();const o=ACW[+d.i];o[6]=(o[6]||[]).filter((_,j)=>j!==+d.j);render();return}
   if(a==='aclogox'){acRead();ACW[+d.i][5]='';ACW[+d.i][7]='';render();return}
