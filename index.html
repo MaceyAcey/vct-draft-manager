@@ -3313,15 +3313,27 @@ function rotatePool(){const P=MAPS.slice(),last=S.lastPatch||MAPLAST0,W=m=>Math.
   return {v:patchNo(),out,in:inn,pool:np.slice()}}
 function offFA(){aiAgentCamp();aiPoach();aiRichAcad();aiCoachBuys();if(MODE==='league'){aiAcadAge();aiFreeAgency();return}endExpired();aiRetool();aiTrades(10+Math.floor(Math.random()*6));aiPromoteAcad();aiAcadAge();aiOffers();openFW('off')}
 function offStep(n){if(!S.off)return;offMig();if(n>=5&&S.off.step<5){userCoachLeave();offFA()}S.off.step=Math.max(S.off.step,n);S.off.view=n}
+// The market clears before a season starts (Belle, Dec 23): a 78+ pro still unsigned once free agency is over (an asking
+// price nobody could fit, a war that ran out of weeks, or a late release) signs with the AI team he helps most. He takes
+// whatever pay fits under the cap (he'd rather play than sit), and the team may cut its weakest unlocked player (3+ OVR worse) to make room.
+function lateSign(){let n=0;for(const p of proFAs().sort((a,b)=>dov(b)-dov(a))){if(dov(p)<78)break;const o=ovr(p),sal0=salFor(eovr(p));let best=null;
+  for(const T of PTV()){if(isHuman(T.id))continue;const imp=isImport(p,T);if(imp&&importsOf(T)>=MAXIMP)continue;
+    const core=coreOf(T),base=coreBest(core).v;let room=capRoom(T),drop=T.players.length>=ROSTERMAX||room<sal0*.6?cutFor(T):null;
+    if((T.players.length>=ROSTERMAX||room<sal0*.6)&&!drop)continue;if(drop&&o-(imp?2:0)-drop.o<3)continue;if(drop)room+=((S.players[drop.id].con||{}).sal||0);
+    const sal=Math.min(sal0,Math.floor(room/5000)*5000);if(sal<MINSAL)continue;
+    const g=coreBest((drop?core.filter(x=>x.id!==drop.id):core).concat({o:o-(imp?2:0),r:p.role,ag:p.ag})).v-base;if(g<=0)continue;
+    if(!best||g>best.g)best={T,g,drop,sal}}
+  if(!best)continue;if(best.drop){const w=S.players[best.drop.id];releaseAny(best.T.id,w.id);logMove(best.T.id,'rel',w.name,null,null,w.id)}
+  if(signCand(best.T.id,{key:'p:'+p.id,o,r:p.role,ag:p.ag,pid:p.id},best.sal,1+Math.floor(Math.random()*3)))n++}return n}
 function finishOffseason(auto){
   if(!S.off)beginOffseason();
   for(const T of PTV())for(const id of expiring(T)){if(auto&&resign(T.id,id,2))continue;releaseAny(T.id,id)}
-  offMig();if(S.off.step<5)offFA();finishFW();
+  offMig();if(S.off.step<5)offFA();finishFW();try{lateSign()}catch(e){console.error(e)}
   aiFillShort();for(const T of PTV()){if(T.players.length<5&&FA.length)autoFill(T.id);while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id)}
   if(S.cvRef)S.cv=S.cvRef;
   // The settle-up once free agency has decided who actually starts: the same soft rules, so a player coming off a good
   // season still can't be moved down by it.
-  try{leagueRerate(false,true);for(const x of (S.off&&S.off.dev)||[]){const p=S.players[x.id];if(p){x.nd=dov(p);x.pd=dpot(p)}}}catch(e){console.error(e)}S.eBase=starterAvg();if(!S.pcv)S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;try{newsScan()}catch(e){console.error(e)}nextSeason();
+  try{leagueRerate(false,true);for(const x of (S.off&&S.off.dev)||[]){const p=S.players[x.id];if(p){x.nd=dov(p);x.pd=dpot(p)}}}catch(e){console.error(e)}S.eBase=starterAvg();if(!S.pcv)S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;try{lateSign()}catch(e){console.error(e)}try{newsScan()}catch(e){console.error(e)}nextSeason();try{lateSign()}catch(e){console.error(e)}
 }
 // At the start of each season every player rolls boom, average or bust from his odds. It changes how well he plays all
 // season (a boom plays about 2.5–5 points above his ratings, a bust 2.5–5 below), and so his stats and his growth afterwards.
