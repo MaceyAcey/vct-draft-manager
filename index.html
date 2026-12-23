@@ -845,14 +845,24 @@ function chalDetach(pid){const p=S.players[pid];const CT=p&&p.team&&S.teams[p.te
 // Also repairs saves where a player ended up on a T1 team and a challenger team at once. Short challenger teams refill from free agents.
 function chalSweep(s0){const s=s0||S;if(!s||!s.teams||!s.players)return;const seen=new Set();
   for(const T of Object.values(s.teams)){if(T.chal)continue;for(const id of T.players)seen.add(id);for(const id of((T.acad||{}).ids||[]))seen.add(id)}
-  const short=[];for(const T of Object.values(s.teams)){if(!T.chal)continue;const ok=id=>{const p=s.players[id];return p&&(p.trial||p.team===T.id)&&!seen.has(id)};const n=T.players.length;T.players=T.players.filter(ok);T.starters=T.starters.filter(id=>T.players.includes(id));for(const id of T.players)seen.add(id);if(T.players.length<n&&T.players.length<5&&!T.chal.gone)short.push(T)}
+  const short=[];for(const T of Object.values(s.teams)){if(!T.chal)continue;const ok=id=>{const p=s.players[id];return p&&(p.trial||p.team===T.id)&&!seen.has(id)};const n=T.players.length;T.players=T.players.filter(ok);T.starters=T.starters.filter(id=>T.players.includes(id));if(s===S){const pv=T.chal.pv||[],free=id=>{const p=s.players[id];return p&&!p.trial&&!pv.includes(String(p.vid))};
+      const drop=new Set(T.players.filter(id=>free(id)&&dov(s.players[id])>=CHSTAR));let imp=T.players.filter(id=>!drop.has(id)&&isImport(s.players[id],T));
+      if(imp.length>MAXIMP)imp.filter(free).sort((a,b)=>ovr(s.players[a])-ovr(s.players[b])).slice(0,imp.length-MAXIMP).forEach(id=>drop.add(id));
+      for(const id of drop){const p=s.players[id];p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}
+      if(drop.size){T.players=T.players.filter(id=>!drop.has(id));T.starters=T.starters.filter(id=>!drop.has(id))}}
+    for(const id of T.players)seen.add(id);if(T.players.length<n&&T.players.length<5&&!T.chal.gone)short.push(T)}
   if(s===S&&FA.length)for(const T of short){chalFill(T,T.chal.p,Math.random);while(T.starters.length<5&&T.starters.length<T.players.length){const x=T.players.find(id=>!T.starters.includes(id));if(!x)break;T.starters.push(x)}}}
 function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.trial){delete S.players[id];continue}p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}T.players=[];T.starters=[]}
+// Challenger signing rules: at most MAXIMP imports, like partner teams, and no tier 1 calibre free agents (CHSTAR+ OVR):
+// those wait for partner offers. Players on an org's real roster (imported from vlr or the 2027 qualifiers) are exempt.
+const CHSTAR=82;
+const chalCan=(T,f)=>dovN(f.ovr)<CHSTAR&&!(fImp(f,T)&&importsOf(T)>=MAXIMP);
+const chalPick=(T,L,r)=>{const ok=L.filter(f=>chalCan(T,f));if(!ok.length)return null;const f=ok[Math.floor(r()*Math.min(ok.length,6))];L.splice(L.indexOf(f),1);return f};
 const faAvail=(reg,path)=>FA.filter(f=>f.reg===reg&&!faTeam(f.vid)&&!chalOwn(f.vid)&&(reg==='CN'||subOfFlag(reg,f.flag)===path)).sort((a,b)=>b.ovr-a.ovr);
 // Fill to 5 from the best available: each pick is random among the top 6 left, so rosters come out uneven, like real qualifiers.
 // Pool orgs imported from vlr carry their roster: those players are signed first when the org enters, if they're free agents.
-function chalPref(T,o){for(const v of(Array.isArray(o&&o[6])?o[6]:[])){if(T.players.length>=5)break;const f=FAMAP.get(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid))chalSign(T,f)}}
-function chalFill(T,path,r){if(T.players.length>=5)return;const L=faAvail(T.reg,path);while(T.players.length<5){if(!L.length){addTrial(T.id);continue}chalSign(T,L.splice(Math.floor(r()*Math.min(L.length,6)),1)[0])}}
+function chalPref(T,o){for(const v of(Array.isArray(o&&o[6])?o[6]:[])){if(T.players.length>=5)break;(T.chal.pv=T.chal.pv||[]).includes(String(v))||T.chal.pv.push(String(v));const f=FAMAP.get(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid))chalSign(T,f)}}
+function chalFill(T,path,r){if(T.players.length>=5)return;const L=faAvail(T.reg,path);while(T.players.length<5){const f=chalPick(T,L,r);if(!f){addTrial(T.id);continue}chalSign(T,f)}}
 const MIXN=['Team {c}','{c} and Friends','No Org Yet','{c} Squad','Unsigned {c}','{c}\'s Five','Project {c}'];
 // One qualifier path: build the 8 entrants, then play it out. Returns {k,n,teams,games,q,ru}.
 const oqBo3=(r,games,F)=>(a,b)=>{const fa=F.includes(a),fb=F.includes(b);let x=0,y=0;
@@ -860,7 +870,7 @@ const oqBo3=(r,games,F)=>(a,b)=>{const fa=F.includes(a),fb=F.includes(b);let x=0
   else{const p=1/(1+Math.exp(-(chalStr(S.teams[a])-chalStr(S.teams[b]))/3.2));while(x<2&&y<2){if(r()<p)x++;else y++}}
   games.push([a,b,x,y]);return x>y?[a,b]:[b,a]};
 // An org swaps its weakest player for a clearly better free agent from its sub-region, at most once a split.
-function chalUpgrade(T,path,r){if(!T.chal.org||T.players.length<5||r()<.4)return;const ps=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>ovr(a)-ovr(b));const w=ps[0],L=faAvail(T.reg,path);if(!w||!L.length||L[0].ovr<ovr(w)+3)return;
+function chalUpgrade(T,path,r){if(!T.chal.org||T.players.length<5||r()<.4)return;const ps=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>ovr(a)-ovr(b));const w=ps[0],L0=faAvail(T.reg,path).filter(f=>dovN(f.ovr)<CHSTAR&&!(fImp(f,T)&&importsOf(T)-(isImport(w,T)?1:0)>=MAXIMP)),L=L0;if(!w||!L.length||L[0].ovr<ovr(w)+3)return;
   T.players=T.players.filter(x=>x!==w.id);T.starters=T.starters.filter(x=>x!==w.id);if(w.trial)delete S.players[w.id];else{w.team=null;w.con=null;const h=w.hist&&w.hist[w.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}chalSign(T,L[0])}
 // One qualifier path: 8 entrants, seeded single elimination, Bo3. F lists teams that must qualify (the real 2027 Kickoff results).
 function oqPath(reg,[k,n,slots],r,F){F=F||[];const pool=chalPool(reg).filter(o=>o[3]===k||(reg==='CN'&&!o[3]));
@@ -883,7 +893,7 @@ function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr
   for(const T of CHV(reg))T.chal.q=false;
   const force={};if(SYEAR()===2027&&splitK==='kick'&&OQ27[reg]){for(const [nm,vids] of Object.entries(OQ27[reg])){const p=OQ27P[nm],home=p==='LCQ'?(reg==='AM'?'NA':'SEA'):p;const o=chalPool(reg).find(x=>x[0]===nm)||CHAL0[reg].find(x=>x[0]===nm)||[nm,'',chalCol(nm),home];
     let T=Object.values(S.teams).find(U=>U.chal&&U.name===nm);if(!T)T=chalMake(reg,home,o,o[4]!==0);T.chal.p=home;T.chal.gone=false;
-    for(const v of vids){const f=FAMAP.get(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid)&&T.players.length<5)chalSign(T,f)}chalFill(T,home,r);(force[p]=force[p]||[]).push(T.id)}}
+    for(const v of vids){const f=FAMAP.get(String(v));(T.chal.pv=T.chal.pv||[]).includes(String(v))||T.chal.pv.push(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid)&&T.players.length<5)chalSign(T,f)}chalFill(T,home,r);(force[p]=force[p]||[]).push(T.id)}}
   for(const ids of Object.values(force))for(const id of ids)S.teams[id].chal.fz=1;
   const res=[],q=[],ru=[];
   for(const P of OQP[reg]){if(P[0]==='LCQ')continue;const x=oqPath(reg,P,r,force[P[0]]);res.push(x);q.push(...x.q);if(x.ru)ru.push(x.ru)}
