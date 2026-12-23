@@ -985,7 +985,8 @@ function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr
   if(Object.keys(force).length)for(const T of CHV(reg))if(!T.chal.q&&T.players.length)chalRelease(T);
   const out=S.oqr[key]=S.oqr[key]||{};out[reg]={paths:res,q:q.slice(0,4),pick};try{nwQual(reg,out[reg],splitK)}catch(e){}return q.slice(0,4)}
 function nwQual(reg,R,splitK){const ev=PH[{kick:0,cup1:2,cup2:4}[splitK]];if(!ev)return;const T=id=>nwT(id);
-  const lines=R.paths.map(x=>`${esc(x.n)}: ${x.q.map(T).join(' and ')}`).join('<br>');
+  // Only the paths that hand out a Kickoff/Stage spot (not the LATAM North/South feeders into the LATAM final).
+  const lines=R.paths.filter(x=>(OQP[reg].find(P=>P[0]===x.k)||[])[2]!==0).map(x=>`${esc(x.n)}: ${x.q.map(T).join(' and ')}`).join('<br>');
   newsAdd({k:'chal',reg,t:R.q,w:4,oq:SYEAR()+':'+splitK+'|'+reg,h:`${esc(REG[reg])} open qualifiers: ${R.q.length} challengers join the ${esc(ev.n)}`,b:lines});
   for(const [id,old] of R.pick)newsAdd({k:'move',reg,t:[id],w:4,h:`${T(id)} pick up the ${esc(old)} roster`,b:`The unsigned ${esc(old)} squad qualified for ${esc(ev.n)} and now plays under ${T(id)}.`})}
 
@@ -3447,7 +3448,7 @@ function newsBox(n=3){newsScan();const N=S.news||[];if(!N.length)return'';const 
   const row=x=>`<div class="nwsb ${nwMine(x)?'me':''}" style="--tc:${tglow((x.t||[]).find(id=>S.teams[id])||((S.players[(String(x.h).match(/⟦p:([^⟧]*)⟧/)||[])[1]]||{}).team)||S.user)}" ${nwMt(x)?`data-match="${esc(x.mt)}"`:'data-ntab="1"'} role="button" tabindex="0"><span class="nwk">${NEWSK[x.k]||'News'}</span><b>${nwR(x.h,1)}</b></div>`;
   const un=newsUnread();
   return `<div class="panel nwbox" style="margin-top:16px"><h3><button type="button" class="evlink" data-tab="news" title="Open the News tab">Top stories<span aria-hidden="true">›</span></button>${un?` <i class="nbc">${Math.min(99,un)} new</i>`:''}</h3><p class="note" style="margin-top:4px">${esc(top[0].ph)} · ${esc(SLBL(top[0].y).split(' · ')[0])}</p>${top.map(row).join('')}</div>`}
-function viewNews(){if(NWV.oq)return viewOQ();newsScan();const T=S.teams[S.user],all=(S.news||[]).slice();S.nws.seen=all.length;
+function viewNews(){if(NWV.oq)return viewOQ();newsScan();for(const x of S.news||[])if(x.k==='chal'&&x.reg==='AM'&&/LATAM (North|South) Qualifier:/.test(x.b||''))x.b=String(x.b).split('<br>').filter(l=>!/^LATAM (North|South) Qualifier:/.test(l)).join('<br>');const T=S.teams[S.user],all=(S.news||[]).slice();S.nws.seen=all.length;
   const f=NWV.f,ok=x=>f==='all'?true:f==='reg'?T&&x.reg===T.reg:f==='mine'?nwMine(x):(NWGRP[f]||[]).includes(x.k);
   const list=all.filter(ok).reverse();
   const flt=[['all','All'],...(T?[['reg','My region'],['mine','My team']]:[]),['moves','Transfers'],['results','Results'],['perf','Performances']].map(([k,n])=>`<button class="${f===k?'on':''}" data-nwf="${k}">${n}</button>`).join('');
