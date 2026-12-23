@@ -4381,6 +4381,9 @@ function sddPlace(d){const m=d.querySelector(':scope>.sddm');if(!m)return;const 
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.matches&&d.matches('details.sdd')&&d.open)sddPlace(d)},true);
 const sddAll=()=>document.querySelectorAll('details.sdd[open]').forEach(sddPlace);
 document.addEventListener('scroll',sddAll,true);window.addEventListener('resize',sddAll);}
+// Free agent list (Belle, Dec 22): show the last team a free agent played for: his most recent team in this save,
+// otherwise the team he was on in real life, otherwise "Unsigned".
+function faLastTeam(f){const p=S.players[f.pro||faId(f.vid)],h=p&&(p.hist||[]).slice().reverse().find(x=>S.teams[x[0]]);if(h){const t=S.teams[h[0]];return 'Last: '+(t.short||t.name)}return f.tag?'Last: '+f.tag:'Unsigned'}
 function viewFA(){
   const T=S.teams[S.user];if(!FAV||FAV.team!==T.id)FAV={team:T.id,reg:T.reg,role:'all',ctry:'all',q:'',sort:'ovr',page:0};if(!FAV.ctry)FAV.ctry='all';
   if(!FA.length)return `<h2>Free agents</h2><p class="note">${FAREADY?'The free agent list could not be loaded. Reload the page to try again.':'Loading free agents…'}</p>`;
@@ -4398,7 +4401,7 @@ function viewFA(){
   const per=40,pages=Math.max(1,Math.ceil(list.length/per));FAV.page=clamp(FAV.page,0,pages-1);
   const full=T.players.length>=ROSTERMAX,impFull=importsOf(T)>=MAXIMP;
   const rows=list.slice(FAV.page*per,FAV.page*per+per).map(f=>{const tm=f.pro?null:faTeam(f.vid),fm=faMeta(f);
-    const act=f.pro?proAct(f.pro):faAct(f);const who=`<span class="fpn">${flag(f.flag)}<span><b>${esc(f.name)}</b><small>${esc(f.tag||'No team')}${fImp(f,T)?' · <em>Import</em>':''}</small></span></span>`;
+    const act=f.pro?proAct(f.pro):faAct(f);const who=`<span class="fpn">${flag(f.flag)}<span><b>${esc(f.name)}</b><small>${esc(faLastTeam(f))}${fImp(f,T)?' · <em>Import</em>':''}</small></span></span>`;
     return `<tr class="${tm===S.user?'me':''}"><td class="pc fpc">${f.pro?pLink(f.pro,who):profLink('f',f.vid,who)}</td><td>${esc(f.role)}</td><td class="mag">${f.ag.map(agIcon).join('')}</td>
     <td class="n fhx"${f.src?` title="Stats: ${esc(f.src)}"`:''}>${f.maps}</td><td class="n">${f.rt==null?'–':`<span class="cb hp" style="${heat(f.rt,...SRNG.rt)}">${f.rt.toFixed(2)}</span>`}</td><td class="n">${f.acs!=null?Math.round(f.acs):'–'}</td><td class="n fhx">${f.kd?f.kd.toFixed(2):'–'}</td><td class="n"><span class="cb hp" style="${heat(dov(f),40,92)}">${dov(f)}</span></td><td class="n">${fm.age}</td><td class="n">${potG(f)}</td><td class="n">${money(fm.ask)}</td>${ATTRS.map(([k])=>`<td class="n">${mbar(dat(f,k))}</td>`).join('')}<td class="ract">${act}</td></tr>`}).join('');
   const cur=FAV.page,nums=[...new Set([0,cur-2,cur-1,cur,cur+1,cur+2,pages-1])].filter(i=>i>=0&&i<pages).sort((a,b)=>a-b);
