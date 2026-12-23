@@ -1719,7 +1719,11 @@ function addTrial(tid){const T=S.teams[tid];const id=tid+'_t'+T.players.length+'
 // ---------- state ----------
 let S=null;
 const KEY='circuit-manager-2027-v1';
-function save(){if(MODE!=='solo')return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}slotSync()}
+// The full game also goes to localStorage as a quick-start copy. Browsers cap localStorage at about 5 MB, and a save
+// passes that a few seasons in. A copy that can't be written is removed, so an old one can never be loaded over a newer
+// save; the save slot in IndexedDB (no such cap) is the real save. Every write is stamped so boot can pick the newest.
+function lsPut(str){try{if(str.length>4e6)throw 0;localStorage.setItem(KEY,str)}catch(e){try{localStorage.removeItem(KEY)}catch(x){}}}
+function save(){if(MODE!=='solo')return;S.svt=Date.now();lsPut(JSON.stringify(S));slotSync()}
 // ---------- save slots ----------
 // Solo games live in save slots. The game you're playing autosaves to its slot (a couple of seconds after each change);
 // slots are kept in the browser's IndexedDB (localStorage if that's unavailable), with a small list of them in localStorage.
@@ -1738,9 +1742,9 @@ let svT=null;
 function slotSync(now){if(MODE!=='solo'||!S||!S.user||!S.teams[S.user])return Promise.resolve();
   if(!CUR){CUR='s'+Date.now().toString(36);SAVES.push({id:CUR,n:SAVES.reduce((x,y)=>Math.max(x,y.n||0),0)+1,...svMeta()})}
   const m=SAVES.find(x=>x.id===CUR);if(m)Object.assign(m,svMeta());svWriteIdx();clearTimeout(svT);
-  const id=CUR,go=()=>slotPut(id,JSON.stringify(S));if(now)return go();svT=setTimeout(go,1500);return Promise.resolve()}
+  const id=CUR,go=()=>{S.svt=Date.now();return slotPut(id,JSON.stringify(S))};if(now)return go();svT=setTimeout(go,1500);return Promise.resolve()}
 async function svLoad(id){if(SVBUSY)return;SVBUSY=true;try{if(S&&CUR&&CUR!==id)await slotSync(true);const str=await slotGet(id);const s=str?JSON.parse(str):null;
-  if(!s||!s.v||!s.teams){SVBUSY=false;return}S=migrate(s);CUR=id;svWriteIdx();try{localStorage.setItem(KEY,str)}catch(e){}
+  if(!s||!s.v||!s.teams){SVBUSY=false;return}S=migrate(s);CUR=id;svWriteIdx();lsPut(str);
   if(FAREADY){injectRookies(S);extAg(S)}SHOWSAVES=false;MSEL=null;MRET=null;VIEWP=null;PSTACK=[];S.tab='home'}finally{SVBUSY=false}render();window.scrollTo(0,0)}
 async function svNew(){if(S)await slotSync(true);S=null;CUR=null;svWriteIdx();try{localStorage.removeItem(KEY)}catch(e){}SHOWSAVES=false;render();window.scrollTo(0,0)}
 async function svDelete(id){SAVES=SAVES.filter(x=>x.id!==id);if(CUR===id){CUR=null;S=null;try{localStorage.removeItem(KEY)}catch(e){}}svWriteIdx();SVDEL=null;await slotDel(id);render()}
@@ -3424,7 +3428,7 @@ const app=$('app');
 // Saving (Belle, Dec 22): every screen change also queues a save a second later, and leaving or reloading the page (or
 // switching away from the tab) saves at once, so a reload never loses progress.
 let RSVT=0;function saveSoon(){if(MODE!=='solo'||!S)return;clearTimeout(RSVT);RSVT=setTimeout(()=>{try{save()}catch(e){}},1000)}
-function saveNow(){if(MODE!=='solo'||!S)return;clearTimeout(RSVT);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{slotSync(true)}catch(e){}}
+function saveNow(){if(MODE!=='solo'||!S)return;clearTimeout(RSVT);try{slotSync(true)}catch(e){}S.svt=Date.now();lsPut(JSON.stringify(S))}
 window.addEventListener('pagehide',saveNow);window.addEventListener('beforeunload',saveNow);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveNow()});
 function render(){saveSoon();try{render0()}catch(e){console.error(e);if(S&&S.tab!=='home'){S.tab='home';try{render0();return}catch(e2){console.error(e2)}}app.innerHTML='<p style="padding:24px">Something went wrong showing this page. Reload to try again.</p>'}}
 function render0(){try{applyLocs()}catch(e){}rzAll();if(SHOWADMIN&&typeof SBADMIN!=='undefined'&&SBADMIN){renderAdmin();return}if(MODE==='league'){if(!S)renderLeagueShell();else{renderGame();scheduleSave()}return}if(SHOWSAVES){renderSaves();return}if(!S){renderPick();return}renderGame();save()}
@@ -5090,7 +5094,7 @@ async function openLeague(){
     if(k!==ckey){ckey=k;rebuild()}else if(S&&S.tab==='league')render();
   },()=>{}));
 }
-function leaveLeague(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];MODE='solo';S=null;const s=load();if(s&&s.v&&s.teams)S=migrate(s);render()}
+function leaveLeague(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];MODE='solo';S=null;if(CUR){svLoad(CUR);return}const s=load();if(s&&s.v&&s.teams)S=migrate(s);render()}
 function strip(){
   // Shared league saves have a size cap: keep progression only for managers' own players, last 12 points.
   for(const p of Object.values(S.players)){if(!p.pg)continue;const tm=p.team||p.acad;if(!tm||!isHuman(tm))delete p.pg;else if(p.pg.length>12)p.pg=p.pg.slice(-12)}
@@ -5420,12 +5424,16 @@ app.addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('aed_'))
 
 window.claude?.hot?.snapshot?.(()=>MODE==='solo'?S:null);
 function start(data){
-  const saved=(data&&data.v)?data:load();
-  if(saved&&saved.v&&saved.teams)S=migrate(saved);
-  // Saves made before expired contracts ended at offseason free agency: end them now.
-  if(S&&S.off&&(offMig(),S.off.step>=5)&&S.teams[S.user]&&expiring(S.teams[S.user]).length)endExpired();
-  if(S&&MODE==='solo')slotSync(true);
-  render();
+  const hot=(data&&data.v)?data:null,ls=hot?null:load();
+  const fin=saved=>{if(saved&&saved.v&&saved.teams)S=migrate(saved);
+    // Saves made before expired contracts ended at offseason free agency: end them now.
+    if(S&&S.off&&(offMig(),S.off.step>=5)&&S.teams[S.user]&&expiring(S.teams[S.user]).length)endExpired();
+    if(S&&FAREADY){injectRookies(S);extAg(S)}
+    if(S&&MODE==='solo')slotSync(true);
+    render()};
+  // Load the newest copy: the save slot normally, the localStorage copy only if it's newer (or the slot is missing).
+  if(!hot&&CUR)slotGet(CUR).then(str=>{let db=null;try{db=str?JSON.parse(str):null}catch(e){}fin(db&&db.v&&db.teams&&(!ls||!ls.v||(db.svt||0)>=(ls.svt||0))?db:ls)}).catch(()=>fin(ls));
+  else fin(hot||ls);
   if(SBCFG){let back=false;try{back=sessionStorage.getItem('vdm-league')==='1';sessionStorage.removeItem('vdm-league')}catch(e){}if(back||/[?&]code=/.test(location.search))openLeague();else sbInit().then(()=>{if(MODE==='solo')render()})}
   artBaseInit();
   loadFA().then(()=>{if(S)extAg(S);if(!S||S.tab==='fa'||S.tab==='roster')render()});
