@@ -1527,7 +1527,7 @@ const spentOf=T=>S.locked&&T.spent!=null?T.spent:payroll(T);
 // Salary cap (Belle, Dec 22): what a team pays its players (contracts on the main roster) can't go over SALCAP, however much
 // money it has. Money above that (savings, prize money) goes to coaching badges, coach buyouts and the academy.
 // moneyRoom is cash left for anything; capRoom, used for player signings, is the smaller of that and the room under the cap.
-const SALCAP=1400000;
+const SALCAP=1700000;
 const plPay=T=>T.players.reduce((x,id)=>{const c=(S.players[id]||{}).con;return x+(c&&c.yrs>0?c.sal||0:0)},0);
 const moneyRoom=T=>budget(T)-spentOf(T);
 const salOK=(T,add,rem=0)=>plPay(T)-rem+add<=SALCAP;
@@ -3134,7 +3134,8 @@ function resolveWeek(){if(!fwOpen())return;const F=S.fw;F.off=F.off||{};F.st=F.s
     // Testing the market: with only 1-2 roster offers near his asking price, or only academy offers while he's good enough
     // for a main roster, he waits a week to see if something better comes (his price doesn't go up for this).
     let soft=false;if(clear&&!st&&!last&&offers.length&&(offers[0].ac?c.o>=ACMULL:offers.length<=2&&offers[0].sal<=c.ask*1.08)){clear=false;soft=true}
-    if(!offers.length){delete F.off[key];delete F.st[key];if(youBid)items.push({n:c.name,o:c.o,t:null,you:'void'});continue}
+    // Every team that was in on him spent its room elsewhere: the market for him reset, and his price drops back below where it started.
+    if(!offers.length){if(st)F.am[key]=Math.max(.7,Math.min(1,fwAm(key))*.9);delete F.off[key];delete F.st[key];if(youBid)items.push({n:c.name,o:c.o,t:null,you:'void'});continue}
     // Not decided yet: several close offers start him mulling, and a mulling player who still can't choose goes to a bidding war between the top 2.
     // Mulling (anyone can bid or raise) → final mull (top 3 only) → bidding war (top 2) → the best offer wins.
     if(!clear&&!last&&!(st&&st.ph==='war')){const nx=!st?'mull':st.ph==='mull'?'mull2':'war';const top=nx==='mull'?offers:offers.slice(0,nx==='mull2'?3:2);
