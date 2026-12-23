@@ -454,6 +454,7 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .mlbl{margin:22px 0 10px;font:600 12px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
 .mtabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px}
 .mtabs button{min-height:46px}.mtabs button sup{color:var(--mute);font-size:10px}.mtabs button span{color:var(--mute);font-weight:500;margin-left:4px}.mtabs button.on span,.mtabs button.on sup{color:var(--accink)}
+.awt th,.awt td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}.awt tbody th{font-size:13px;color:var(--mute);font-weight:600}.awt .awsub{display:block;font-size:11px;margin-top:2px}.awch{display:flex;flex-wrap:wrap;gap:8px}.awc{display:flex;flex-direction:column;background:rgba(255,215,90,.08);border:1px solid rgba(255,215,90,.35);border-radius:10px;padding:6px 10px}.awc b{font-size:13px}.awc small{font-size:11px;color:var(--mute)}
 .mteam{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px 6px;margin-bottom:14px}
 .mtab{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
 .mtab th{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding:6px 4px 8px;font-weight:600;border-bottom:1px solid var(--line)}
@@ -2107,6 +2108,39 @@ function viewTx(){const all=(S.tx||[]).filter(x=>S.teams[x.t]&&x.k!=='buy'&&(x.k
   <div class="row" style="flex-wrap:wrap;gap:10px;margin-top:16px"><div class="pills">${[['all','All'],['sign','Signings'],['trade','Trades'],['promote','Promotions'],['acad','Academy']].map(([k,n])=>`<button data-txk="${k}" class="${TXV.k===k?'on':''}">${n} · ${cnt(k)}</button>`).join('')}</div>
   <div class="pills">${[['all','All regions'],...RK.map(r=>[r,REG[r]])].map(([k,n])=>`<button data-txr="${k}" class="${TXV.reg===k?'on':''}">${esc(n)}</button>`).join('')}</div></div>
   ${body}${list.length>250?'<p class="note">Showing the latest 250.</p>':''}`}
+// ---------- season awards ----------
+// Each league names nine awards when the season ends, like the VCT's own: Player of the Year, one per role, IGL,
+// Most Improved, Rookie and Coach. They're judged on the whole season's official maps (league and international).
+// To qualify a player needs 40% of the most maps anyone in the league played. Voters weigh performance and team
+// success, so a player's score is rating plus up to 8 points for where the team finished in its league on points.
+const AWK=[['poy','Player of the Year'],['Duelist','Duelist of the Year'],['Initiator','Initiator of the Year'],['Controller','Controller of the Year'],['Sentinel','Sentinel of the Year'],['igl','IGL of the Year'],['mip','Most Improved Player'],['roy','Rookie of the Year'],['coy','Coach of the Year']];
+const AWN=Object.fromEntries(AWK);
+function seasonAwards(){if(!S||!S.over)return null;const y=SYEAR();S.awards=S.awards||{};if(S.awards[y])return S.awards[y];const out={},xr=S.xr||xRanks(),yy="KO '"+String(y-1).slice(2);
+  for(const reg of RK){const TS=PTV().filter(t=>t.reg===reg);if(!TS.length)continue;const n=TS.length,rk={};TS.forEach(T=>rk[T.id]=aRank(T));
+    const tb=tid=>rk[tid]?(n-rk[tid])/(n-1||1):0;
+    const pl=Object.values(S.players).filter(p=>p.st&&p.st.m&&rk[p.st.t||p.team]).map(p=>({p,t:p.st.t||p.team,s:pstat(p)})).filter(x=>x.s.rt!=null);
+    if(!pl.length)continue;const mx=Math.max(...pl.map(x=>x.s.m)),el=pl.filter(x=>x.s.m>=mx*.4);el.forEach(x=>x.sc=x.s.rt*100+tb(x.t)*8);
+    const ent=(x,ex)=>({pid:x.p.id,n:x.p.name,f:x.p.flag,t:x.t,rt:+x.s.rt.toFixed(2),acs:Math.round(x.s.acs||0),m:x.s.m,o:dov(x.p),...(ex||{})});
+    const best=L=>L.slice().sort((a,b)=>b.sc-a.sc)[0],A={};
+    // Player of the Year can't also take another award, so the honors spread out the way the real ones do.
+    const poy=best(el);if(poy)A.poy=ent(poy);const rest=el.filter(x=>x!==poy);
+    for(const r of['Duelist','Initiator','Controller','Sentinel']){const w=best(rest.filter(x=>x.p.role===r));if(w)A[r]=ent(w)}
+    // IGL: each team's in-game leader is the starter with the best game sense (IQ). The award leans on team success.
+    const igl=TS.map(T=>rest.filter(x=>x.t===T.id&&T.players.includes(x.p.id)).sort((a,b)=>dat(b.p,'iq')-dat(a.p,'iq'))[0]).filter(Boolean);
+    igl.forEach(x=>x.ig=tb(x.t)*10+x.s.rt*10+dat(x.p,'iq')/10);const ig=igl.sort((a,b)=>b.ig-a.ig)[0];if(ig)A.igl=ent(ig,{iq:dat(ig.p,'iq')});
+    // Most Improved: needs a previous top-flight season. Overall gained since the start of last season (most growth comes
+    // in the offseason), plus rating gained on last season.
+    const mi=rest.map(x=>{const c=(x.p.car||[]).filter(c=>c.y<y&&c.st&&c.st.m>=10).pop();if(!c)return null;const pr=pstat({st:c.st}).rt;const k=(x.p.pg||[]).find(g=>g[0]===yy);
+      const g0=k?dov(x.p)-k[1]:0;return pr==null?null:{x,g0,pr,v:g0+(x.s.rt-pr)*40}}).filter(Boolean).sort((a,b)=>b.v-a.v)[0];
+    if(mi&&mi.v>0)A.mip=ent(mi.x,{g:mi.g0,prt:+mi.pr.toFixed(2)});
+    // Rookie: first season with top-flight maps. In the first season that means someone signed from the qualifier pool or a rookie class.
+    const ro=best(rest.filter(x=>(x.p.fa||y>2027)&&!(x.p.car||[]).some(c=>c.y<y&&c.st&&c.st.m>2)));if(ro)A.roy=ent(ro,{age:ro.p.age});
+    // Coach: the team that finished furthest above where its roster was expected to, ties to the better finish.
+    const co=TS.map(T=>[T,rk[T.id]-(xr[T.id]||rk[T.id])]).sort((a,b)=>a[1]-b[1]||rk[a[0].id]-rk[b[0].id])[0];
+    if(co){const C=coachOf(co[0]);A.coy={n:C.name,f:C.flag,t:co[0].id,rk:rk[co[0].id],x:xr[co[0].id]||rk[co[0].id]}}
+    for(const [k,e] of Object.entries(A))if(e.pid&&S.players[e.pid])(S.players[e.pid].aw=S.players[e.pid].aw||[]).push([y,reg,k]);
+    out[reg]=A}
+  return S.awards[y]=out}
 // ---------- history: event winners and MVPs ----------
 // Event MVP: the best-rated player on the winning team, among those who played most of its maps.
 function evMVP(ev){const agg={};let mxm=0;const win=(ev.place||[])[0];
@@ -2123,6 +2157,11 @@ function recordEvent(ev){S.hist=S.hist||[];if(S.hist.some(h=>h.y===SYEAR()&&h.id
 // Fills in finished events of the current season that were played before history existed.
 function backfillHist(){S.hist=S.hist||[];for(const h of S.hist){const ev=h.y===SYEAR()&&S.events[h.id];if(ev&&ev.done&&(!h.mvp||h.mvp.v!==2))h.mvp=evMVP(ev)}for(const id of S.order||[]){const ev=S.events[id];if(ev&&ev.done&&ev.place&&!S.hist.some(h=>h.y===SYEAR()&&h.id===id))S.hist.push(histEntry(ev))}}
 let HSEL=null;
+function awTable(y){const AW=(S.awards||{})[y];if(!AW)return'';const regs=RK.filter(r=>AW[r]);if(!regs.length)return'';
+  const cell=(k,e)=>{if(!e)return'<td><span class="note">–</span></td>';const T=S.teams[e.t],sub=k==='coy'?`${T?esc(T.short)+' · ':''}${ordinal(e.rk)}, expected ${ordinal(e.x)}`:k==='mip'?`${e.g>0?'+'+e.g+' OVR · ':''}${e.prt.toFixed(2)} → ${e.rt.toFixed(2)} R`:`${T?esc(T.short)+' · ':''}${e.rt.toFixed(2)} R · ${e.acs} ACS`;
+    const nm=e.pid&&S.players[e.pid]?pLink(e.pid,`<b>${esc(e.n)}</b>`):`<b>${esc(e.n)}</b>`;return`<td><span class="mpn">${flag(e.f)}${T?mini(e.t):''}${nm}</span><small class="note awsub">${sub}</small></td>`};
+  return `<h3 class="mlbl" style="margin-top:22px">${y} season awards</h3><div class="mteam"><div class="scroll"><table class="awt"><thead><tr><th>Award</th>${regs.map(r=>`<th>${esc(REG[r])}</th>`).join('')}</tr></thead><tbody>
+  ${AWK.map(([k,n])=>`<tr><th>${n}</th>${regs.map(r=>cell(k,AW[r][k])).join('')}</tr>`).join('')}</tbody></table></div></div>`}
 function viewHistory(){backfillHist();const H=S.hist.slice();
   const years=[...new Set(H.map(h=>h.y).concat((S.past||[]).map(p=>p.y)))].sort((a,b)=>b-a);
   const tn=id=>id&&S.teams[id]?S.teams[id]:null;const tm=id=>id&&S.teams[id]?`${tLink(id,`<span class="mpn">${mini(id)}<b>${esc(S.teams[id].name)}</b></span>`)}`:'<span class="note">–</span>';
@@ -2142,7 +2181,7 @@ function viewHistory(){backfillHist();const H=S.hist.slice();
   const sec=years.filter(y=>y===HSEL).map(y=>{const hs=H.filter(h=>h.y===y);const order=PH.map(p=>p.k);hs.sort((a,b)=>order.indexOf(a.id.split('_')[0])-order.indexOf(b.id.split('_')[0])||RK.indexOf(a.reg)-RK.indexOf(b.reg));
     const pst=(S.past||[]).find(p=>p.y===y);
     const body=hs.length?head+hs.map(row).join(''):pst?`<p class="note" style="margin:10px 0 0;padding:12px 14px;border-bottom:1px solid var(--line)">Detailed history was not recorded for this season. Champions: ${tm(pst.champ)} · Masters: ${tm(pst.m1)}, ${tm(pst.m2)}</p>`:'';
-    return `<section class="hsea"><div class="hyr"><b>${SLBL(y)}</b><i></i>${y===SYEAR()&&!S.over?'<small>In progress</small>':''}</div>${body}</section>`}).join('');
+    return `<section class="hsea"><div class="hyr"><b>${SLBL(y)}</b><i></i>${y===SYEAR()&&!S.over?'<small>In progress</small>':''}</div>${body}</section>${awTable(y)}`}).join('');
   // Trophy cabinet and MVP leaders across all seasons
   const tro={},mv={};for(const h of H){if(h.w){const t=tro[h.w]=tro[h.w]||{c:0,m:0,r:0};h.f==='champs'?t.c++:h.k==='intl'?t.m++:t.r++}if(h.mvp){const x=mv[h.mvp.pid]=mv[h.mvp.pid]||{n:h.mvp.n,f:h.mvp.f,c:0};x.c++}}
   for(const p of S.past||[])if(!H.some(h=>h.y===p.y)){for(const [k,id] of [['c',p.champ],['m',p.m1],['m',p.m2]])if(id){const t=tro[id]=tro[id]||{c:0,m:0,r:0};t[k]++}}
@@ -2151,7 +2190,7 @@ function viewHistory(){backfillHist();const H=S.hist.slice();
   const tro1=(n,cls,l)=>n?`<span class="htr ${cls}" title="${l}">${n}× ${l}</span>`:'';
   const cab=tl.length?`<div class="pgrid"><div><h3 class="mlbl">Trophy cabinet</h3><div class="panel hcabp">${tl.map(([id,t],i)=>`<div class="hcr"><span class="hcn">${i+1}</span>${tm(id)}<span class="hct">${tro1(t.c,'c','Champions')}${tro1(t.m,'m','Masters')}${tro1(t.r,'r','Regional')}</span></div>`).join('')}</div></div>
     <div><h3 class="mlbl">Most MVP awards</h3><div class="panel hcabp">${ml.map(([pid,x],i)=>`<div class="hcr"><span class="hcn">${i+1}</span><span class="mpn">${flag(x.f)}${S.players[pid]?pLink(pid,`<b>${esc(x.n)}</b>`):`<b>${esc(x.n)}</b>`}</span><span class="hct"><span class="htr m">${x.c} MVP${x.c>1?'s':''}</span></span></div>`).join('')||'<p class="note" style="margin:0">None yet</p>'}</div></div></div>`:'';
-  return `<div class="phero" style="--ca:#5c4f94"><div class="pwho"><small>All seasons</small><h1>History</h1><p>Every finished event, its champion and runner-up, and the event MVP: the best-rated player on the winning team, among those who played most of its maps.</p></div></div>
+  return `<div class="phero" style="--ca:#5c4f94"><div class="pwho"><small>All seasons</small><h1>History</h1><p>Every finished event, its champion and runner-up, and the event MVP: the best-rated player on the winning team, among those who played most of its maps. Each league's season awards are listed under the season.</p></div></div>
   ${H.length||(S.past||[]).length?cab+pills+sec:'<div class="panel"><p class="note" style="margin:0">No events finished yet. Winners and MVPs show up here as soon as the first event ends.</p></div>'}`}
 const ordinal=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
 function phaseDone(){return curEvents().every(e=>e.done)}
@@ -2217,7 +2256,7 @@ const QW={rt:.6,m:.5,up:2.5};
 function qParFit(){const L=Object.values(S.players).filter(p=>!p.ret&&p.qs&&p.qs.m>=6).map(p=>[dov(p),pstat({...p,st:p.qs}).rt]).filter(x=>x[1]!=null);
   if(L.length<10)return()=>1;const mo=L.reduce((a,x)=>a+x[0],0)/L.length,mr=L.reduce((a,x)=>a+x[1],0)/L.length;return o=>mr+.0137*(o-mo)}
 function beginOffseason(){
-  if(S.off||!S.over)return;const dev=[],did=[];rollBudgets();
+  if(S.off||!S.over)return;try{seasonAwards()}catch(e){console.error(e)}const dev=[],did=[];rollBudgets();
   if(!S.cvRef)S.cvRef=S.cv;S.cv=S.cvRef;const rets=retirePlayers(),qret=retireQualifiers();
   const qPar=qParFit();
   for(const p of Object.values(S.players)){initMeta(p);if(p.ret||!p.team&&p.fa&&!p.acad&&!p.t1&&!(p.qs&&p.qs.m>=6))continue;
@@ -3523,13 +3562,11 @@ function nwMoves(list){const minor=[];const pl=(id,nm)=>id&&S.players[id]?nwP(id
     const n=minor.length,ts=[...new Set(minor.map(x=>x.t))],mv=`move${n>1?'s':''}`;
     const h=n===1?nwPick('w1',[`One more move around the league`,`Roster wire: ${esc(S.teams[ts[0]].short)} makes a change`]):nwPick('w',[`Transfer roundup: ${n} more ${mv}`,`Around the league: ${n} more roster ${mv}`,`Roster shuffle: ${n} ${mv} you may have missed`,`Rapid fire: ${n} smaller ${mv} across the circuit`,ts.length>=3&&`Roster wire: ${esc(S.teams[ts[0]].short)}, ${esc(S.teams[ts[1]].short)} and ${ts.length-2} more make changes`]);
     newsAdd({k:'wire',reg:null,t:ts,w:1,h,b:`${sh}${minor.length>6?' …':''}`})}}
-function nwAwards(){const y=SYEAR();const pl=Object.values(S.players).filter(p=>!p.ret&&p.st&&p.st.m);const S1=p=>pstat(p);
-  const mvp=pl.filter(p=>p.st.m>=25).map(p=>[p,S1(p)]).filter(x=>x[1].rt!=null).sort((a,b)=>b[1].rt-a[1].rt)[0];
-  if(mvp){const [p,st]=mvp,P=nwP(p.id);newsAdd({k:'award',reg:S.teams[p.team]?S.teams[p.team].reg:null,t:[p.team].filter(Boolean),w:8,h:nwPick('aw_mvp',[`${P} named ${y} MVP`,`${P} takes home ${y} MVP`,`${P} is the ${y} MVP`,`Season's best: ${P} claims MVP`,`${r2(st.rt)} rating, one trophy: ${P} is ${y} MVP`]),b:`The best rating in the league over ${st.m} maps: ${r2(st.rt)}, with ${Math.round(st.acs)} ACS.${p.team?` He plays for ${nwT(p.team)}.`:''}`})}
-  const yp=pl.filter(p=>p.st.m>=15&&p.age<=20).map(p=>[p,S1(p)]).filter(x=>x[1].rt!=null).sort((a,b)=>b[1].rt-a[1].rt)[0];
-  if(yp){const [p,st]=yp,P=nwP(p.id);newsAdd({k:'award',reg:S.teams[p.team]?S.teams[p.team].reg:null,t:[p.team].filter(Boolean),w:6,h:nwPick('aw_yp',[`${P} named Young Player of the Year`,`${P} wins Young Player of the Year at ${p.age}`,`The future is now: ${P} is Young Player of the Year`,`${p.age} and already elite: ${P} takes Young Player of the Year`]),b:`At ${p.age} he rated ${r2(st.rt)} over ${st.m} maps${p.team?` for ${nwT(p.team)}`:''}.`})}
-  const xr=S.xr||xRanks();const co=PTV().map(T=>[T,aRank(T)-(xr[T.id]||aRank(T))]).sort((a,b)=>a[1]-b[1]||(S.pts[b[0].id]||0)-(S.pts[a[0].id]||0))[0];
-  if(co&&co[1]<=-2){const [T,d]=co,C=coachOf(T),CN=esc(C.name),TT=nwT(T.id);newsAdd({k:'award',reg:T.reg,t:[T.id],w:6,h:nwPick('aw_co',[`${CN} named Coach of the Year`,`${CN} guides ${TT} to Coach of the Year honors`,`${CN} takes Coach of the Year after ${TT}'s surprise season`,`Coach of the Year: ${CN} gets the most out of ${TT}`]),b:`${nwT(T.id)} finished ${ordinal(aRank(T)+1)} in ${esc(REG[T.reg]||T.reg)}, ${-d} places above where their roster was expected to finish.`})}}
+function nwAwards(){const y=SYEAR(),AW=seasonAwards()||{};
+  for(const reg of RK){const A=AW[reg];if(!A||!A.poy)continue;const w=A.poy,P=nwP(w.pid),L=esc(REG[reg]);
+    const rest=AWK.slice(1).filter(([k])=>A[k]).map(([k,n])=>`${n}: ${k==='coy'?esc(A[k].n):nwP(A[k].pid)||esc(A[k].n)}`).join(' · ');
+    newsAdd({k:'award',reg,t:[w.t].filter(Boolean),w:8,h:nwPick('aw_poy',[`${P} named ${L} Player of the Year`,`${L} Player of the Year: ${P}`,`${P} takes ${L} Player of the Year for ${y}`]),
+      b:`${r2(w.rt)} rating and ${w.acs} ACS over ${w.m} maps${w.t?` for ${nwT(w.t)}`:''}. The rest of the ${L} awards: ${rest}.`})}}
 function newsScan(){if(!S||!S.teams)return;const N=S.nws=S.nws||{ev:{},tx:null,cm:null,aw:{}};
   if(N.tx==null){const t=S.tx||[];let i=t.length;while(i>0&&t[i-1].y===SYEAR())i--;N.tx=i;N.cm=(S.cmv||[]).length}
   const y=SYEAR();
@@ -3996,6 +4033,7 @@ function viewPlayerProf(pid){
   ${qTiles(p)}<h3 class="mlbl">Season ${SNUM()} stats</h3>${tiles?`<div class="ptiles">${tiles}</div>`:'<div class="panel"><p class="note" style="margin:0">No maps played yet this season.</p></div>'}
   <div class="pgrid"><div><h3 class="mlbl">Recent matches</h3><div class="panel prl">${logH}</div></div>
   <div><h3 class="mlbl">Teams</h3><div class="panel">${teams||'<p class="note" style="margin:0">Not on a team right now.</p>'}</div></div></div>
+  ${(p.aw||[]).length?`<h3 class="mlbl">Awards</h3><div class="panel awch">${p.aw.slice().reverse().map(([y,r,k])=>`<span class="awc"><b>${esc(AWN[k]||k)}</b><small>${esc(REG[r]||r)} · ${y}</small></span>`).join('')}</div>`:''}
   <h3 class="mlbl">Career by season</h3><div class="mteam"><div class="scroll">${past}</div></div>${p.fa&&FAMAP.get(String(p.vid))?`<h3 class="mlbl">Open qualifier stats</h3><div class="mteam"><div class="scroll">${qualTable(FAMAP.get(String(p.vid)))}</div></div>`:''}`;
 }
 // A released pro's stats in the free agent list: this season's games if he has any, else his latest season in the game,
