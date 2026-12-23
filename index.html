@@ -943,7 +943,7 @@ const outsOf=T=>T.players.map(id=>S.players[id]).filter(p=>p&&!p.trial&&outSub(p
 // A free agent who has played in this save (signed and released, developed or declined) is judged on his current
 // rating, not the pool's starting number.
 const fo=f=>{const p=S.players[faId(f.vid)];return p&&!p.trial?ovr(p):f.ovr};
-const faAvail=(reg,path)=>FA.filter(f=>f.reg===reg&&!faTeam(f.vid)&&!chalOwn(f.vid)&&!(S.players[faId(f.vid)]||{}).ret).sort((a,b)=>fo(b)-fo(a));
+const faAvail=(reg,path)=>FA.filter(f=>homeOf(f)===reg&&!faTeam(f.vid)&&!chalOwn(f.vid)&&!(S.players[faId(f.vid)]||{}).ret).sort((a,b)=>fo(b)-fo(a));
 // Fill to 5 from the best available: each pick is random among the top 6 left, so rosters come out uneven, like real qualifiers.
 // Pool orgs imported from vlr carry their roster: those players are signed first when the org enters, if they're free agents.
 function chalPref(T,o){for(const v of(Array.isArray(o&&o[6])?o[6]:[])){if(T.players.length>=5)break;(T.chal.pv=T.chal.pv||[]).includes(String(v))||T.chal.pv.push(String(v));const f=FAMAP.get(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid))chalSign(T,f)}}
@@ -1087,7 +1087,7 @@ function t2LoosenSave(s){if(s.rr20||FAVER<17)return;s.rr20=1;if((s.season||2027)
 function t2DirectSave(s){if(s.rr21||FAVER<18)return;s.rr21=1;if((s.season||2027)!==2027)return;for(const [id,p] of Object.entries(s.players||{}))if(id.startsWith('fa')){const f=FAMAP.get(id.slice(2));if(f)for(const [k] of ATTRS)p[k]=f[k]}}
 function qRerateSave(s){if(s.qrate===4){s.qrate=3;if((s.season||2027)===2027)for(const v of RBUNDO){const f=FAMAP.get(v),p=s.players&&s.players['fa'+v];if(f&&p)for(const [k] of ATTRS)p[k]=f[k]}return}if((s.qrate||0)>=3)return;s.qrate=3;if((s.season||2027)!==2027)return;for(const v of Object.keys(QRATE)){const f=FAMAP.get(v),p=s.players&&s.players['fa'+v];if(f&&p)for(const [k] of ATTRS)p[k]=f[k]}}
 let FAVER=0,T2SH={};function setFA(j){try{FAVER=j&&+j.ver||0;T2SH=j&&j.t2sh&&typeof j.t2sh==='object'?j.t2sh:{};FAEV=j&&typeof j.events==='object'?j.events:{};FATIER=j&&typeof j.tiers==='object'?j.tiers:{};FA=(j&&Array.isArray(j.players)?j.players:[]).filter(FAOK).map(r=>({vid:String(r[0]),name:r[1].trim()||'player',flag:FLAGS.has(r[3])?r[3]:'un',tag:String(r[2]||'').slice(0,8),reg:r[4],ev:String(r[5]),role:r[6],ag:r[7].filter(a=>ALLAG.includes(a)).slice(0,5),maps:+r[8],rt:r[9]===null?null:+r[9],acs:r[10]===null?null:+r[10],kd:+r[11],aim:clamp(Math.round(+r[12]),20,90),util:clamp(Math.round(+r[13]),20,90),iq:clamp(Math.round(+r[14]),20,90),...(r.length>=19?{hsr:clamp(Math.round(+r[15]),20,90),ent:clamp(Math.round(+r[16]),20,90),dmg:clamp(Math.round(+r[17]),20,90),clu:clamp(Math.round(+r[18]),20,90)}:{}),vct26:r[19]===1&&String(r[5])!=='2026'})).filter(f=>f.ag.length);
-  FA.forEach(f=>{fillAttrs(f,'fa'+f.vid);bakeP(f,CVB);f.ovr=ovr(f)});FAMAP=new Map(FA.map(f=>[f.vid,f]));qRerate();FAREG={};for(const f of FA)(FAREG[f.reg]=FAREG[f.reg]||[]).push(f)}catch(e){FA=[];FAMAP=new Map();FAREG={}}FAREADY=true;injectRookies(typeof S!=='undefined'&&S||null)}
+  FA.forEach(f=>{fillAttrs(f,'fa'+f.vid);bakeP(f,CVB);f.ovr=ovr(f)});FAMAP=new Map(FA.map(f=>[f.vid,f]));qRerate();FAREG={};for(const f of FA)(FAREG[homeOf(f)]=FAREG[homeOf(f)]||[]).push(f)}catch(e){FA=[];FAMAP=new Map();FAREG={}}FAREADY=true;injectRookies(typeof S!=='undefined'&&S||null)}
 async function loadFA(){try{const r=await fetch('fa.json?v=19',{cache:'no-cache'});if(!r.ok)throw 0;setFA(await r.json())}catch(e){setFA(null)}}
 const evName=id=>FAEV[id]||'Open qualifier';
 const TMULT={1:'1.0',2:'0.975',3:'0.95'};const tierOf=id=>[1,2,3].includes(FATIER[id])?FATIER[id]:3;const tierTxt=id=>`Tier ${tierOf(id)} · ${TMULT[tierOf(id)]}x`;
@@ -1379,6 +1379,10 @@ function rzAll(){if(S&&S.players&&S.teams&&!S.rzOk){for(const p of Object.values
 const rzTxt=r=>r.map(x=>REG[x]).join(' · ');
 const isImport=(p,T)=>{if(!p||!T)return false;const r=resOf(p);return r.length>0&&!r.includes(T.reg)};
 const fImp=(f,T)=>!!(f&&T&&!faRz(f).includes(T.reg));
+// A free agent's home region: where he holds residency, not where he last played. A Russian who played in China's
+// qualifiers is an EMEA player, listed under EMEA and scouted by EMEA teams as a local. With several residencies, the
+// region he played in wins if it's one of them.
+const homeOf=f=>{const r=faRz(f);return r.includes(f.reg)?f.reg:r[0]||f.reg};
 const importsOf=T=>T.players.filter(id=>isImport(S.players[id],T)).length;
 // Free agent rows whose name matches a pro already in the save (a default roster player the vlr pool still lists) count as signed.
 let PRONM=null,PRONK=null;const proNames=()=>{const k=S?SYEAR()+':'+(S.phase||0):0;if(PRONM&&PRONK===S&&PRONM.k===k)return PRONM;PRONM=new Set();PRONM.k=k;PRONK=S;for(const p of Object.values(S.players||{}))if(!p.fa&&!p.rookie&&p.name)PRONM.add(p.name.toLowerCase());return PRONM};
@@ -2513,7 +2517,7 @@ function injectRookies(s){metaApply();if(!FAREADY)return;FA=FA.concat(FAHID).fil
   // Qualifier players who retired (S.faRet) leave the pool for good.
   if(s&&s.faRet&&s.faRet.length){const X=new Set(s.faRet);FAHID=FAHID.concat(FA.filter(f=>X.has(f.vid)));FA=FA.filter(f=>!X.has(f.vid))}if(s&&s.rookies){const yr=s.season||2027;
   for(const x of s.rookies){if(!s.players[faId(x.vid)]&&yr-x.rk>=3)continue;const f={...x,ag:x.ag.slice()};f.ovr=ovr(f);f._m={a:x.rkA-(x.rk-2027),pot:x.rkP};FA.push(f);if(!FAEV[x.ev])FAEV[x.ev]=`${x.rk} rookie class`}}
-  faApplyEdits(s);faApplyDev(s);FAMAP=new Map(FA.map(f=>[f.vid,f]));FAREG={};for(const f of FA)(FAREG[f.reg]=FAREG[f.reg]||[]).push(f)}
+  faApplyEdits(s);faApplyDev(s);FAMAP=new Map(FA.map(f=>[f.vid,f]));FAREG={};for(const f of FA)(FAREG[homeOf(f)]=FAREG[homeOf(f)]||[]).push(f)}
 // Qualifier free agents develop too: each offseason the young ones grow toward their potential (a few boom, a few stall)
 // and players past 27 slowly decline, so new talent rises through the pool. Each player's total change is kept in the save
 // (S.fad, in attribute points) and put back on the base data whenever the pool is loaded.
@@ -2606,7 +2610,7 @@ function aiUpgrade(T,maxMoves,minGain){let done=0;
     const freed=S.locked?0:((w.con||{}).sal||0);const room=capRoom(T)+freed;const cands=[];
     for(const id of acadOf(T).ids){const p=S.players[id];if(p&&ovr(p)>=wo+minGain-1&&rookieSal(eovr(p))<=room)cands.push({k:'promote',id,o:ovr(p)+1,r:p.role})}
     const impOk=importsOf(T)<MAXIMP;
-    for(const p of proFAs())if(ovr(p)>=wo+minGain&&salFor(eovr(p))<=room&&(impOk||!isImport(p,T)))cands.push({k:'pro',id:p.id,o:ovr(p),r:p.role});
+    for(const p of proFAs()){const im=isImport(p,T);if(ovr(p)>=wo+minGain+(im?2:0)&&salFor(eovr(p))<=room&&(impOk||!im))cands.push({k:'pro',id:p.id,o:ovr(p)-(im?2:0),r:p.role})}
     for(const r of RK){if(r!==T.reg&&!impOk)continue;for(const f of FAREG[r]||[]){if(fo(f)<wo+minGain+(r!==T.reg?2:0))continue;if(faTeam(f.vid))continue;const fm=faMeta(f);if(fm.ask<=room&&chalFee(f)<=moneyRoom(T)-fm.ask)cands.push({k:'fa',id:f.vid,o:fo(f)-(r!==T.reg?2:0),r:f.role})}}
     if(!cands.length)break;
     // Judge each move by the whole top 5 (ratings plus role coverage), the same way the roster trim does, so a signing isn't cut straight after.
@@ -2625,7 +2629,7 @@ function aiUpgrade(T,maxMoves,minGain){let done=0;
 function aiFillShort(){if(!S||MODE!=='solo')return;for(const T of PTV()){if(isHuman(T.id)||T.players.length>=5)continue;let g=0;
   while(T.players.length<5&&g++<8){const room=capRoom(T),c=[];
     for(const id of acadOf(T).ids){const p=S.players[id];if(p)c.push({k:'promote',id,o:ovr(p)+1+(isProspect(p)?3:0),nm:p.name})}
-    const pro=proFAs().filter(p=>salFor(eovr(p))<=room).sort((a,b)=>ovr(b)-ovr(a))[0];if(pro)c.push({k:'pro',id:pro.id,o:ovr(pro),nm:pro.name});
+    const pv=p=>ovr(p)-(isImport(p,T)?2:0),pro=proFAs().filter(p=>salFor(eovr(p))<=room&&!(isImport(p,T)&&importsOf(T)>=MAXIMP)).sort((a,b)=>pv(b)-pv(a))[0];if(pro)c.push({k:'pro',id:pro.id,o:pv(pro),nm:pro.name});
     const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>fo(b)-fo(a))[0];if(fa)c.push({k:'fa',id:fa.vid,o:fo(fa),nm:fa.name});
     c.sort((a,b)=>b.o-a.o);let ok=false;
     for(const x of c){if(x.k==='promote')ok=promoteProspect(T.id,x.id);else if(x.k==='pro')ok=signPro(T.id,x.id,1+Math.floor(Math.random()*3));else ok=signFA(T.id,x.id);
@@ -4488,11 +4492,11 @@ function viewFA(){
   const T=S.teams[S.user];if(!FAV||FAV.team!==T.id)FAV={team:T.id,reg:T.reg,role:'all',ctry:'all',q:'',sort:'ovr',page:0};if(!FAV.ctry)FAV.ctry='all';
   if(!FA.length)return `<h2>Free agents</h2><p class="note">${FAREADY?'The free agent list could not be loaded. Reload the page to try again.':'Loading free agents…'}</p>`;
   const q=FAV.q.trim().toLowerCase();
-  let list=FA.filter(f=>!((S.players[faId(f.vid)]||{}).t1&&!faTeam(f.vid)||faTeam(f.vid)==='pro')&&(FAV.reg==='all'||f.reg===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q)));
+  let list=FA.filter(f=>!((S.players[faId(f.vid)]||{}).t1&&!faTeam(f.vid)||faTeam(f.vid)==='pro')&&(FAV.reg==='all'||homeOf(f)===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q)));
   list=list.filter(f=>!faTeam(f.vid));
   // Released pros sit in the same list as everyone else.
   const proE=proFAs().map(p=>{const lt=p.lastTeam&&S.teams[p.lastTeam],sx=proStats(p);return{pro:p.id,rz:resOf(p),vid:'pro-'+p.id,name:p.name,flag:p.flag,tag:lt?lt.short:'',reg:p.lastReg||(lt?lt.reg:p.from)||T.reg,role:p.role,ag:(p.ag||[]).slice(0,3),maps:sx.m,rt:sx.rt,acs:sx.acs,kd:sx.kd,src:sx.src,ovr:ovr(p),...Object.fromEntries(ATTRS.map(([k])=>[k,p[k]]))}});
-  list=list.concat(proE.filter(f=>(FAV.reg==='all'||f.reg===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q))));
+  list=list.concat(proE.filter(f=>(FAV.reg==='all'||homeOf(f)===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q))));
   const cc={};for(const f of list)cc[f.flag||'un']=(cc[f.flag||'un']||0)+1;if(FAV.ctry!=='all'&&!cc[FAV.ctry])cc[FAV.ctry]=0;
   const ctryOpts=Object.keys(cc).sort((a,b)=>CTRY(a).localeCompare(CTRY(b))).map(c=>[c,esc(CTRY(c))+' ('+cc[c]+')']);
   if(FAV.ctry!=='all')list=list.filter(f=>(f.flag||'un')===FAV.ctry);
