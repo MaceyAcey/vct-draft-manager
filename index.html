@@ -2160,7 +2160,7 @@ const QW={rt:.6,m:.5,up:2.5};
 function qParFit(){const L=Object.values(S.players).filter(p=>!p.ret&&p.qs&&p.qs.m>=6).map(p=>[dov(p),pstat({...p,st:p.qs}).rt]).filter(x=>x[1]!=null);
   if(L.length<10)return()=>1;const mo=L.reduce((a,x)=>a+x[0],0)/L.length,mr=L.reduce((a,x)=>a+x[1],0)/L.length;return o=>mr+.0137*(o-mo)}
 function beginOffseason(){
-  if(S.off||!S.over)return;const dev=[],did=[];rollBudgets();try{chalSeasonEnd()}catch(e){console.error(e)}
+  if(S.off||!S.over)return;const dev=[],did=[];rollBudgets();
   if(!S.cvRef)S.cvRef=S.cv;S.cv=S.cvRef;const rets=retirePlayers(),qret=retireQualifiers();
   const qPar=qParFit();
   for(const p of Object.values(S.players)){initMeta(p);if(p.ret||!p.team&&p.fa&&!p.acad&&!p.t1&&!(p.qs&&p.qs.m>=6))continue;
@@ -2246,6 +2246,8 @@ function beginOffseason(){
   for(const T of Object.values(S.teams))for(const m of MAPS)T.maps[m]=Math.round(T.maps[m]*.6*4)/4;
   // Unsigned players who developed from qualifier play: the free agent list shows the same overall.
   S.fad=S.fad||{};for(const p of did){if(p.team||!p.fa||!p.vid)continue;const f=FAMAP.get(String(p.vid));if(!f)continue;const b=f._b0||f,ks=ATTRS.map(([k])=>k).filter(k=>p[k]!=null&&b[k]!=null);if(ks.length)S.fad[p.vid]=Math.round(ks.reduce((x,k)=>x+p[k]-b[k],0)/ks.length)}
+  // Qualifier rosters break up only after development, so their players still develop as rostered players.
+  try{chalSeasonEnd()}catch(e){console.error(e)}
   S.off={step:1,dev,ret:rets,qret,v2:1,v3:1};S.off.patch=rotatePool();try{S.off.patch.ag=agentPatch()}catch(e){console.error(e)}faDev();rookieClass();try{newsScan()}catch(e){console.error(e)}
 }
 const inAcadAny=p=>!!(p&&p.acad&&!p.team);
