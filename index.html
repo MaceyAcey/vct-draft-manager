@@ -4487,7 +4487,10 @@ const sddAll=()=>document.querySelectorAll('details.sdd[open]').forEach(sddPlace
 document.addEventListener('scroll',sddAll,true);window.addEventListener('resize',sddAll);}
 // Free agent list (Belle, Dec 22): show the last team a free agent played for: his most recent team in this save,
 // otherwise the team he was on in real life, otherwise "Unsigned".
-function faLastTeam(f){const p=S.players[f.pro||faId(f.vid)],h=p&&(p.hist||[]).slice().reverse().find(x=>S.teams[x[0]]);if(h){const t=S.teams[h[0]];return t.short||t.name}return f.tag||'Unsigned'}
+function faLastTeam(f){const p=S.players[f.pro||faId(f.vid)],h=p&&(p.hist||[]).slice().reverse().find(x=>S.teams[x[0]]);if(h){const t=S.teams[h[0]];return t.short||t.name}if((!f.tag||f.tag==='FA')&&!f.pro)f.tag=oqTagFor(f)||f.tag;return f.tag||'Unsigned'}
+// A free agent with no team on record (admin-added players, mostly) is given one of his region's open qualifier teams,
+// the same pool every other qualifier player comes from. It's picked from his id, so it never changes between visits.
+const OQTAGS={};function oqTagFor(f){const r=homeOf(f);if(!OQTAGS[r]){const t1=new Set(TEAMS.map(t=>t[2]));OQTAGS[r]=[...new Set(FA.filter(x=>x.reg===r&&x.tag&&x.tag!=='FA'&&!x.cu&&!t1.has(x.tag)).map(x=>x.tag))].sort()}const L=OQTAGS[r];return L.length?L[hash(String(f.vid))%L.length]:''}
 function viewFA(){
   const T=S.teams[S.user];if(!FAV||FAV.team!==T.id)FAV={team:T.id,reg:T.reg,role:'all',ctry:'all',q:'',sort:'ovr',page:0};if(!FAV.ctry)FAV.ctry='all';
   if(!FA.length)return `<h2>Free agents</h2><p class="note">${FAREADY?'The free agent list could not be loaded. Reload the page to try again.':'Loading free agents…'}</p>`;
