@@ -2330,10 +2330,11 @@ function beginOffseason(){
     // (a regional title is 1), up to 1.5, still under his potential ceiling below.
     const ws=t1&&p.team&&TW[p.team]?Math.min(3,TW[p.team]):0;if(ws&&p.age<=27)d+=Math.min(1.5,.5*ws);
     // Coach badges: Talent Developer (22 and under) and Stud Finder (academy players) add growth.
-    if(p.age<=22)d+=1.2*cbl(CT,'td');
+    // Talent Developer and Diamond Polisher are added after the growth limits below, so their full amount counts (only the potential ceiling applies).
+    const bA=(p.age<=22?1.2*cbl(CT,'td'):0)+(p.acad&&!p.team?2.5*cbl(CT,'sf'):0);
     if(t1)d+=.6*Math.min(1,st.m/30);
     // Late bloomers grow at half speed until 19, then get an extra point a year from 20 to 22.
-    if(p.arch==='late'){if(p.age<=19&&d>0)d*=.5;else if(p.age<=22)d+=1}if(p.acad&&!p.team)d+=2.5*cbl(CT,'sf');
+    if(p.arch==='late'){if(p.age<=19&&d>0)d*=.5;else if(p.age<=22)d+=1}
     // One offseason can add at most 7 (20 and under), 5 (21-23) or 4 (older).
     d=Math.min(d,p.age<=20?7:yg?5:4);if(bench)d=Math.min(d,p.age<=20?3:2);
     // A boom year also closes part of the gap to potential (about 30% of it at 25 and under, 15% after), so high-potential
@@ -2342,13 +2343,14 @@ function beginOffseason(){
     // Growth also scales with how much of his potential is left: full with 6+ points of room, a third with 2, a quarter at the ceiling.
     if(d>0)d=Math.min(d*clamp(yg?(98-od)/10:(95-od)/12,.1,1)*clamp(Math.max(0,dp0-od)/6,.25,1),Math.max(0,dp0-od)+.4);
     if(d>0&&inAcadNow(p))d=Math.min(d*acCapF(od,acCapOf(p)),Math.max(0,acCapOf(p)-od));
+    let ba=0;if(bA>0){ba=Math.min(bA,Math.max(0,(inAcadNow(p)?acCapOf(p):dp0)+.4-od-Math.max(0,d)));d+=ba}
     // Then this season's stats move next season's odds: every 0.01 of rating above or below 1.00 (8+ maps) shifts the boom
     // chance by about 0.4 points (up to ±8), mostly against the bust chance. The new odds stick.
     let bbd=0;if(rt!=null){const [b0,a0,u0]=devPct(p);bbd=Math.round(clamp((rt-xr)*50,-8,8)*Math.min(1,mW/20));
       let b=clamp(b0+bbd,3,35),u=clamp(Math.round(u0-bbd*.6),2,40);p.bb=[b,100-b-u,u];bbd=b-b0}
-    p._d=d;p._od=od;p._dt=dt;p.ldt=dt;p._rt=rt;p._xr=xr;p.gy=(rt!=null&&rt>=xr+.03&&mW>=8)||(dt==='boom'&&pq>=.5)?SYEAR():0;
+    p._d=d-ba;p._bb=ba;p._od=od;p._dt=dt;p.ldt=dt;p._rt=rt;p._xr=xr;p.gy=(rt!=null&&rt>=xr+.03&&mW>=8)||(dt==='boom'&&pq>=.5)?SYEAR():0;
     // A trophy-winning starter (27 and under, within 0.08 of expected) or a young player (23 and under) who held his own (within 0.05 of his expected rating, 8+ maps) keeps the overall he had: the re-rate can take back his growth but not push him below it.
-    p.hy=(p.age<=23&&rt!=null&&mW>=8&&rt>=xr-.05)||(ws>=1&&p.age<=27&&rt!=null&&rt>=xr-.08)?SYEAR():0;p.hod=od;did.push(p);if(p.team){p.tn=p.tnT===p.team?(p.tn||0)+1:1;p.tnT=p.team}p.age++;delete p.sr;delete p.sf;
+    p.hy=(p.age<=23&&rt!=null&&mW>=8&&rt>=xr-.05)||(ws>=1&&p.age<=27&&rt!=null&&rt>=xr-.08)||inAcadNow(p)?SYEAR():0;p.hod=od+ba;did.push(p);if(p.team){p.tn=p.tnT===p.team?(p.tn||0)+1:1;p.tnT=p.team}p.age++;delete p.sr;delete p.sf;
     if(p.con&&(p.team||p.dem))p.con.yrs=Math.max(0,p.con.yrs-1);if(p.dem&&p.con&&p.con.yrs<=0){delete p.dem;p.con=null}
     if(p.team===S.user)dev.push({id:p.id,o,od,age:p.age,rt:st?st.rt:null,m:st?st.m:0,aa:aa>=1?1:aa<0?-1:0,pf:pf>=1?1:pf<=-1?-1:0,dt,bbd})}
   // Keep the league on the curve: the total growth of rostered pros is taken back mostly from the veterans (who decline as the
@@ -2361,7 +2363,7 @@ function beginOffseason(){
   if(S.dRef==null)S.dRef=74.1;
   // Protected years: a player who played well (1.00+ rating) never goes down at any age, and a Prospect or Young player
   // who held his own (0.85+) still keeps some growth. The rebalance comes mostly from veterans and from poor seasons, and takes at most 4 points from anyone.
-  const fl=p=>{if(p._od==null)return -1e9;if(p._rt==null)return p._od+p._d-2;const a=p.age-1;const X=p._xr??.97;if(p._rt>=X-.12&&a<=20)return p._od+Math.max(a<=17?1:.6,Math.min(1,p._d));
+  const fl=p=>fl0(p)+(p._bb||0),fl0=p=>{if(p._od==null)return -1e9;if(p._rt==null)return p._od+p._d-2;const a=p.age-1;const X=p._xr??.97;if(p._rt>=X-.12&&a<=20)return p._od+Math.max(a<=17?1:.6,Math.min(1,p._d));
     // A player performing well holds his rating: at or above his expected rating never drops, within 0.04 below it drops at most half a point.
     // From 29 that protection wears off: a vet playing well can still slow his decline, but not stop it (0.6 a year more per year past 28).
     if(a>=28){const vf=(a-27)*.9;return p._rt>=X?p._od+Math.max(-vf,Math.min(0,p._d)):p._rt>=X-.04?p._od+Math.max(-vf-.5,Math.min(0,p._d)):p._od+p._d-2}
@@ -2375,7 +2377,7 @@ function beginOffseason(){
     if(a<=25&&p._rt>=X-.08)return p._od+Math.max(-.3,Math.min(1,p._d));
     if(a>=26)return p._rt>=X?p._od+Math.min(1,Math.max(-.5,p._d)):p._rt>=X-.04?p._od+Math.min(1,Math.max(-1,p._d)):p._od+p._d-2;
     return p._rt>=X?p._od+Math.min(1,Math.max(0,p._d)):p._rt>=X-.04?p._od+Math.min(1,Math.max(-.5,p._d)):p._od+p._d-2};
-  for(const p of did)setDisp(p,Math.max(p._od+p._d,fl(p)));
+  for(const p of did)setDisp(p,Math.max(p._od+p._d+(p._bb||0),fl(p)));
   const BW=p=>AW(p.age)*(p._rt!=null?clamp(1+((p._xr??.97)-p._rt)*6,.3,2.5):1);
   // Keep the middle dense: if the rostered pros have spread out further than at the start of the game, pull everyone
   // toward the middle until the spread matches again (protected players aren't pulled below their floor).
@@ -2384,7 +2386,7 @@ function beginOffseason(){
   for(let it=0;it<8&&pr.length;it++){const m=pr.reduce((x,p)=>x+ex(p),0)/pr.length-S.dRef;if(m<=.05)break;
     const el=pr.filter(p=>ex(p)>fl(p)+.05),ws=el.reduce((x,p)=>x+BW(p),0);if(!ws)break;
     for(const p of el)setDisp(p,Math.max(fl(p),ex(p)-m*pr.length*BW(p)/ws))}
-  for(const p of did){delete p._d;delete p._od;delete p._dt;delete p._rt}
+  for(const p of did){delete p._d;delete p._od;delete p._dt;delete p._rt;delete p._bb}
   for(const p of did){const dn=dov(p);p.dp=p.age>=27?Math.max(dn,Math.min(p.dp,dn+1)):Math.max(p.dp,dn);p.pot=Math.max(ovr(p),Math.round(invO(p.dp)))}
   for(const x of dev){const p=S.players[x.id];if(p){x.nd=dov(p);x.pd=dpot(p)}}
   {const won=new Set(Object.values(S.events||{}).map(e=>e&&e.place&&e.place[0]).filter(Boolean)),cht=new Set(((S.events||{}).ch||{}).teams||[]);
@@ -2577,9 +2579,9 @@ function rr2kMap(proj){const st=rr2kPool(proj);if(st.length<40)return null;
 // his growth stands, so a Demon1-style breakout shows in full. The very first pass on a save (soft=false) is a full one.
 function leagueRerate(proj,soft){if(!S||!FAREADY)return;const M=rr2kMap(proj);if(!M)return;const k=1,cap=soft?4:99,y=SYEAR();
   const sh=e=>clamp((cvI(M,e)-e)*k,-cap,cap);
-  const mv=(o,keep,flo)=>{const e=eovr(o);let d=keep?Math.max(0,sh(e)):sh(e);if(flo!=null)d=Math.max(d,Math.min(0,flo));for(const [k] of ATTRS)if(Number.isFinite(o[k]))o[k]=clamp(Math.round((o[k]+d)*100)/100,1,99)};
+  const mv=(o,keep,flo,f)=>{const e=eovr(o);let d=keep?Math.max(0,sh(e)):sh(e);if(d<0&&f!=null)d*=f;if(flo!=null)d=Math.max(d,Math.min(0,flo));for(const [k] of ATTRS)if(Number.isFinite(o[k]))o[k]=clamp(Math.round((o[k]+d)*100)/100,1,99)};
   const pv=(v,keep)=>clamp(Math.round(v+(keep?Math.max(0,sh(v)):sh(v))),1,99);
-  for(const p of Object.values(S.players)){if(!p||p.ret)continue;const kp=soft&&p.gy===y,hd=soft&&!kp&&p.hy===y&&Number.isFinite(p.hod)?p.hod-dov(p)+.4:null;mv(p,kp,hd);if(Number.isFinite(p.pot))p.pot=pv(p.pot,kp);if(Number.isFinite(p.dp))p.dp=pv(p.dp,kp)}
+  for(const p of Object.values(S.players)){if(!p||p.ret)continue;const kp=soft&&p.gy===y,hd=soft&&!kp&&p.hy===y&&Number.isFinite(p.hod)?p.hod-dov(p)+.4:null;mv(p,kp,hd,soft&&p.age>=29&&p.team&&S.teams[p.team]?1-.45*cbl(S.teams[p.team],'pe'):null);if(Number.isFinite(p.pot))p.pot=pv(p.pot,kp);if(Number.isFinite(p.dp))p.dp=pv(p.dp,kp)}
   S.fad=S.fad||{};S.fpd=S.fpd||{};
   for(const f of FA){const p=S.players[faId(f.vid)];
     if(f.rk){const x=(S.rookies||[]).find(z=>z.vid===f.vid);if(!p){const d=sh(eovr(f));for(const [k] of ATTRS)if(f[k]!=null){f[k]=clamp(Math.round((f[k]+d)*100)/100,1,99);if(x&&x[k]!=null)x[k]=f[k]}}
