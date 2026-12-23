@@ -2696,7 +2696,7 @@ function idState(){const k=splitKey();if(!S.idt||S.idt.k!==k||S.idt.v!==3)S.idt=
 // Managers set their own identity in the trade menu. It stays until they change it.
 const humanIdent=T=>{const v=T.id===S.user?S.myIdent:(T.set||{}).ident;return IDK.includes(v)?v:null};
 const humanMod=T=>{const id=humanIdent(T),x=T.id===S.user?S.myMod:(T.set||{}).imod;return id&&IDM[x]&&IDM[x][1]===id?x:null};
-function identOf(T){if(!T)return null;if(isHuman(T.id))return humanIdent(T);const I=idState();if(!(T.id in I.m)){const [i,x]=pickIdent(T,I.k);I.m[T.id]=i;I.x[T.id]=x}return I.m[T.id]}
+function identOf(T){if(!T)return null;if(isHuman(T.id))return humanIdent(T);const I=idState();if(!(T.id in I.m)){const [i,x]=T.chal?pickIdentT2(T,I.k):pickIdent(T,I.k);I.m[T.id]=i;I.x[T.id]=x}return I.m[T.id]}
 function identMod(T){if(!T)return null;if(isHuman(T.id))return humanMod(T);return identOf(T)?S.idt.x[T.id]||null:null}
 const stRoles=T=>T.starters.map(id=>(S.players[id]||{}).role).filter(Boolean);
 const missRole=T=>{const r=stRoles(T);return r.includes('Flex')?null:['Duelist','Initiator','Controller','Sentinel'].find(x=>!r.includes(x))||null};
@@ -2720,6 +2720,25 @@ function pickIdent(T,k){const reg=PTV().filter(t=>t.reg===T.reg&&t.starters.leng
   if(id==='retool')x=missRole(T)&&ch<.7?'roleswap':!early&&pr>=.55&&ch<.7?'shakeup':null;
   if(id==='rebuild')x=age>=25.5&&ch<.55?'youth':ch<.45?'prospects':null;
   return [id,x]}
+// Qualifier orgs pick an identity too, judged on their own world: how they stack up against the other orgs in their
+// qualifier, whether they could make a run at Masters or Champions (as strong as a mid-table team in their league),
+// and the money they actually have. A team that could go deep is Locked in, even if a T1 team with the same five might not be.
+// Orgs live on smaller budgets and make money developing and selling players, so they lean towards selling.
+function pickIdentT2(T,k){const st=T.starters.map(id=>S.players[id]).filter(Boolean);if(!st.length)return['sell',null];
+  let peers=Object.values(S.teams).filter(t=>t.chal&&t.chal.org&&t.players.length&&t.chal.p===T.chal.p);if(peers.length<3)peers=Object.values(S.teams).filter(t=>t.chal&&t.chal.org&&t.players.length&&t.reg===T.reg);
+  peers.sort((a,b)=>teamOvr(b)-teamOvr(a));const r=peers.length>1?peers.indexOf(T)/(peers.length-1):.5;
+  const t1=PTV().filter(t=>t.reg===T.reg&&t.starters.length).map(teamOvr).sort((a,b)=>a-b),med=t1.length?t1[Math.floor(t1.length/2)]:99;
+  const run=teamOvr(T)>=med-1||(r===0&&T.chal.q&&teamOvr(T)>=med-5),room=chalRoom(T),rn=seeded('id2'+T.id+k);
+  const age=st.reduce((x,p)=>x+(p.age??24),0)/st.length,gap=st.reduce((x,p)=>x+Math.max(0,dpot(p)-dov(p)),0)/st.length;
+  const sc={cont:run?4:r<=.2?1.2:0,dev:age<=22&&gap>=4?2:age<=23&&gap>=3?.9:0,rebuild:r>=.75?1.4:0,
+    buy:(room>=250000?1.2:room>=120000?.5:0)+(r>.1&&r<.6?.9:0),sell:.6+(room<80000?1.6:0)+(r>=.5?.8:0),retool:(r>.1&&r<=.6?1.3:0)+(missRole(T)?.8:0)};
+  for(const x in sc)sc[x]+=rn()*1.2;const id=run?'cont':Object.entries(sc).sort((a,b)=>b[1]-a[1])[0][0];const ch=rn();let x=null;
+  if(id==='cont')x=run?'lockedin':null;
+  if(id==='buy')x=room<150000||ch<.5?'bargain':null;
+  if(id==='sell')x=room<60000&&ch<.8?'firesale':st.filter(p=>p.con&&p.con.yrs<=1).length>=2&&ch<.6?'expiring':null;
+  if(id==='retool')x=missRole(T)&&ch<.7?'roleswap':null;
+  if(id==='rebuild')x=age>=25.5&&ch<.55?'youth':ch<.45?'prospects':null;
+  return[id,x]}
 const isYoungCore=p=>(p.age??24)<=23&&dpot(p)-dov(p)>=4;
 // Untouchables: the players an AI team will never trade. Its franchise player (86+ or worth $1.2M+), any 88+ or $1.5M+ player (at most 2),
 // plus every starter if it is "Locked in". A rebuilding team keeps only players 25 and under.
@@ -2780,7 +2799,6 @@ function tradeEval(a,b,give,get,mA,mB,fair){const A=S.teams[a],B=S.teams[b];cons
   // Qualifier orgs trade too: not mid-qualifier, at most 5 players, and within their limit on players from outside their sub-region.
   for(const [T,n,out,inn] of [[A,na,give,get],[B,nb,get,give]]){if(!T.chal)continue;
     if(!T.chal.org){r.why=`${T.short} is a team without an org, so there's no one to trade with. Its players can be signed as free agents.`;return r}
-    if(chalLock(T)){r.why=`${T.short} is playing a qualifier right now. Try again once it's over.`;return r}
     if(n>5){r.why=`Qualifier teams carry 5 players, so ${T.short} would need to send one back.`;return r}
     if(T.players.filter(id=>!out.includes(id)).concat(inn).filter(id=>outSub(S.players[id],T)).length>CHOUT){r.why=`${T.short} can only have ${CHOUT} players from outside ${T.chal.p||'its area'}.`;return r}}
   const imp=(T,out,inn)=>T.players.filter(id=>!out.includes(id)).concat(inn).filter(id=>isImport(S.players[id],T)).length;
@@ -2931,7 +2949,7 @@ function viewTrades(){const U=S.teams[S.user];if(!U)return viewHome();
   const pend=MODE==='league'?(S.tq||[]).filter(t=>!(S.tdone||[]).some(x=>x[0]===t.id)):[];
   const hist=(S.tx||[]).filter(x=>x.k==='trade'&&x.d&&(x.t===U.id)).slice(-8).reverse();
   const res=(S.tdone||[]).filter(x=>(S.tq||[]).some(t=>t.id===x[0])||x[2]===U.id).slice(-5).reverse();
-  const opts=RK.map(r=>`<optgroup label="${REG[r]}">${others.filter(t=>t.reg===r).map(t=>`<option value="${t.id}" ${t.id===P.id?'selected':''}>${esc(t.name)}${MODE==='league'&&isHuman(t.id)?' (manager)'+(identOf(t)?' · '+IDN[identOf(t)][0]:''):identOf(t)?' · '+IDN[identOf(t)][0]+(identMod(t)?' ('+IDM[identMod(t)][0]+')':''):''}</option>`).join('')}</optgroup>`).join('')+RK.map(r=>{const L=t2.filter(t=>t.reg===r);return L.length?`<optgroup label="${REG[r]} qualifier orgs">${L.map(t=>`<option value="${t.id}" ${t.id===P.id?'selected':''}>${esc(t.name)} · T2${chalLock(t)?' (in a qualifier)':''}</option>`).join('')}</optgroup>`:''}).join('');
+  const opts=RK.map(r=>`<optgroup label="${REG[r]}">${others.filter(t=>t.reg===r).map(t=>`<option value="${t.id}" ${t.id===P.id?'selected':''}>${esc(t.name)}${MODE==='league'&&isHuman(t.id)?' (manager)'+(identOf(t)?' · '+IDN[identOf(t)][0]:''):identOf(t)?' · '+IDN[identOf(t)][0]+(identMod(t)?' ('+IDM[identMod(t)][0]+')':''):''}</option>`).join('')}</optgroup>`).join('')+RK.map(r=>{const L=t2.filter(t=>t.reg===r);return L.length?`<optgroup label="${REG[r]} qualifier orgs">${L.map(t=>`<option value="${t.id}" ${t.id===P.id?'selected':''}>${esc(t.name)} · T2${identOf(t)?' · '+IDN[identOf(t)][0]+(identMod(t)?' ('+IDM[identMod(t)][0]+')':''):''}</option>`).join('')}</optgroup>`:''}).join('');
   return `<div class="phero" style="--ca:${tglow(U.id)}"><span class="lgw">${chip(U,'xl')}</span><div class="pwho"><small>${esc(REG[U.reg])} · ${esc(U.short)}</small><h1>Trades</h1><p>Trade players and budget money with any team, including qualifier teams that have an org. ${MODE==='solo'?'AI teams accept deals that are fair on value.':'Trades with AI teams must be fair on value. Trades with other managers need their OK, and all trades go through when the league advances.'}</p></div></div>
   ${TRMSG?`<div class="banner">${TRMSG}</div>`:''}
   <h3 class="mlbl">Offers for you · ${offers.length}</h3>${offers.length?`<div class="trcs">${offers.map(o=>o.acc?`<div class="panel trc"><div class="trh">${mini(o.from)}<b>${esc(S.teams[o.from].name)}</b></div><p class="note">You accepted. It goes through when the league advances.</p></div>`:offerCard(o,MODE==='league'?'h':'a')).join('')}</div>`:`<p class="note">No offers right now. ${MODE==='solo'?'Teams send new offers between stages and in the offseason.':''}</p>`}
