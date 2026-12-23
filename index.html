@@ -4487,7 +4487,7 @@ const sddAll=()=>document.querySelectorAll('details.sdd[open]').forEach(sddPlace
 document.addEventListener('scroll',sddAll,true);window.addEventListener('resize',sddAll);}
 // Free agent list (Belle, Dec 22): show the last team a free agent played for: his most recent team in this save,
 // otherwise the team he was on in real life, otherwise "Unsigned".
-function faLastTeam(f){const p=S.players[f.pro||faId(f.vid)],h=p&&(p.hist||[]).slice().reverse().find(x=>S.teams[x[0]]);if(h){const t=S.teams[h[0]];return 'Last: '+(t.short||t.name)}return f.tag?'Last: '+f.tag:'Unsigned'}
+function faLastTeam(f){const p=S.players[f.pro||faId(f.vid)],h=p&&(p.hist||[]).slice().reverse().find(x=>S.teams[x[0]]);if(h){const t=S.teams[h[0]];return t.short||t.name}return f.tag||'Unsigned'}
 function viewFA(){
   const T=S.teams[S.user];if(!FAV||FAV.team!==T.id)FAV={team:T.id,reg:T.reg,role:'all',ctry:'all',q:'',sort:'ovr',page:0};if(!FAV.ctry)FAV.ctry='all';
   if(!FA.length)return `<h2>Free agents</h2><p class="note">${FAREADY?'The free agent list could not be loaded. Reload the page to try again.':'Loading free agents…'}</p>`;
