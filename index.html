@@ -866,7 +866,17 @@ function oq27Fix(){if(S.oq27r||SYEAR()!==2027||!S.oqr||!S.oqr['2027:kick'])retur
 // Saves from before the 2027 pickup rule: a qualified mix gets signed by an org from the pool before Kickoff starts.
 function oq27Pick(){if(S.oq27p||SYEAR()!==2027||!S.oqr||!S.oqr['2027:kick'])return;const kev=Object.values(S.events||{}).filter(e=>e.oq==='2027:kick');S.oq27p=1;if(kev.some(e=>e.done||e.day>0))return;
   for(const [reg,res] of Object.entries(S.oqr['2027:kick']))for(const id of res.q){const T=S.teams[id];if(!T||!T.chal||T.chal.org)continue;const used=new Set(Object.values(S.teams).filter(U=>U.players.length).map(U=>U.name.toLowerCase()));const free=chalPool(reg).filter(o=>o[4]!==0&&!used.has(o[0].toLowerCase()));if(!free.length)continue;
-    const o=free[Math.floor(Math.random()*free.length)],old=T.name;T.name=String(o[0]).slice(0,32);T.short=chalTag(o);T.chal.col=o[2]||chalCol(o[0]);T.chal.org=true;for(const pid of T.players){const p=S.players[pid];if(p)p.con={sal:chalSal(p),yrs:1}}(res.pick=res.pick||[]).push([id,old])}}
+    const o=free[Math.floor(Math.random()*free.length)],old=T.name,nid=chalPickup(T,o);(res.pick=res.pick||[]).push([nid,old]);
+    if(nid!==id){res.q=res.q.map(x=>x===id?nid:x);const sw=v=>typeof v==='string'?(v===id?nid:v):Array.isArray(v)?v.map(sw):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k===id?nid:k,sw(x)])):v;
+      for(const e of kev)S.events[e.id]=Object.assign(e,sw(JSON.parse(JSON.stringify(e))));if(S.pts[id]!=null&&S.pts[nid]==null)S.pts[nid]=S.pts[id]}}}
+// An org signs a qualified mix. If the org already has a team in this save (one that formed before and has no players now),
+// the roster moves onto that team, so an org never appears twice; the mix itself disbands. Otherwise the mix takes the org's
+// name. Returns the id of the team that now holds the roster.
+function chalPickup(T,o){const nm=String(o[0]).slice(0,32);const U=Object.values(S.teams).find(x=>x.chal&&x.id!==T.id&&x.name.toLowerCase()===nm.toLowerCase()&&!x.players.length);
+  if(!U){T.name=nm;T.short=chalTag(o);T.chal.col=o[2]||chalCol(o[0]);T.chal.org=true;for(const pid of T.players){const p=S.players[pid];if(p)p.con={sal:chalSal(p),yrs:1}}return T.id}
+  for(const pid of T.players){const p=S.players[pid];if(!p)continue;p.team=U.id;p.con={sal:chalSal(p),yrs:1};const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}(p.hist=p.hist||[]).push([U.id,hiL(),null,hiY()])}
+  U.players=T.players.slice();U.starters=T.starters.slice();Object.assign(U.chal,{org:true,q:true,miss:0,gone:false,p:T.chal.p,pv:T.chal.pv});
+  T.players=[];T.starters=[];T.chal.q=false;T.chal.gone=true;return U.id}
 function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.trial){delete S.players[id];continue}p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}T.players=[];T.starters=[]}
 // Challenger signing rule: at most MAXIMP imports, like partner teams. Players on an org's real roster (imported from vlr
 // or the 2027 qualifiers) are exempt. Challengers only build rosters once free agency is over (open qualifiers run when
@@ -923,8 +933,7 @@ function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr
   // Unsigned mixes that qualify usually get picked up by a salaried org from the pool before the event.
   for(const T of CHV(reg))if(T.chal.org)for(const pid of T.players){const p=S.players[pid];if(p&&!p.trial&&!(p.con&&p.con.sal))p.con={sal:chalSal(p),yrs:1}}
   const pick=[];for(const id of q){const T=S.teams[id];T.chal.q=true;T.chal.miss=0;if(T.chal.org||(!Object.keys(force).length&&r()>=.85))continue;const used=new Set(Object.values(S.teams).filter(U=>U.players.length).map(U=>U.name.toLowerCase()));const free=chalPool(reg).filter(o=>o[4]!==0&&!used.has(o[0].toLowerCase()));if(!free.length)continue;
-    const o=free[Math.floor(r()*free.length)],old=T.name;T.name=String(o[0]).slice(0,32);T.short=chalTag(o);T.chal.col=o[2]||chalCol(o[0]);T.chal.org=true;
-    for(const pid of T.players){const p=S.players[pid];if(p&&p.con)p.con.sal=chalSal(p)}pick.push([id,old])}
+    const o=free[Math.floor(r()*free.length)],old=T.name,nid=chalPickup(T,o);if(nid!==id)q[q.indexOf(id)]=nid;pick.push([nid,old])}
   if(Object.keys(force).length)for(const T of CHV(reg))if(!T.chal.q&&T.players.length)chalRelease(T);
   const out=S.oqr[key]=S.oqr[key]||{};out[reg]={paths:res,q:q.slice(0,4),pick};try{nwQual(reg,out[reg],splitK)}catch(e){}return q.slice(0,4)}
 function nwQual(reg,R,splitK){const ev=PH[{kick:0,cup1:2,cup2:4}[splitK]];if(!ev)return;const T=id=>nwT(id);
