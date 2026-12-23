@@ -778,7 +778,8 @@ const STARS=['aspas','f0rsakeN','something','kaajak','Chronicle','leaf','trent',
 const STATUS={c:'Confirmed',r:'Partly reported',i:'Open slots'};
 const STYLE={fast:'Fast executes',adapt:'Default and adapt',retake:'Retake heavy'};
 const BEATS={fast:'adapt',adapt:'retake',retake:'fast'};
-const FOCUS={aim:'Aim',util:'Utility',iq:'Game sense',rest:'Rest'};
+// Attribute training was removed (Belle, Dec 23): between matches a team either plays its normal schedule or rests to recover form.
+const FOCUS={aim:'Normal schedule',rest:'Rest'};
 const FOCUSA={aim:['aim','hsr','ent'],util:['util','dmg'],iq:['iq','clu']};
 const LOC={kick:{PA:'Bangkok',AM:'São Paulo',EM:'Berlin',CN:'Hangzhou'},cup1:{PA:'Manila',AM:'Mexico City',EM:'Warsaw',CN:'Wuhan'},cup2:{PA:'Tokyo',AM:'Rio de Janeiro',EM:'Istanbul',CN:'Shanghai'}};
 // Host cities. 2027 uses the real schedule; from 2028 hosts rotate every season:
@@ -3364,7 +3365,7 @@ function nextSeason(){
 function nextPhase(){
   if(S.phase===2)try{midRisers()}catch(e){console.error(e)}
   // off-week development for AI teams
-  if(S.phase<PH.length-1){aiMidseason();aiSeasonTrades();aiTrimAll();aiOffers()}growAcademies();stageCenter2();
+  if(S.phase<PH.length-1){aiMidseason();aiSeasonTrades();aiTrimAll();aiOffers()}growAcademies();
   // News for the stage that just ended, including the moves teams made after it.
   try{newsScan()}catch(e){console.error(e)}
   // (Removed Dec 23: AI players used to get a random ±1 to aim, utility and IQ here every stage, which moved overalls for no reason.)
@@ -3544,16 +3545,14 @@ function lines(T,X,R,comp){
 }
 // Maps you aren't practicing slip back toward +2 (0.1 per match), so a team can only keep one or two maps at the very top.
 function mapFade(T,keep){for(const m of MAPS)if(m!==keep&&T.maps[m]>2)T.maps[m]=Math.max(2,Math.round((T.maps[m]-.1)*100)/100)}
-// AI teams get the same between-match work as a manager: chemistry, map practice and a training focus, chosen sensibly.
+// AI teams get the same between-match work as a manager: chemistry, map practice, and rest when form is poor.
 function aiAfterMatch(id,m){const T=S.teams[id];if(!T)return;T.chem=clamp(T.chem+.1+.3*cbl(T,'vm'),0,chCap(T));
   // Practice: the best map in the pool that isn't maxed yet, so teams build a strong pick.
   // One practice map per stage, like a manager: its best map that isn't maxed yet.
   if(!T.prac||T.pracPh!==S.phase+'/'+SYEAR()){T.prac=MAPS.filter(x=>T.maps[x]<4).sort((x,y)=>T.maps[y]-T.maps[x])[0]||MAPS[0];T.pracPh=S.phase+'/'+SYEAR()}
   T.maps[T.prac]=clamp(T.maps[T.prac]+.25+.2*cbl(T,'ma'),-3,4);mapFade(T,T.prac);
-  // Focus: rest when form is poor, otherwise train the starters' weakest area.
-  if(T.form<-.6){T.form=clamp(T.form+.4,-1.5,1.5);return}
-  const avg=ks=>T.starters.reduce((x,pid)=>x+ks.reduce((y,k)=>y+(S.players[pid][k]??70),0)/ks.length,0);const f=['aim','util','iq'].sort((x,y)=>avg(FOCUSA[x])-avg(FOCUSA[y]))[0];
-  for(const pid of T.starters){const p=S.players[pid];for(const k of FOCUSA[f])p[k]=clamp((p[k]??70)+(Math.random()<.12?1:0),20,97)}}
+  // Rest when form is poor.
+  if(T.form<-.6)T.form=clamp(T.form+.4,-1.5,1.5)}
 // AI game plan: usually its own style, but it scouts the opponent's recent plans and often picks the counter. It never sees your plan for this match.
 function aiTactic(T,O){const h=O.tacH||[];const r=Math.random();
   if(h.length>=2&&r<.45){const c={};for(const t of h)c[t]=(c[t]||0)+1;const fav=Object.keys(c).sort((x,y)=>c[y]-c[x])[0];return Object.keys(BEATS).find(k=>BEATS[k]===fav)}
@@ -3562,7 +3561,6 @@ function afterHumanMatch(id,m){
   const T=S.teams[id];const won=m.res.w===id;const st=setOf(id)||{};const focus=FOCUS[st.focus]?st.focus:'aim',practice=MAPS.includes(st.practice)?st.practice:MAPS[0];
   T.chem=clamp(T.chem+.1+.3*cbl(T,'vm'),0,chCap(T));
   if(focus==="rest")T.form=clamp(T.form+.4,-1.5,1.5);
-  else for(const pid of T.starters){if(S.agTrain&&S.agTrain.pid===pid&&T.id===S.user)continue;const p=S.players[pid];for(const k of FOCUSA[focus]||[focus])p[k]=clamp((p[k]??70)+(Math.random()<.12?1:0),20,97)}
   T.maps[practice]=clamp(T.maps[practice]+.25+.2*cbl(T,'ma'),-3,4);mapFade(T,practice);
   if(id===S.user&&S.agTrain){const g=S.agTrain,p=S.players[g.pid];if(!p||!T.players.includes(g.pid)||(g.out?!p.ag.includes(g.out):p.ag.length>=5)||p.ag.includes(g.in))S.agTrain=null;else if(++g.prog>=g.need){const r0=p.role;agSwap(p,g.out,g.in);teamLog(id,`${p.name} finished training ${g.in}${g.out?`, replacing ${g.out}`:''}.${p.role!==r0?` He's now a ${p.role}.`:''}`);S.agDone={pid:g.pid,in:g.in,out:g.out,role:p.role!==r0?p.role:null};S.agTrain=null}}
   const opp=S.teams[won?m.res.l:m.res.w];
@@ -3929,7 +3927,7 @@ function viewHome(){
       <div class="edge"><span>${pct}%</span>${edgeBar(pct,T.id,O.id,'Win chance before tactics')}<span>${100-pct}%</span></div><p class="note">Pre-match edge about ${pct}% before tactics. Scouting says ${esc(O.name)} usually play <b>${STYLE[O.style].toLowerCase()}</b>${(T.tacH||[]).length>=2?`, but they study your recent plans and often prepare a counter (you've mostly used ${STYLE[(()=>{const c={};for(const t of T.tacH)c[t]=(c[t]||0)+1;return Object.keys(c).sort((x,y)=>c[y]-c[x])[0]})()].toLowerCase()})`:''}.</p>
       <div class="lbl">Your game plan</div><div class="row">${Object.keys(STYLE).map(k=>`<button data-tac="${k}" class="${S.tactic===k?'on':''}">${STYLE[k]}</button>`).join('')}</div>
       <p class="note">${tacNote(O.style)} Against their usual style, that is.</p>
-      <div class="lbl">Training focus between matches</div><div class="row">${Object.keys(FOCUS).map(k=>`<button data-foc="${k}" class="${S.focus===k?'on':''}">${FOCUS[k]}</button>`).join('')}</div>
+      <div class="lbl">Between matches</div><div class="row">${Object.keys(FOCUS).map(k=>`<button data-foc="${k}" class="${S.focus===k?'on':''}">${FOCUS[k]}</button>`).join('')}</div>
       ${MODE==='league'?prefsHtml(T):vetoHtml(nm)}
       ${MODE==='league'?acts('Play next match day','Sim to the end of the event'):`<div class="actions"><button class="pri" data-act="day">${S.veto&&S.veto.done?'Play match':'Play match (auto veto)'}</button><button data-act="tomine">Sim to my next match</button><button data-act="sim">Sim to the end of the event</button></div>`}</div>`;
     }
@@ -4679,7 +4677,7 @@ function viewMaps(){
   if(tr&&trp){agt=`<div class="prbar"><span class="rlab">Agent training</span><span><b>${esc(trp.name)}</b> is learning <b>${esc(tr.in)}</b>${tr.out?` to replace ${esc(tr.out)}`:' as a new pool agent'}: ${tr.prog} of ${tr.need} matches. He skips your training focus until he's done. <button class="edit" data-act="agtstop">Stop</button></span></div><div class="bar" style="margin:-10px 0 18px"><i style="width:${tr.prog/tr.need*100}%"></i></div>`}
   else if(MODE!=='league'&&!S.over){const pl=T.players.map(id=>S.players[id]).filter(Boolean),sel=pl.find(p=>p.id===AGTP)||pl[0];
     if(sel)agt=`<div class="prbar"><span class="rlab">Agent training</span><span class="row" style="gap:6px;flex-wrap:wrap">Train <select id="agt_p" class="dd" aria-label="Player">${pl.map(p=>`<option value="${p.id}" ${p===sel?'selected':''}>${esc(p.name)}</option>`).join('')}</select> on <select id="agt_in" class="dd" aria-label="Agent to learn">${Object.keys(AG).map(r=>`<optgroup label="${r}">${AG[r].filter(a=>!sel.ag.includes(a)).map(a=>`<option>${esc(a)}</option>`).join('')}</optgroup>`).join('')}</select> replacing <select id="agt_out" class="dd" aria-label="Agent to replace">${sel.ag.length<5?'<option value="" selected>Nothing (add to pool)</option>':''}${sel.ag.map(a=>`<option>${esc(a)}</option>`).join('')}</select><button class="edit" data-act="agtstart">Start training</button></span></div>
-    <p class="note" style="margin:-10px 0 18px">One player trains at a time. It takes 8 of your matches for an agent in his role and 12 for one outside it, and he skips your training focus meanwhile. The new agent then joins his pool and plays a little unpredictably for a couple of matches. 3 of 5 agents in a new role switches his role.</p>`}
+    <p class="note" style="margin:-10px 0 18px">One player trains at a time. It takes 8 of your matches for an agent in his role and 12 for one outside it. The new agent then joins his pool and plays a little unpredictably for a couple of matches. 3 of 5 agents in a new role switches his role.</p>`}
   if(S.agDone){const g=S.agDone,p=S.players[g.pid];if(p)agt=`<div class="banner" style="margin-bottom:12px"><b>${esc(p.name)}</b> learned <b>${esc(g.in)}</b>${g.out?` and dropped ${esc(g.out)}`:' and added it to his pool'}.${g.role?` He's now a <b>${esc(g.role)}</b>.`:''} <button class="edit" data-act="agtok">OK</button></div>`+agt}
   const prBar=`<div class="prbar"><span class="rlab">Map practice</span><span>Practicing <b>${esc(S.practice)}</b> between matches. Your rating there rises by 0.25 after each match you play (up to +4). Other maps above +2 slip back 0.1 per match, and every map fades 40% toward 0 in the offseason. AI teams practice the same way. Pick a map with the Practice button on its card.</span></div>`;
   return `<h2>Maps and agents</h2><p class="note" style="margin-top:-6px">Current competitive pool of 7 maps. Map ratings run from -3 to +4 and grow with map practice. Every comp gets a tier on each map, from S down to D: comps that fit one of the map's archetypes rate highest, and offseason buffs (▲) and nerfs (▼) to agents move every comp they're in. Comps outside the archetypes need a controller, an initiator and a sentinel. Agents outside a player's pool cost a little.</p>
