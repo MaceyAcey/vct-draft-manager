@@ -377,7 +377,8 @@ tr.me td{background:rgba(215,243,74,.07);font-weight:600}
 .oqcol{display:flex;flex-direction:column;gap:6px}.oqgs{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:8px}.oqcol>h5{margin:0 0 2px;font-size:10px;letter-spacing:.05em;text-transform:uppercase;opacity:.55;font-weight:600}
 .oqcol .oqg{border:1px solid rgba(255,255,255,.07);border-radius:8px;padding:6px 8px;margin:0;background:rgba(255,255,255,.02)}.oqcol .oqk:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
 .oqpath{margin-top:14px}.oqpath>h3{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.oqpath>h3 span{font-size:12px;font-weight:400;opacity:.6}
-.oqlead td.n{white-space:nowrap}@media(max-width:700px){.oqb{grid-template-columns:minmax(0,1fr)!important}}
+.oqlead td.n{white-space:nowrap}.oqpw{grid-template-columns:minmax(0,1fr)}.oqwide{margin-top:6px}.oqh{display:flex;gap:10px;align-items:baseline;margin:6px 0}.oqh span{font-size:12px;font-weight:400;opacity:.6}
+.oqrr{display:grid;grid-template-columns:minmax(260px,1fr) minmax(240px,1fr);gap:16px;align-items:start}.oqrrm{display:flex;flex-direction:column;gap:8px}.oqup td:first-child{box-shadow:inset 3px 0 0 var(--win,#3ecf8e)}@media(max-width:700px){.oqrr{grid-template-columns:1fr}}@media(max-width:700px){.oqb{grid-template-columns:minmax(0,1fr)!important}}
 .oqt .mini{width:16px;height:16px;margin:0}.oqmx{font-style:normal;font-size:10px;padding:0 4px;border-radius:4px;background:rgba(255,255,255,.08);opacity:.8}
 .mtog{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:0;padding:6px 2px 2px;border:0;background:none;font:inherit;font-weight:700;font-size:13px;color:inherit;cursor:pointer}.sttabs{display:inline-flex;gap:4px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin:0 0 16px}.sttabs button{min-height:0;height:34px;padding:0 16px;border:0;border-radius:9px;background:none;color:var(--mute);font:700 13px Inter,sans-serif;cursor:pointer}.sttabs button.on{background:var(--acc);color:#111}.sttabs button:not(.on):hover{color:var(--ink);background:var(--card2)}
 .agtab td,.agtab th{vertical-align:middle}.agtab th.agmc{min-width:74px}.agtab th small{display:block;font-size:10px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--mute);margin-top:2px}
@@ -811,18 +812,20 @@ const PTS={de8:[3,2,1],tri12:[3,2,1],cup:[4,3,2,1],cup12:[4,3,2,1],masters:[6,5,
 // Just before each one, every qualifier path in the region is simmed: 8 entrants, single elimination, Bo3 (finals Bo3 too).
 // Entrants are challenger teams that persist between splits: orgs from the pool (Admin > Challenger orgs, salaried unless marked as a mix)
 // and unsigned mixes of the best free agents left in that sub-region. Most mixes that qualify get picked up by an org.
-const OQP={AM:[['NA','North America Qualifier',1],['BR','Brazil Qualifier',1],['LATAM','LATAM Final',1],['LCQ','Last Chance',1]],
+const OQP={AM:[['NA','North America Qualifier',1],['BR','Brazil Qualifier',1],['LATAMN','LATAM North Qualifier',0],['LATAMS','LATAM South Qualifier',0],['LATAM','LATAM Final',1],['LCQ','Last Chance',1]],
   EM:[['EU','EU Qualifier',2],['MENA','MENA Qualifier',1],['TR','Türkiye Qualifier',1]],
   PA:[['KR','Korea Qualifier',1],['JP','Japan Qualifier',1],['SEA','SEA Qualifier',1],['LCQ','Last Chance',1]],
   CN:[['TH','Threshold',2],['VCNT','VCNT Finals',2]]};
-const SUBFL={BR:['br'],LATAM:'mx ar cl co pe uy ve ec py bo gt cr do pa hn sv ni pr cu'.split(' '),MENA:'sa ae eg ma dz tn jo kw qa lb iq bh om ps sy ly ye'.split(' '),TR:['tr'],KR:['kr'],JP:['jp']};
+const SUBFL={BR:['br'],LATAMN:'mx co ve ec gt cr do pa hn sv ni pr cu bz'.split(' '),LATAMS:'ar cl pe uy py bo'.split(' '),MENA:'sa ae eg ma dz tn jo kw qa lb iq bh om ps sy ly ye'.split(' '),TR:['tr'],KR:['kr'],JP:['jp']};
 const OQDEF={AM:'NA',EM:'EU',PA:'SEA'};
 const subOfFlag=(reg,flag)=>{if(reg==='CN')return null;for(const [k] of OQP[reg]){const L=SUBFL[k];if(L&&L.includes(flag))return k}return OQDEF[reg]};
 // The challenger org pool (real 2027 open qualifier teams from vlr.gg): [name, tag, colour, path, 0 for an unsigned mix].
-const CHAL0={"AM":[["Cloud9","C9","#24a4d8","NA"],["ENVY","NV","#1d1d22","NA"],["Shopify Rebellion Black","SR","#1d1d22","NA"],["YFP","YFP","#0f2fd8","NA"],["Oafs","OAF","#1d1d22","NA"],["counterfeit","COU","#725627","NA"],["Wildcard","WIL","#1c95d8","NA"],["QoR","QOR","#179bd8","NA"],["SÓ TEM VELHO","STV","#c56139","BR"],["2Game Esports","2G","#6940d8","BR"],["Team Solid","TS","#1d1d22","BR"],["Fluxo W7M","FX","#7000bb","BR"],["Next","NEX","#b0c539","BR"],["ELEVATE","ELV","#d72027","BR"],["BRASIL2002","BRA","#c5397d","BR"],["Mafiosos","MAF","#96c539","BR"],["LEONES","LEO","#915737","LATAM"],["FUEGO","FUE","#d8592a","LATAM"],["Chivas Esports","CHI","#314972","LATAM"],["Contra","CON","#d89100","LATAM"],["EL LEGADO","EL","#a939c5","LATAM"],["University War","UW","#b20221","LATAM",0],["ARG.MIX","AM","#397ac5","LATAM",0],["9z Globant","9Z","#1d1d22","LATAM"]],"EM":[["Eintracht Frankfurt","SGE","#d8242b","EU"],["Natus Vincere Junior","NAVI","#d8cb00","EU"],["Barça eSports","BAR","#cfab02","EU"],["CGN Esports","CGN","#1d1d22","EU"],["UCAM Esports Club","UCA","#03447a","EU"],["MIR","MIR","#1d1d22","EU"],["F9 EICAR","FE","#1d1d22","EU"],["Mandatory","MDY","#d81b32","EU"],["No Org No Problem","NONP","#39c57a","MENA",0],["Stallions Esports","STA","#d87d42","MENA"],["Mix My Miks","MMM","#7d1015","MENA",0],["Gamax Esports","GAM","#add82b","MENA"],["Eternal Fire","EF","#9a834d","TR"],["PCIFIC Esports","PCI","#26a7c2","TR"],["Fire Flux Esports","FF","#67b1d8","TR"],["Beşiktaş Esports","BJK","#d83331","TR"],["Trigon Titans","TT","#1d1d22","TR"],["Misa Esports","MIS","#1d1d22","TR"],["Galatasaray","GS","#d88f1e","TR"],["team apanthe","TEA","#1d1d22","TR",0]],"PA":[["Nongshim RedForce","NS","#cd1e25","KR"],["KIWOOM DRX","DRX","#1d1d22","KR"],["VARREL","VL","#bb985d","KR"],["ToBe Gaming","TOB","#d8b501","KR"],["30 Attack","3A","#a439c5","KR"],["Not Outdone Anywhere","NOA","#d8a436","KR"],["For You","FY","#d8a94b","KR"],["Dplus Esports","DK","#1d1d22","KR"],["DetonatioN FocusMe","DFM","#215dd8","JP"],["QT DIG∞","QT","#d80010","JP"],["REJECT","RC","#1d1d22","JP"],["FENNEL","FEN","#1d1d22","JP"],["Murash Gaming","MUR","#1d1d22","JP"],["LFT","LFT","#c5397f","JP"],["SCARZ","SZ","#d50e0a","JP"],["amenochihare","AME","#d87d6c","JP"],["Team Secret x BOOM","TS","#1d1d22","SEA"],["Sharper Esports","SHP","#072672","SEA"],["M&M","MM","#3963c5","SEA"],["Oasis Gaming","OAS","#1babc9","SEA"],["Jade Lions","JL","#1d1d22","SEA"],["Xipto Esports","XP","#ad0000","SEA"],["GODX","GOD","#c539b7","SEA"],["Fancy United Esports","FU","#d8b520","SEA"],["Da Nang GrandStand","DNG","#257ba7","SEA"],["Học Viện 96","HV9","#a9c539","SEA"],["Saigon Phantom","SP","#d5ac64","SEA"],["Shang","SHA","#c10210","SEA"],["AX ESPORTS","AXE","#b2c539","SEA"],["Original Gaming","ORI","#d49736","SEA"],["Chiiwa Gang","CG","#1d1d22","SEA"],["Fourdaboy","FOU","#2aa0cc","SEA"],["MF TEAM","MFT","#6cd8a1","SEA"],["theodore","THE","#78c539","SEA"],["OverPowered Youths","OY","#1d1d22","SEA"],["Salamander","SAL","#9439c5","SEA"],["Young","YOU","#c539c5","SEA"],["ATC team","ATC","#3b39c5","SEA"],["bONF1RE","BON","#c53968","SEA"],["VALO 5 WAKTU","V5W","#42c539","SEA"],["SENTINEL DOGS","SD","#c55c39","SEA"],["GEKKOU ESPORTS","GEK","#b2c539","SEA"],["Seventh Letter Gaming","SL","#ce2365","SEA"],["NEVERLAND713","NEV","#944e29","SEA"],["MeatZn","MEA","#84361b","SEA"],["TROOPERS","TRO","#9bc539","SEA"],["Finishers","FIN","#447590","SEA"],["Bonkers","BON","#d88c11","SEA"],["GodLike Esports","GOD","#1d1d22","SEA"],["Revenant XSpark","RX","#c9a250","SEA"],["Kryon Esports","KRY","#d83135","SEA"],["ZEXAR ESPORTS","ZEX","#915ed8","SEA"],["GOC Esports","GOC","#13bfd8","SEA"],["SIGN Esports","SIG","#d85f1d","SEA"],["RANKERS","RAN","#c58839","SEA"],["Trigger Point Esports","TP","#c70000","SEA"]],"CN":[["Dragon Ranger Gaming","DRG","#2752d8","TH"],["Nova Esports","NOVA","#1d1d22","TH"],["Any Questions Gaming","AQG","#1d1d22","VCNT"],["A Team","AT","#1d1d22","VCNT"]]};
+const CHAL0={"AM":[["Cloud9","C9","#24a4d8","NA"],["ENVY","NV","#1d1d22","NA"],["Shopify Rebellion Black","SR","#1d1d22","NA"],["YFP","YFP","#0f2fd8","NA"],["Oafs","OAF","#1d1d22","NA"],["counterfeit","COU","#725627","NA"],["Wildcard","WIL","#1c95d8","NA"],["QoR","QOR","#179bd8","NA"],["SÓ TEM VELHO","STV","#c56139","BR"],["2Game Esports","2G","#6940d8","BR"],["Team Solid","TS","#1d1d22","BR"],["Fluxo W7M","FX","#7000bb","BR"],["Next","NEX","#b0c539","BR"],["ELEVATE","ELV","#d72027","BR"],["BRASIL2002","BRA","#c5397d","BR"],["Mafiosos","MAF","#96c539","BR"],["LEONES","LEO","#915737","LATAMN"],["FUEGO","FUE","#d8592a","LATAMN"],["Chivas Esports","CHI","#314972","LATAMN"],["Contra","CON","#d89100","LATAMN"],["EL LEGADO","EL","#a939c5","LATAMS"],["University War","UW","#b20221","LATAMS",0],["ARG.MIX","AM","#397ac5","LATAMS",0],["9z Globant","9Z","#1d1d22","LATAMS"]],"EM":[["Eintracht Frankfurt","SGE","#d8242b","EU"],["Natus Vincere Junior","NAVI","#d8cb00","EU"],["Barça eSports","BAR","#cfab02","EU"],["CGN Esports","CGN","#1d1d22","EU"],["UCAM Esports Club","UCA","#03447a","EU"],["MIR","MIR","#1d1d22","EU"],["F9 EICAR","FE","#1d1d22","EU"],["Mandatory","MDY","#d81b32","EU"],["No Org No Problem","NONP","#39c57a","MENA",0],["Stallions Esports","STA","#d87d42","MENA"],["Mix My Miks","MMM","#7d1015","MENA",0],["Gamax Esports","GAM","#add82b","MENA"],["Eternal Fire","EF","#9a834d","TR"],["PCIFIC Esports","PCI","#26a7c2","TR"],["Fire Flux Esports","FF","#67b1d8","TR"],["Beşiktaş Esports","BJK","#d83331","TR"],["Trigon Titans","TT","#1d1d22","TR"],["Misa Esports","MIS","#1d1d22","TR"],["Galatasaray","GS","#d88f1e","TR"],["team apanthe","TEA","#1d1d22","TR",0]],"PA":[["Nongshim RedForce","NS","#cd1e25","KR"],["KIWOOM DRX","DRX","#1d1d22","KR"],["VARREL","VL","#bb985d","KR"],["ToBe Gaming","TOB","#d8b501","KR"],["30 Attack","3A","#a439c5","KR"],["Not Outdone Anywhere","NOA","#d8a436","KR"],["For You","FY","#d8a94b","KR"],["Dplus Esports","DK","#1d1d22","KR"],["DetonatioN FocusMe","DFM","#215dd8","JP"],["QT DIG∞","QT","#d80010","JP"],["REJECT","RC","#1d1d22","JP"],["FENNEL","FEN","#1d1d22","JP"],["Murash Gaming","MUR","#1d1d22","JP"],["LFT","LFT","#c5397f","JP"],["SCARZ","SZ","#d50e0a","JP"],["amenochihare","AME","#d87d6c","JP"],["Team Secret x BOOM","TS","#1d1d22","SEA"],["Sharper Esports","SHP","#072672","SEA"],["M&M","MM","#3963c5","SEA"],["Oasis Gaming","OAS","#1babc9","SEA"],["Jade Lions","JL","#1d1d22","SEA"],["Xipto Esports","XP","#ad0000","SEA"],["GODX","GOD","#c539b7","SEA"],["Fancy United Esports","FU","#d8b520","SEA"],["Da Nang GrandStand","DNG","#257ba7","SEA"],["Học Viện 96","HV9","#a9c539","SEA"],["Saigon Phantom","SP","#d5ac64","SEA"],["Shang","SHA","#c10210","SEA"],["AX ESPORTS","AXE","#b2c539","SEA"],["Original Gaming","ORI","#d49736","SEA"],["Chiiwa Gang","CG","#1d1d22","SEA"],["Fourdaboy","FOU","#2aa0cc","SEA"],["MF TEAM","MFT","#6cd8a1","SEA"],["theodore","THE","#78c539","SEA"],["OverPowered Youths","OY","#1d1d22","SEA"],["Salamander","SAL","#9439c5","SEA"],["Young","YOU","#c539c5","SEA"],["ATC team","ATC","#3b39c5","SEA"],["bONF1RE","BON","#c53968","SEA"],["VALO 5 WAKTU","V5W","#42c539","SEA"],["SENTINEL DOGS","SD","#c55c39","SEA"],["GEKKOU ESPORTS","GEK","#b2c539","SEA"],["Seventh Letter Gaming","SL","#ce2365","SEA"],["NEVERLAND713","NEV","#944e29","SEA"],["MeatZn","MEA","#84361b","SEA"],["TROOPERS","TRO","#9bc539","SEA"],["Finishers","FIN","#447590","SEA"],["Bonkers","BON","#d88c11","SEA"],["GodLike Esports","GOD","#1d1d22","SEA"],["Revenant XSpark","RX","#c9a250","SEA"],["Kryon Esports","KRY","#d83135","SEA"],["ZEXAR ESPORTS","ZEX","#915ed8","SEA"],["GOC Esports","GOC","#13bfd8","SEA"],["SIGN Esports","SIG","#d85f1d","SEA"],["RANKERS","RAN","#c58839","SEA"],["Trigger Point Esports","TP","#c70000","SEA"]],"CN":[["Dragon Ranger Gaming","DRG","#2752d8","TH"],["Nova Esports","NOVA","#1d1d22","TH"],["Any Questions Gaming","AQG","#1d1d22","VCNT"],["A Team","AT","#1d1d22","VCNT"]]};
 // The real 2027 Kickoff qualifiers and their rosters (vlr.gg player ids), used for the first Kickoff of a new 2027 save.
 const OQ27={"AM":{"Shopify Rebellion Black":["4828","8082","24228","24553","30470"],"2Game Esports":["651","1566","3455","14950","20240"],"9z Globant":["1311","3424","3828","13860","41135"],"YFP":["3685","7458","20959","34057","39021"]},"EM":{"Barça eSports":["292","1885","3127","24424","45494"],"Mandatory":["11134","18350","565","21610","12928"],"Mix My Miks":["10137","15969","40587","54425","54973"],"Galatasaray":["10152","12670","13545","13557","33551"]},"PA":{"VARREL":["11600","48925","25017","4052","42733"],"QT DIG∞":["13039","29840","48431","29839","10628"],"Xipto Esports":["48516","23062","41702","2366","41694"],"Sharper Esports":["3401","8582","12098","15897","40511"]},"CN":{"Dragon Ranger Gaming":["31753","4705","3028","19530","19677"],"Nova Esports":["41054","45492","46460","39697","43007"],"Any Questions Gaming":["58958","7426","3722","47101","13768"],"A Team":["8240","56305","7107","14431","4880"]}};
-const OQ27P={'Shopify Rebellion Black':'NA','2Game Esports':'BR','9z Globant':'LATAM','YFP':'LCQ','Barça eSports':'EU','Mandatory':'EU','Mix My Miks':'MENA','Galatasaray':'TR','VARREL':'KR','QT DIG∞':'JP','Xipto Esports':'SEA','Sharper Esports':'LCQ','Dragon Ranger Gaming':'TH','Nova Esports':'TH','Any Questions Gaming':'VCNT','A Team':'VCNT'};
+// Teams that won the 2027 Last Chance finished second in this qualifier first.
+const OQ27RU={'YFP':'NA','Sharper Esports':'SEA'};
+const OQ27P={'Shopify Rebellion Black':'NA','2Game Esports':'BR','9z Globant':'LATAMS','YFP':'LCQ','Barça eSports':'EU','Mandatory':'EU','Mix My Miks':'MENA','Galatasaray':'TR','VARREL':'KR','QT DIG∞':'JP','Xipto Esports':'SEA','Sharper Esports':'LCQ','Dragon Ranger Gaming':'TH','Nova Esports':'TH','Any Questions Gaming':'VCNT','A Team':'VCNT'};
 const chalOk=x=>Array.isArray(x)&&typeof x[0]==='string'&&x[0].trim();
 const chalPool=reg=>{const B=BASEROS&&BASEROS.chal;return((B&&Array.isArray(B[reg]))?B[reg]:CHAL0[reg]||[]).filter(chalOk)};
 // Partner teams only. Challenger teams live in S.teams too (so matches, stats and links work) but stay out of the partner economy.
@@ -905,65 +908,73 @@ const MIXN=['Team {c}','{c} and Friends','No Org Yet','{c} Squad','Unsigned {c}'
 // other match. Players' stats go to p.qs (qualifier totals for the season), not p.st (tier 1), and the agent and map meta
 // counters are left as they were, so the tier 1 stats pages only count tier 1. A team that must qualify (the real 2027
 // Kickoff results) replays the series until it wins, with everything it changed put back between tries.
-function oqPlay(a,b,force){const A=S.teams[a],B=S.teams[b];if(!A||!B||A.starters.length<5||B.starters.length<5)return null;
+function oqPlay(a,b,force,bo){const A=S.teams[a],B=S.teams[b];if(!A||!B||A.starters.length<5||B.starters.length<5)return null;
   const meta=JSON.stringify({mp:S.mapPlays||{},ap:S.agentPicks||{},ma:S.mapAg||{},mw:S.mapAgW||{}});
   const ps=[...A.starters,...B.starters].map(id=>S.players[id]).filter(Boolean),p0=ps.map(p=>JSON.stringify({qs:p.qs||null,agN:p.agN||null})),t0=[A,B].map(T=>({form:T.form,tacH:(T.tacH||[]).slice()}));
   let res=null;
-  for(let t=0;t<40;t++){if(t){ps.forEach((p,i)=>{const o=JSON.parse(p0[i]);p.qs=o.qs;if(o.agN)p.agN=o.agN;else delete p.agN});[A,B].forEach((T,i)=>{T.form=t0[i].form;T.tacH=t0[i].tacH.slice()})}
+  for(let t=0;t<40;t++){if(t){ps.forEach((p,i)=>{const o=JSON.parse(p0[i]);p.qs=o.qs;if(o.agN)p.agN=o.agN;else delete p.agN});[A,B].forEach((T,i)=>{T.form=t0[i].form;T.tacH=t0[i].tacH.slice()});if(force&&t>=6)S.teams[force].form=t0[force===a?0:1].form+Math.floor(t/6)*4}
     for(const p of ps){p._st=p.st;p.st=p.qs||{m:0,k:0,d:0,a:0}}
-    try{res=series(a,b,3)}finally{for(const p of ps){p.qs=p.st;p.st=p._st;delete p._st}}
+    try{res=series(a,b,bo||3)}finally{for(const p of ps){p.qs=p.st;p.st=p._st;delete p._st}}
     if(!force||res.w===force)break}
   const M=JSON.parse(meta);S.mapPlays=M.mp;S.agentPicks=M.ap;S.mapAg=M.ma;S.mapAgW=M.mw;
-  if(force&&res.w!==force){res.w=force;res.l=force===a?b:a}return res}
-const oqBo3=(r,games,F,ev)=>(a,b)=>{const fa=F.includes(a),fb=F.includes(b);let x=0,y=0;
-  let res=null;try{res=oqPlay(a,b,fa!==fb?(fa?a:b):null)}catch(e){console.error(e)}
-  if(res){x=res.sc[0];y=res.sc[1];if((res.w===a)!==(x>y)){const t=x;x=y;y=t}}
-  else if(fa!==fb){const lo=r()<.45?1:0;if(fa){x=2;y=lo}else{y=2;x=lo}}
-  else{const p=1/(1+Math.exp(-(chalStr(S.teams[a])-chalStr(S.teams[b]))/3.2));while(x<2&&y<2){if(r()<p)x++;else y++}}
-  const mk='g'+(games.length+1);games.push([a,b,x,y,mk]);
-  if(ev){if(res)ev.m[mk]={id:mk,stage:'',a:null,b:null,bo:3,ta:a,tb:b,res};else ev.m[mk]={id:mk,stage:'',a:null,b:null,bo:3,ta:a,tb:b,res:null,sc:[x,y]};ev.ord.push(mk)}
-  return x>y?[a,b]:[b,a]};
+  // A long underdog run can need a push (above): the forced team's form goes back to what an ordinary win leaves.
+  if(force){const T=S.teams[force],f0=t0[force===a?0:1].form;T.form=clamp(f0*.8+.3,-1.5,1.5)}
+  if(force&&res.w!==force){res.w=force;res.l=force===a?b:a;res.sc=res.sc.slice().reverse();for(const mp of res.maps){[mp.a,mp.b]=[mp.b,mp.a];[mp.la,mp.lb]=[mp.lb,mp.la];delete mp.rd}}return res}
 // Each qualifier path is kept as an event (not in the season's schedule), so its matches open like any other match.
 const OQPH={kick:0,cup1:2,cup2:4};
-function oqEvent(key,reg,k,n){const id='oq_'+key.replace(':','_')+'_'+reg+'_'+k;const ph=OQPH[key.split(':')[1]]??0;
-  const ev={id,name:`${REG[reg]} ${n}`,f:'oq',oqp:1,reg,ph,where:'Online',m:{},ord:[],day:0,done:true,place:null,teams:[]};S.events[id]=ev;(S.oqOrd=S.oqOrd||[]).push(id);return ev}
-function oqStages(ev,games){const n=games.length;games.forEach((g,i)=>{const m=ev.m[g[4]];if(!m)return;m.stage=i===n-1?'Final':n===7?(i<4?'Quarterfinal':'Semifinal'):'Semifinal'})}
+function oqEvent(key,reg,k,n,f,ids){const id='oq_'+key.replace(':','_')+'_'+reg+'_'+k;const ph=OQPH[key.split(':')[1]]??0;
+  const ev={id,name:`${REG[reg]} ${n}`,f:f||'oq',oqp:1,reg,ph,where:'Online',m:{},ord:[],day:0,done:true,place:null,teams:(ids||[]).slice()};if(ids)build(ev,ids);S.events[id]=ev;(S.oqOrd=S.oqOrd||[]).push(id);return ev}
+// Plays a qualifier event's matches in order. pri: teams that must go through (2 = must win it, 1 = must reach the final
+// and lose it, the real 2027 runners-up); in a match the higher priority wins, equal priority plays out normally.
+function oqPlayEv(ev,pri,r){for(const k of ev.ord){const m=ev.m[k];const a=src(ev,m.a),b=src(ev,m.b);if(!a||!b)continue;let pa=pri[a]||0,pb=pri[b]||0;
+    if(k==='gf'){if(pa===1)pa=-1;if(pb===1)pb=-1}const force=pa>pb?a:pb>pa?b:null;let res=null;try{res=oqPlay(a,b,force,m.bo)}catch(e){console.error(e)}
+    if(!res){const w=force||(r()<1/(1+Math.exp(-(chalStr(S.teams[a])-chalStr(S.teams[b]))/3.2))?a:b),need=Math.ceil(m.bo/2),lo=Math.floor(r()*need);res={w,l:w===a?b:a,sc:w===a?[need,lo]:[lo,need],maps:[]}}
+    m.ta=a;m.tb=b;m.res=res}}
+const oqGames=ev=>ev.ord.filter(k=>ev.m[k].res).map(k=>{const m=ev.m[k];return[m.ta,m.tb,m.res.sc[0],m.res.sc[1],k]});
 // An org swaps its weakest player for a clearly better free agent from its sub-region, at most once a split.
 function chalUpgrade(T,path,r){if(!T.chal.org||T.players.length<5||r()<.4)return;const ps=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>ovr(a)-ovr(b));const w=ps[0],L0=faAvail(T.reg,path).filter(f=>!(fImp(f,T)&&importsOf(T)-(isImport(w,T)?1:0)>=MAXIMP)),L=L0;if(!w||!L.length||L[0].ovr<ovr(w)+3)return;
   T.players=T.players.filter(x=>x!==w.id);T.starters=T.starters.filter(x=>x!==w.id);if(w.trial)delete S.players[w.id];else{w.team=null;w.con=null;const h=w.hist&&w.hist[w.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}chalSign(T,L[0])}
 // One qualifier path: 8 entrants, seeded single elimination, Bo3. F lists teams that must qualify (the real 2027 Kickoff results).
-function oqPath(reg,[k,n,slots],r,F,key){F=F||[];const pool=chalPool(reg).filter(o=>o[3]===k||(reg==='CN'&&!o[3]));
+// Pool rows and teams from before LATAM was split into North and South: the known South orgs go South, the rest North.
+const LATS=new Set(['EL LEGADO','University War','ARG.MIX','9z Globant']);const latOf=nm=>LATS.has(nm)?'LATAMS':'LATAMN';
+function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.includes(id));for(const T of CHV(reg))if(T.chal.p==='LATAM')T.chal.p=latOf(T.name);
+  const pool=chalPool(reg).filter(o=>(o[3]==='LATAM'?latOf(o[0]):o[3])===k||(reg==='CN'&&!o[3]));
   const act=CHV(reg).filter(T=>T.chal.p===k&&T.players.length&&!F.includes(T.id)&&!T.chal.fz);
   for(const T of act){chalUpgrade(T,k,r);chalFill(T,k,r)}
   const used=new Set(Object.values(S.teams).map(T=>T.name.toLowerCase()));
-  while(act.length+F.length<8){const free=pool.filter(o=>!used.has(o[0].toLowerCase()));let T;
+  while(act.length+F.length+RU.length<8){const free=pool.filter(o=>!used.has(o[0].toLowerCase()));let T;
     if(free.length&&r()<.75){const o=free[Math.floor(r()*free.length)];T=Object.values(S.teams).find(U=>U.chal&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0;chalPref(T,o)}
     else{const L=faAvail(reg,k);const c=L[Math.floor(r()*Math.min(L.length,10))],cn=c?c.name:'Mix';let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',cn);if(used.has(nm.toLowerCase()))nm='Team '+cn+' '+(act.length+1);T=chalMake(reg,k,[nm,cn.slice(0,4)],false);T._mx=1}
     chalFill(T,k,r);
     // A mix is named after its best player once the roster is set (the name is picked before anyone signs).
     if(T._mx){delete T._mx;const b=T.players.map(id=>S.players[id]).filter(p=>p&&!p.trial).sort((x,y)=>ovr(y)-ovr(x))[0];if(b){let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',b.name);if(used.has(nm.toLowerCase()))nm='Team '+b.name;for(let i=2;used.has(nm.toLowerCase());i++)nm='Team '+b.name+' '+i;T.name=nm.slice(0,32);T.short=chalTag([nm,b.name.slice(0,4)])}}
     used.add(T.name.toLowerCase());act.push(T)}
-  act.sort((a,b)=>chalStr(b)-chalStr(a));const ids=[...F,...act.map(T=>T.id)].slice(0,8);
-  const games=[],ev=key?oqEvent(key,reg,k,n):null;if(ev)ev.teams=ids.slice();const bo3=oqBo3(r,games,F,ev);
-  const w=[[0,7],[3,4],[1,6],[2,5]].map(([i,j])=>bo3(ids[i],ids[j])[0]);const s1=bo3(w[0],w[1]),s2=bo3(w[2],w[3]),fin=bo3(s1[0],s2[0]);if(ev)oqStages(ev,games);
-  return{k,n,ev:ev&&ev.id,teams:ids,games,q:slots===2?[fin[0],fin[1]]:[fin[0]],ru:slots===1?fin[1]:null}}
+  act.sort((a,b)=>chalStr(b)-chalStr(a));const ids=[...F,...RU,...act.map(T=>T.id)].slice(0,8);
+  // Double elimination, 8 teams: Bo3 throughout, Bo5 lower final and grand final.
+  const ev=oqEvent(key,reg,k,n,'de8',ids),pri={};for(const id of RU)pri[id]=1;for(const id of F)pri[id]=2;oqPlayEv(ev,pri,r);
+  const g=ev.m.gf.res;return{k,n,ev:ev.id,teams:ids,games:oqGames(ev),q:slots===2?[g.w,g.l]:[g.w],ru:slots===1?g.l:null}}
 // Runs a region's open qualifiers for the split about to start and returns the 4 qualified teams. Results are kept on S.oqr.
 function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr[key]&&S.oqr[key][reg])return S.oqr[key][reg].q;
   const r=seeded('oq'+key+reg+(S.seed||(S.seed=String(Math.floor(Math.random()*1e9)))));
   // Mixes that missed the last event break up. An org that misses three splits running may drop its roster.
   for(const T of CHV(reg)){if(T.chal.q)continue;if(!T.chal.org){chalRelease(T);T.chal.gone=true}else if(++T.chal.miss>=3&&r()<.5){chalRelease(T);T.chal.miss=0;T.chal.gone=true}}
   for(const T of CHV(reg))T.chal.q=false;
-  const force={};if(SYEAR()===2027&&splitK==='kick'&&OQ27[reg]){for(const [nm,vids] of Object.entries(OQ27[reg])){const p=OQ27P[nm],home=p==='LCQ'?(reg==='AM'?'NA':'SEA'):p;const o=chalPool(reg).find(x=>x[0]===nm)||CHAL0[reg].find(x=>x[0]===nm)||[nm,'',chalCol(nm),home];
+  const force={},ruf={};if(SYEAR()===2027&&splitK==='kick'&&OQ27[reg]){for(const [nm,vids] of Object.entries(OQ27[reg])){const p=OQ27P[nm],home=p==='LCQ'?(OQ27RU[nm]||(reg==='AM'?'NA':'SEA')):p;const o=chalPool(reg).find(x=>x[0]===nm)||CHAL0[reg].find(x=>x[0]===nm)||[nm,'',chalCol(nm),home];
     let T=Object.values(S.teams).find(U=>U.chal&&U.name===nm);if(!T)T=chalMake(reg,home,o,o[4]!==0);T.chal.p=home;T.chal.gone=false;
-    for(const v of vids){const f=FAMAP.get(String(v));(T.chal.pv=T.chal.pv||[]).includes(String(v))||T.chal.pv.push(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid)&&T.players.length<5)chalSign(T,f)}chalFill(T,home,r);(force[p]=force[p]||[]).push(T.id)}}
+    for(const v of vids){const f=FAMAP.get(String(v));(T.chal.pv=T.chal.pv||[]).includes(String(v))||T.chal.pv.push(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid)&&T.players.length<5)chalSign(T,f)}chalFill(T,home,r);if(p==='LCQ')(ruf[home]=ruf[home]||[]).push(T.id);if(p==='LATAMN'||p==='LATAMS')(force.LATAM=force.LATAM||[]).push(T.id);(force[p]=force[p]||[]).push(T.id)}}
   for(const ids of Object.values(force))for(const id of ids)S.teams[id].chal.fz=1;
   const res=[],q=[],ru=[];
-  for(const P of OQP[reg]){if(P[0]==='LCQ')continue;const x=oqPath(reg,P,r,force[P[0]],key);res.push(x);q.push(...x.q);if(x.ru)ru.push(x.ru)}
+  const fw=[];
+  for(const P of OQP[reg]){if(P[0]==='LCQ'||P[0]==='LATAM')continue;const x=oqPath(reg,P,r,force[P[0]],key,ruf[P[0]]);res.push(x);if(P[2]===0)fw.push(...x.q);else q.push(...x.q);if(x.ru)ru.push(x.ru)}
+  // LATAM: the North and South winners meet in a Bo5 final; the winner qualifies, the loser goes to the Last Chance.
+  const lf=OQP[reg].find(P=>P[0]==='LATAM');
+  if(lf&&fw.length===2){const ev=oqEvent(key,reg,'LATAM',lf[1],'fin',fw),pri={};for(const id of force.LATAM||[])pri[id]=2;oqPlayEv(ev,pri,r);const g=ev.m.gf.res;res.push({k:'LATAM',n:lf[1],ev:ev.id,teams:fw,games:oqGames(ev),q:[g.w],ru:g.l});q.push(g.w);ru.push(g.l)}
+  // Last Chance: each qualifier's runner-up (three teams) plays a Bo3 round robin, then the top two play a Bo5 final.
   const lcq=OQP[reg].find(P=>P[0]==='LCQ');
-  if(lcq){const F=force.LCQ||[];const L=[...F,...ru.slice().sort((a,b)=>chalStr(S.teams[b])-chalStr(S.teams[a]))].slice(0,4);const games=[],ev=oqEvent(key,reg,'LCQ',lcq[1]);ev.teams=L.slice();const bo3=oqBo3(r,games,F,ev);
-    // Four teams: two semis and a final. Three: the top seed waits for the winner of 2 v 3.
-    const w=L.length>=4?bo3(bo3(L[0],L[3])[0],bo3(L[1],L[2])[0])[0]:L.length===3?bo3(L[0],bo3(L[1],L[2])[0])[0]:L.length===2?bo3(L[0],L[1])[0]:L[0];
-    oqStages(ev,games);if(w){res.push({k:'LCQ',n:lcq[1],ev:ev.id,teams:L,games,q:[w]});q.push(w)}}
+  if(lcq){const F=force.LCQ||[];let L=[...new Set([...F,...ru])].slice(0,3);
+    if(L.length===3){const ev=oqEvent(key,reg,'LCQ',lcq[1],'lcq3',L),pri={};for(const id of F)pri[id]=2;oqPlayEv(ev,pri,r);const g=ev.m.gf.res;if(g){res.push({k:'LCQ',n:lcq[1],ev:ev.id,teams:L,games:oqGames(ev),q:[g.w]});q.push(g.w)}}
+    else if(L.length===2){const ev=oqEvent(key,reg,'LCQ',lcq[1],'fin',L),pri={};for(const id of F)pri[id]=2;oqPlayEv(ev,pri,r);const g=ev.m.gf.res;res.push({k:'LCQ',n:lcq[1],ev:ev.id,teams:L,games:oqGames(ev),q:[g.w]});q.push(g.w)}
+    else if(L.length===1){res.push({k:'LCQ',n:lcq[1],teams:L,games:[],q:[L[0]]});q.push(L[0])}}
   for(const T of CHV(reg))delete T.chal.fz;
   // Unsigned mixes that qualify usually get picked up by a salaried org from the pool before the event.
   for(const T of CHV(reg))if(T.chal.org)for(const pid of T.players){const p=S.players[pid];if(p&&!p.trial&&!(p.con&&p.con.sal))p.con={sal:chalSal(p),yrs:1}}
@@ -1779,7 +1790,14 @@ function rr(ev,g,ids,prefix){
 }
 function build(ev,seeds){
   const s=seeds.map(TM);
-  if(ev.f==='de8'){
+  if(ev.f==='de4'){
+    mk(ev,'u1','Upper semifinals',s[0],s[3]);mk(ev,'u2','Upper semifinals',s[1],s[2]);mk(ev,'uf','Upper final',W('u1'),W('u2'));
+    mk(ev,'l1','Lower round 1',L('u1'),L('u2'));mk(ev,'lf','Lower final',W('l1'),L('uf'));mk(ev,'gf','Grand final',W('uf'),W('lf'),5);
+  }else if(ev.f==='fin'){mk(ev,'gf','Final',s[0],s[1],5);
+  }else if(ev.f==='lcq3'){
+    // Last Chance: three runners-up play a Bo3 round robin, the top two meet in a Bo5 final.
+    mk(ev,'r1','Round robin',s[0],s[1],3,{g:'L'});mk(ev,'r2','Round robin',s[0],s[2],3,{g:'L'});mk(ev,'r3','Round robin',s[1],s[2],3,{g:'L'});mk(ev,'gf','Final',R('L',1),R('L',2),5);
+  }else if(ev.f==='de8'){
     mk(ev,'q1','Upper quarterfinals',s[0],s[7]);mk(ev,'q2','Upper quarterfinals',s[3],s[4]);mk(ev,'q3','Upper quarterfinals',s[1],s[6]);mk(ev,'q4','Upper quarterfinals',s[2],s[5]);
     mk(ev,'u1','Upper semifinals',W('q1'),W('q2'));mk(ev,'u2','Upper semifinals',W('q3'),W('q4'));
     mk(ev,'l1','Lower round 1',L('q1'),L('q2'));mk(ev,'l2','Lower round 1',L('q3'),L('q4'));
@@ -3724,6 +3742,7 @@ function standTable(ev,g){
 const BLAYOUT={cup12:[['Upper bracket',[['u1','u2'],['s1','s2'],['uf'],['gf']]],['Lower bracket',[['l1','l2'],['l3','l4'],['l5'],['lf']]]],
   tri12:[['Upper bracket',[['t1','t2','t3','t4'],['t5','t6','t7','t8'],['t13','t14'],['t26'],['gf']]],['Middle bracket',[['t9','t10','t11','t12'],['t15','t16'],['t19','t20'],['t27'],['t28']]],['Lower bracket',[['la','lb'],['lc','ld'],['le','lf2'],['lg'],['lh'],['lfin']]]],
   de8:[['Upper bracket',[['q1','q2','q3','q4'],['u1','u2'],['uf'],['gf']]],['Lower bracket',[['l1','l2'],['l3','l4'],['l5'],['lf']]]],
+  de4:[['Upper bracket',[['u1','u2'],['uf'],['gf']]],['Lower bracket',[['l1'],['lf']]]],fin:[['Final',[['gf']]]],lcq3:[['Final',[['gf']]]],
   cup:[['Playoffs',[['s1','s2'],['f']],['p3']]],
   cupde:[['Upper bracket',[['s1','s2'],['uf'],['gf']]],['Lower bracket',[['ls'],['lf']]]],
   masters:[['Upper bracket',[['q1','q2','q3','q4'],['u1','u2'],['uf'],['gf']]],['Lower bracket',[['l1','l2'],['l3','l4'],['l5'],['lf']]]],
@@ -4133,6 +4152,11 @@ function viewEvent(){
 }
 // The open qualifiers that filled seeds 9–12 of a 12-team regional event: one card per path, every series in order.
 const OQX=new Set();
+// A qualifier path drawn like the event brackets (double elimination, the LATAM final, the Last Chance round robin).
+// Saves from before double elimination keep the old list of games.
+function oqBracket(x){const E=x.ev&&S.events[x.ev];if(!E||E.f==='oq'||!E.m.gf)return null;let rr='';
+  if(E.f==='lcq3'){const st=standing(E,'L');rr=`<div class="bsec"><h3>Round robin · Bo3</h3><div class="oqrr"><table class="mtab"><thead><tr><th class="pc">Team</th><th class="n">W–L</th><th class="n">Maps</th><th class="n">Rounds</th></tr></thead><tbody>${st.rows.map((o,i)=>`<tr class="${i<2?'oqup':''}"><td class="pc">${tLink(o.id,`<span class="mpn">${mini(o.id)}<b>${esc(S.teams[o.id].name)}</b></span>`)}</td><td class="n">${o.w}–${o.l}</td><td class="n">${o.mw}–${o.ml}</td><td class="n">${o.rd>0?'+':''}${o.rd}</td></tr>`).join('')}</tbody></table><div class="oqrrm">${['r1','r2','r3'].map(k=>`<div class="sl">${bmatch(E,E.m[k])}</div>`).join('')}</div></div></div>`}
+  return `<div class="bwrap">${rr}${bracketHtml(E)||''}</div>`}
 // data-match attributes for a qualifier game that has a box score (games from older saves don't).
 const oqLink=(x,mk)=>{const E=x&&x.ev&&S.events[x.ev],M=E&&mk&&E.m[mk];return M&&M.res?` data-match="${esc(x.ev)}|${esc(mk)}" role="button" tabindex="0" title="Open the match"`:''};
 // News > open qualifier story: every path of that region as a bracket, matches open their stats, plus the top performers.
@@ -4143,21 +4167,22 @@ function viewOQ(){const [key,reg]=String(NWV.oq||'').split('|'),R=S.oqr&&S.oqr[k
   const nm=id=>{const T=S.teams[id];return T?`${mini(id)}<span>${tLink(id,esc(T.name))}${T.chal&&!T.chal.org?' <i class="oqmx">mix</i>':''}</span>`:'<span>TBD</span>'};
   const game=(x,g)=>{const [a,b,sa,sb,mk]=g,L=oqLink(x,mk);return `<div class="oqg ${L?'oqk':''}"${L}><div class="oqt ${sa>sb?'w':''}">${nm(a)}<b>${sa}</b></div><div class="oqt ${sb>sa?'w':''}">${nm(b)}<b>${sb}</b></div></div>`};
   const path=x=>{const n=x.games.length,cols=n===7?[['Quarterfinals',0,4],['Semifinals',4,6],['Final',6,7]]:n===3?[['Semifinals',0,2],['Final',2,3]]:n===2?[['Semifinal',0,1],['Final',1,2]]:[['Final',0,n]];
+    const bh=oqBracket(x);if(bh)return `<section class="oqpath"><h3>${esc(x.n)}<span>${x.q.map(id=>esc((S.teams[id]||{}).name||'')).join(' and ')} qualified${x.ru&&S.teams[x.ru]?` · ${esc(S.teams[x.ru].name)} to the Last Chance`:''}</span></h3>${bh}</section>`;
     return `<section class="oqpath"><h3>${esc(x.n)}<span>${x.q.map(id=>esc((S.teams[id]||{}).name||'')).join(' and ')} qualified</span></h3><div class="panel"><div class="oqb c${cols.length}">${cols.map(([h,a,b])=>`<div class="oqcol"><h5>${h}</h5><div class="oqgs">${x.games.slice(a,b).map(g=>game(x,g)).join('')}</div></div>`).join('')}</div></div></section>`};
   // Top performers over all of the region's qualifier matches (4+ maps).
   const agg={};for(const x of R.paths){const E=x.ev&&S.events[x.ev];if(!E)continue;for(const [id,o] of Object.entries(eventStats(E))){const t=agg[id]=agg[id]||{t:o.t,st:{m:0,k:0,d:0,a:0,r:0,as:0,dm:0,ka:0,fk:0,fd:0,hs:0,cw:0,cn:0,mx:0,g:{}}};t.t=o.t;for(const k in o.st)if(k==='g'){for(const a in o.st.g)t.st.g[a]=(t.st.g[a]||0)+o.st.g[a]}else if(k==='mx')t.st.mx=Math.max(t.st.mx,o.st.mx);else t.st[k]+=o.st[k]}}
   const lead=Object.entries(agg).map(([id,o])=>{const p=S.players[id];return p?{id,p,t:o.t,s:pstat({...p,st:o.st})}:null}).filter(x=>x&&x.s.m>=4&&x.s.rt!=null).sort((a,b)=>b.s.rt-a.s.rt).slice(0,10);
   const lt=lead.length?`<h3 class="mlbl" style="margin-top:20px">Top performers</h3><div class="mteam"><div class="scroll"><table class="mtab oqlead"><thead><tr><th class="pc">Player</th><th>Team</th><th class="n">Maps</th><th class="n">R</th><th class="n">ACS</th><th class="n">K:D</th><th class="n">KAST</th><th class="n">ADR</th></tr></thead><tbody>${lead.map(x=>`<tr><td class="pc">${pLink(x.id,`<span class="mpn">${pfl(x.p)}<b>${esc(x.p.name)}</b></span>`)}</td><td>${S.teams[x.t]?tLink(x.t,`<span class="mpn">${mini(x.t)}<b>${esc(S.teams[x.t].short)}</b></span>`):'–'}</td><td class="n">${x.s.m}</td><td class="n"><span class="cb rt" style="${heat(x.s.rt,...SRNG.rt)}">${x.s.rt.toFixed(2)}</span></td><td class="n">${Math.round(x.s.acs)}</td><td class="n">${x.s.kd.toFixed(2)}</td><td class="n">${Math.round(x.s.kast)}%</td><td class="n">${x.s.adr.toFixed(1)}</td></tr>`).join('')}</tbody></table></div></div>`:'';
   const pk=(R.pick||[]).map(([id,old])=>`${esc(old)} → ${tLink(id,esc((S.teams[id]||{}).name||''))}`).join(', ');
-  return `${back}<div class="shead"><div><h2 style="margin:0">${esc(REG[reg])} open qualifiers</h2><p class="note" style="margin:2px 0 0">${esc(evn)} ${esc(y)} · Bo3 single elimination · ${R.q.length} spots · click a match for its stats</p></div></div>
+  return `${back}<div class="shead"><div><h2 style="margin:0">${esc(REG[reg])} open qualifiers</h2><p class="note" style="margin:2px 0 0">${esc(evn)} ${esc(y)} · double elimination, Last Chance round robin · ${R.q.length} spots · click a match for its stats</p></div></div>
   ${pk?`<p class="note">Picked up by an org after qualifying: ${pk}.</p>`:''}${R.paths.map(path).join('')}${lt}`}
 function oqHtml(ev){const R=ev.oq&&S.oqr&&S.oqr[ev.oq]&&S.oqr[ev.oq][ev.reg];if(!R)return'';const open=OQX.has(ev.id);
   const nm=id=>{const T=S.teams[id];return T?`${mini(id)}<span>${tLink(id,esc(T.name))}${T.chal&&!T.chal.org?' <i class="oqmx">mix</i>':''}</span>`:'?'};
-  const card=x=>{const n=x.games.length,lab=i=>i===n-1?'Final':n===7&&i<4?'Quarterfinal':'Semifinal';
+  const card=x=>{const bh=oqBracket(x);if(bh)return `<div class="oqpath oqwide"><h4 class="oqh">${esc(x.n)}<span>${x.q.map(id=>esc((S.teams[id]||{}).short||'')).join(' · ')} qualified</span></h4>${bh}</div>`;const n=x.games.length,lab=i=>i===n-1?'Final':n===7&&i<4?'Quarterfinal':'Semifinal';
     return `<div class="oqc"><h4>${esc(x.n)}<span>${x.q.map(id=>esc((S.teams[id]||{}).short||'')).join(' · ')} qualified</span></h4>${x.games.map(([a,b,sa,sb,mk],i)=>`<div class="oqg ${oqLink(x,mk)?'oqk':''}"${oqLink(x,mk)}><small>${lab(i)}</small><div class="oqt ${sa>sb?'w':''}">${nm(a)}<b>${sa}</b></div><div class="oqt ${sb>sa?'w':''}">${nm(b)}<b>${sb}</b></div></div>`).join('')}</div>`};
   const pk=(R.pick||[]).map(([id,old])=>`${esc(old)} → ${esc((S.teams[id]||{}).name||'')}`).join(', ');
   return `<div class="bwrap oqw"><div class="bsec"><h3><button type="button" class="oqtog" data-act="oqtog" data-ev="${esc(ev.id)}" aria-expanded="${open}">Open qualifiers<span class="note" style="margin-left:8px;font-weight:400">${R.q.map(id=>esc((S.teams[id]||{}).name||'')).join(', ')}</span><span aria-hidden="true">${open?'▾':'▸'}</span></button></h3>
-  ${open?`${pk?`<p class="note">Picked up by an org after qualifying: ${pk}.</p>`:''}<div class="oqp">${R.paths.map(card).join('')}</div>`:''}</div></div>`}
+  ${open?`${pk?`<p class="note">Picked up by an org after qualifying: ${pk}.</p>`:''}<div class="oqp ${R.paths.some(x=>oqBracket(x))?'oqpw':''}">${R.paths.map(card).join('')}</div>`:''}</div></div>`}
 // Group matches (Stage 1/2 Cup round robins): a collapsed "Show matches" list, played and upcoming, grouped by week.
 // Played matches open their stats; upcoming ones open the match preview. Open/closed is remembered for the visit.
 const RRX=new Set();
@@ -4637,7 +4662,7 @@ function amLoad(){AMW=JSON.parse(JSON.stringify(ARCH[AMM]||[]))}
 function amRead(){if(!AMW)return;AMW.forEach((x,i)=>{for(let j=0;j<5;j++){const el=$('am_s_'+i+'_'+j);if(el)x.sl[j]=el.value}const w=$('am_w_'+i);if(w)x.s=Math.round(+w.value)||0;const n=$('am_n_'+i);if(n)x.n=n.value.slice(0,32)})}
 // Admin > Challenger orgs: the pool of orgs that can enter each region's open qualifiers. Saved to BASEROS.chal per region.
 let ACR='AM',ACW=null,ACWR=null;
-const acPaths=reg=>OQP[reg].filter(P=>P[0]!=='LCQ').map(P=>P[0]);
+const acPaths=reg=>OQP[reg].filter(P=>P[0]!=='LCQ'&&P[0]!=='LATAM').map(P=>P[0]);
 // The main colour of a logo: the most common saturated hue (24 hue buckets), brightened or darkened into a usable range. Near-black (like the T1 teams with white logos) if the logo has no colour.
 function logoColor(cv){try{const n=64,c=document.createElement('canvas');c.width=c.height=n;c.getContext('2d').drawImage(cv,0,0,n,n);const d=c.getContext('2d').getImageData(0,0,n,n).data,B={};let tot=0;
   for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;tot++;const r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),v=mx,s=mx?(mx-mn)/mx:0;if(s<.28||v<.2)continue;
@@ -4651,15 +4676,24 @@ function logoCheck(cv){try{const n=64,c=document.createElement('canvas');c.width
   const rl=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4},bg=.2126*rl(28)+.7152*rl(28)+.0722*rl(31);let tot=0,sum=0,ok=0;
   for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;tot++;sum+=(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/255;const L=.2126*rl(d[i])+.7152*rl(d[i+1])+.0722*rl(d[i+2]);if((Math.max(L,bg)+.05)/(Math.min(L,bg)+.05)>=2.2)ok++}
   if(!tot)return'';return sum/tot<.16?'dk':''}catch(e){return''}}
-function acLoad(){ACW=chalPool(ACR).map(o=>[o[0],o[1]||'',o[2]||chalCol(o[0]),o[3]||acPaths(ACR)[0],o[4]===0?0:1,o[5]||'',Array.isArray(o[6])?o[6].map(String):[],o[7]||'']);ACWR=ACR}
+function acLoad(){ACW=chalPool(ACR).map(o=>[o[0],o[1]||'',o[2]||chalCol(o[0]),(o[3]==='LATAM'?latOf(o[0]):o[3])||acPaths(ACR)[0],o[4]===0?0:1,o[5]||'',Array.isArray(o[6])?o[6].map(String):[],o[7]||'']);ACWR=ACR}
 // A pool row as saved: [name, tag, colour, path], then 0 for an unsigned mix, an uploaded logo and the vlr roster (player ids) only when set.
 function acOut(o){const a=[o[0],o[1],o[2],o[3],o[4]?1:0,o[5]||'',(o[6]||[]).slice(0,7),o[5]&&o[7]||''];while(a.length>4&&(a[a.length-1]===''||Array.isArray(a[a.length-1])&&!a[a.length-1].length||a.length===5&&a[4]===1))a.pop();return a}
 // Admin > Challenger orgs > Import from vlr: reads a vlr.gg team page through the site's API (name, tag, country, logo, players).
 let ACIMSG='';const regOfFlag=fl=>{const c={};for(const f of FA)if(f.flag===fl)c[f.reg]=(c[f.reg]||0)+1;const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];return k||null};
+// A vlr logo (data URL) as the 128px PNG the pool stores, with its main colour and the dark-logo flag.
+const acLogoFrom=src=>new Promise(res=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;const k=Math.min(128/im.width,128/im.height),w=im.width*k,h=im.height*k;c.getContext('2d').drawImage(im,(128-w)/2,(128-h)/2,w,h);res([c.toDataURL('image/png'),logoColor(c)||'',logoCheck(c)])};im.onerror=()=>res(['','','']);im.src=src});
+// Every org in this region's list without a logo: find it on vlr.gg by name and take its logo and colour.
+async function acFindLogos(){acRead();const L=ACW.filter(o=>!o[5]&&!CHLOGO[o[0]]);if(!L.length){ACIMSG='Every org in this region already has a logo.';render();return}
+  let got=0,none=[],i=0;for(const o of L){i++;ACIMSG=`Looking up logos on vlr.gg… ${i} of ${L.length}`;render();
+    try{const f=await fetch('/api/vlrfind?q='+encodeURIComponent(o[0]));const fj=await f.json().catch(()=>null);if(!f.ok||!fj||!fj.id)throw 0;
+      const r=await fetch('/api/vlrteam?id='+fj.id);const j=await r.json().catch(()=>null);if(!r.ok||!j||!j.logo)throw 0;
+      const [logo,col,lflag]=await acLogoFrom(j.logo);if(!logo)throw 0;o[5]=logo;o[7]=lflag;if(col)o[2]=col;got++}catch(e){none.push(o[0])}}
+  ACIMSG=location.hostname.endsWith('vercel.app')||location.hostname==='localhost'?`Found ${got} of ${L.length} logos.${none.length?` No vlr logo for ${none.slice(0,12).join(', ')}${none.length>12?' and '+(none.length-12)+' more':''}, so they keep the tag badge.`:''} Press Save orgs to keep them.`:'Finding logos on vlr.gg only works on the website (vct-draft-manager.vercel.app).';render()}
 async function acImport(){const link=(($('acvlr')||{}).value||'').trim(),id=(link.match(/vlr\.gg\/team\/(\d{1,6})/)||link.match(/^(\d{1,6})$/)||[])[1];acRead();
   if(!id){ACIMSG='Paste a vlr.gg team link, like vlr.gg/team/10376/contra.';render();return}ACIMSG='Reading vlr.gg…';render();
   try{const r=await fetch('/api/vlrteam?id='+id);const j=await r.json().catch(()=>null);if(!r.ok||!j||!j.name)throw new Error(j&&j.error||'vlr.gg could not be read here.');
-    let logo='',col='',lflag='';if(j.logo){[logo,col,lflag]=await new Promise(res=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;const k=Math.min(128/im.width,128/im.height),w=im.width*k,h=im.height*k;c.getContext('2d').drawImage(im,(128-w)/2,(128-h)/2,w,h);res([c.toDataURL('image/png'),logoColor(c)||'',logoCheck(c)])};im.onerror=()=>res(['','','']);im.src=j.logo})}
+    let logo='',col='',lflag='';if(j.logo)[logo,col,lflag]=await acLogoFrom(j.logo);
     const fl=j.flag&&j.flag!=='un'?j.flag:(()=>{const c={};for(const p of j.players||[])if(p.flag&&p.flag!=='un')c[p.flag]=(c[p.flag]||0)+1;return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||''})();
     const reg=fl?regOfFlag(fl):null,sub=fl&&ACR!=='CN'?subOfFlag(ACR,fl):null,P=acPaths(ACR),path=P.includes(sub)?sub:P[0];
     const tag=String(j.tag||j.name).replace(/[^\p{L}\p{N}]/gu,'').toUpperCase().slice(0,5)||'NEW',vids=(j.players||[]).map(p=>String(p.vid)).slice(0,7);
@@ -4685,7 +4719,7 @@ function acView(){if(!ACW||ACWR!==ACR)acLoad();const P=acPaths(ACR),pn=k=>(OQP[A
     <span class="badge">${custom?'Admin pool':'Default pool'}</span>${dirty?'<span class="badge r">Unsaved changes</span>':''}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button data-act="acadd">Add org</button><button data-act="acdef" ${isDef?'disabled':''}>Back to defaults</button><button class="pri" data-act="acsave" ${dirty?'':'disabled'}>Save orgs</button></div></div>
     <p class="note" style="margin:10px 0 4px">Before every Kickoff and Cup, each qualifier path is simmed with 8 teams: challenger teams from earlier splits, then new orgs from this pool (about 3 in 4 new entries), then unsigned mixes of the best free agents left in that path's countries. Salaried orgs pay their players and keep their roster between splits. An unsigned mix that qualifies is usually picked up by an unused salaried org from this pool. Changes apply to the next qualifier in every save. Upload a logo to replace the built-in one or the tag badge; it shows everywhere once you save, and the org's colour is taken from it (you can still change the colour by hand).</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin:4px 0 6px"><input id="acvlr" placeholder="vlr.gg team link, e.g. vlr.gg/team/10376/contra" style="width:380px;max-width:100%;min-height:38px;height:38px;font-size:13px"><button data-act="acimp">Import team from vlr</button></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin:4px 0 6px"><input id="acvlr" placeholder="vlr.gg team link, e.g. vlr.gg/team/10376/contra" style="width:380px;max-width:100%;min-height:38px;height:38px;font-size:13px"><button data-act="acimp">Import team from vlr</button><button data-act="aclogos" title="Search vlr.gg by name for every org here that has no logo">Find missing logos</button></div>
     <p class="note" style="margin:0 0 6px">Import adds the org to this region with its name, tag, logo, colour and qualifier path (from its country), plus its vlr roster: those players are signed first whenever the org enters a qualifier, if they're free agents. Importing an org that's already listed updates it.</p>${ACIMSG?`<div class="banner" style="margin:6px 0">${esc(ACIMSG)}</div>`:''}
     <p class="note" style="margin:0 0 10px">${ACW.length} orgs · ${per}</p>
     <div class="tblw"><table class="actab aced"><thead><tr><th></th><th>Org</th><th>Tag</th><th>Colour</th><th>Qualifier</th><th>Pays players</th><th>Logo</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>${live}`}
@@ -5030,6 +5064,7 @@ app.addEventListener('click',e=>{
     edSave('',null,fn).then(()=>{metaApply();SRW=null;AMW=null;render()});return}
   if(a==='acadd'){acRead();ACW.push(['New org','NEW',CHCOLS[ACW.length%CHCOLS.length],acPaths(ACR)[0],1,'',[]]);render();return}
   if(a==='acimp'){acImport();return}
+  if(a==='aclogos'){acFindLogos();return}
   if(a==='acrosx'){acRead();ACW[+d.i][6]=[];render();return}
   if(a==='aclogox'){acRead();ACW[+d.i][5]='';ACW[+d.i][7]='';render();return}
   if(a==='acdel'){acRead();ACW.splice(+d.i,1);render();return}
