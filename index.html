@@ -930,7 +930,7 @@ function chalNeeds(T){const want={Duelist:1,Initiator:1,Controller:1,Sentinel:1}
   for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.role==='Flex'){flex++;continue}if(want[p.role]>0)want[p.role]--}
   let open=Object.values(want).reduce((x,v)=>x+v,0)-flex;return{want,flex,open}}
 const chalPick=(T,L,r)=>{let ok=L.filter(f=>chalCan(T,f));if(!ok.length)return null;if(T.chal.org){const room=chalRoom(T),slots=Math.max(1,5-T.players.length),fit=ok.filter(f=>chalSal(f)<=room-(slots-1)*MINSAL);ok=fit.length?fit:ok.filter(f=>chalSal(f)<=MINSAL)}if(!ok.length)return null;const N=chalNeeds(T);
-  const best=fo(ok[0]),fit=ok.filter(f=>(f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0)&&fo(f)>=best-6);const pool=fit.length?fit:ok;
+  const best=fo(ok[0]),fit=ok.filter(f=>(f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0)&&fo(f)>=best-6);const nd=T.players.filter(id=>(S.players[id]||{}).role==='Duelist').length,ok2=ok.filter(f=>!(f.role==='Duelist'&&nd>=2)),pool=fit.length?fit:ok2.length?ok2:ok;
   const f=pool[Math.floor(r()*r()*Math.min(pool.length,4))];L.splice(L.indexOf(f),1);return f};
 // Qualifier teams sign from their own sub-region, plus up to CHOUT players from elsewhere in the region (Belle, Dec 22):
 // a Türkiye team can take a couple of good unsigned Europeans rather than a 40-rated local.
