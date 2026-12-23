@@ -941,9 +941,11 @@ function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.in
   const pool=chalPool(reg).filter(o=>(o[3]==='LATAM'?latOf(o[0]):o[3])===k||(reg==='CN'&&!o[3]));
   const act=CHV(reg).filter(T=>T.chal.p===k&&T.players.length&&!F.includes(T.id)&&!T.chal.fz);
   for(const T of act){chalUpgrade(T,k,r);chalFill(T,k,r)}
-  const used=new Set(Object.values(S.teams).map(T=>T.name.toLowerCase()));
+  // A pool team that broke up earlier (no players now) can come back; only teams with a roster are taken.
+  const used=new Set(Object.values(S.teams).filter(T=>T.players.length||!T.chal).map(T=>T.name.toLowerCase()));
   while(act.length+F.length+RU.length<8){const free=pool.filter(o=>!used.has(o[0].toLowerCase()));let T;
-    if(free.length&&r()<.75){const o=free[Math.floor(r()*free.length)];T=Object.values(S.teams).find(U=>U.chal&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0;chalPref(T,o)}
+    // Pool teams (Admin > Challenger orgs) enter first; random mixes only fill what the pool can't.
+    if(free.length){const o=free[Math.floor(r()*free.length)];T=Object.values(S.teams).find(U=>U.chal&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0;chalPref(T,o)}
     else{const L=faAvail(reg,k);const c=L[Math.floor(r()*Math.min(L.length,10))],cn=c?c.name:'Mix';let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',cn);if(used.has(nm.toLowerCase()))nm='Team '+cn+' '+(act.length+1);T=chalMake(reg,k,[nm,cn.slice(0,4)],false);T._mx=1}
     chalFill(T,k,r);
     // A mix is named after its best player once the roster is set (the name is picked before anyone signs).
