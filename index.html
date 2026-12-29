@@ -2067,16 +2067,31 @@ function newEvent(id,name,f,where,reg,seeds){
   build(ev,seeds);S.events[id]=ev;S.order.push(id);return ev;
 }
 function regionTeams(r){return PTV().filter(t=>t.reg===r)}
+// Parity (Belle, Dec 29): PAR2 turns on split momentum (a team clicks or doesn't for a whole split), bigger swings from
+// results, and fallout when a team badly misses expectations at an event.
+let PAR2=true;
 function strength(t,user){
   const st=t.starters.map(p=>S.players[p]);const avg=st.reduce((s,p)=>s+ovr(p)+(p.sf||0)*.4,0)/st.length;
-  return avg+t.form+t.chem+cbStr(t);
+  return avg+t.form+t.chem+cbStr(t)+(PAR2?(t.sm||0):0);
 }
+// Split momentum: rolled at the start of each split (Kickoff, Stage 1, Stage 2) and kept through that split and the
+// international event after it. Most teams land within ±3; about 1 in 6 is 3+ hot or cold. A team that badly missed
+// expectations at the last event carries a -1 into the roll (a team that over-delivered, +0.8).
+function rollMomentum(){if(!PAR2)return;for(const T of Object.values(S.teams)){T.sm=+clamp(gauss()*3+(T.smb||0),-6,6).toFixed(2);T.smb=0}}
+// After each stage: a team that finished well below where its roster said it would (a third of the field or 3+ places)
+// has problems inside the team: chemistry drops 30%, it carries -1 momentum into the next split, and an AI team is likely
+// to shake up the roster. A team that finished well above it gains confidence (+0.8 momentum next split).
+function eventFallout(){if(!PAR2)return;for(const ev of Object.values(S.events)){if(!ev||ev.ph!==S.phase||!ev.place||!ev.place.length||ev.oqp||ev.falloutDone)continue;ev.falloutDone=1;
+  const n=ev.place.length,exp=ev.place.slice().sort((a,b)=>teamOvr(S.teams[b])-teamOvr(S.teams[a])),gap=Math.max(3,Math.round(n/3));
+  ev.place.forEach((id,i)=>{const T=S.teams[id];if(!T||T.chal)return;const e=exp.indexOf(id);
+    if(i-e>=gap){T.chem=(T.chem||0)*.7;T.smb=-1.5;T.fallY=SYEAR()+'/'+ev.id;if(!isHuman(T.id)&&Math.random()<.6)try{aiUpgrade(T,1,2)}catch(x){}}
+    else if(e-i>=gap)T.smb=.8})}}
 // Progression: a snapshot of every player's overall and attributes at the start of each event and at season end.
 // Stored as [label, OVR, aim, hs, entry, firepower, utility, clutch, game sense], last 40 kept.
 const PGL=['KO','M1','S1','M2','S2','CH'];
 function progSnap(lbl){for(const p of Object.values(S.players)){if(p.ret||!p.ag)continue;const r=[lbl,dov(p),...ATTRS.map(([k])=>dat(p,k))];
   const g=p.pg||(p.pg=[]);if(g.length&&g[g.length-1][0]===lbl)g[g.length-1]=r;else g.push(r);if(g.length>40)g.splice(0,g.length-40)}}
-function startPhase(i){rzAll();chalSweep();
+function startPhase(i){rzAll();chalSweep();if(i===0||i===2||i===4)try{rollMomentum()}catch(e){}
   S.phase=i;try{applyLocs()}catch(e){}const P=PH[i];try{progSnap(PGL[i]+" '"+String(SYEAR()).slice(2))}catch(e){}
   if(P.kind==='reg'){
     for(const r of RK){
@@ -3385,6 +3400,7 @@ function nextSeason(){
 function nextPhase(){
   if(S.phase===2)try{midRisers()}catch(e){console.error(e)}
   // off-week development for AI teams
+  try{eventFallout()}catch(e){console.error(e)}
   if(S.phase<PH.length-1){aiMidseason();aiSeasonTrades();aiTrimAll();aiOffers()}growAcademies();
   // News for the stage that just ended, including the moves teams made after it.
   try{newsScan()}catch(e){console.error(e)}
@@ -3451,11 +3467,11 @@ function series(a,b,bo,isU,veto){
   while(x<need&&y<need){
     const map=V.maps[maps.length];const ca=getComp(A,map),cb=getComp(B,map);
     const pk=(V.steps||[]).find(q=>q.map===map&&q.act==='pick'),ma=A.maps[map]+compInfo(A,map,ca).s+(pk&&pk.t===A.id?.8*cbl(A,'ve'):0),mb=B.maps[map]+compInfo(B,map,cb).s+(pk&&pk.t===B.id?.8*cbl(B,'ve'):0);
-    const mp=playMap(A,B,sa+ma+gauss()*3.2,sb+mb+gauss()*3.2,true,map,ca,cb);maps.push(mp);
+    const mn=PAR2?4.5:3.2,mp=playMap(A,B,sa+ma+gauss()*mn,sb+mb+gauss()*mn,true,map,ca,cb);maps.push(mp);
     if(mp.a>mp.b)x++;else y++;
   }
   const w=x>y?a:b,l=x>y?b:a;
-  S.teams[w].form=clamp(S.teams[w].form*.8+.3,-1.5,1.5);S.teams[l].form=clamp(S.teams[l].form*.8-.3,-1.5,1.5);
+  {const fs=PAR2?.4:.3,fc=PAR2?2:1.5;S.teams[w].form=clamp(S.teams[w].form*.8+fs,-fc,fc);S.teams[l].form=clamp(S.teams[l].form*.8-fs,-fc,fc)}
   const res={w,l,sc:[x,y],maps};res.veto=V.steps;return res;
 }
 // New agents (camp or in-season training) carry no penalty, just a random swing that fades over ~2 matches (AGN maps).
