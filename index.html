@@ -2333,6 +2333,11 @@ function beginOffseason(){
   if(S.off||!S.over)return;try{seasonAwards()}catch(e){console.error(e)}const dev=[],did=[];rollBudgets();
   if(!S.cvRef)S.cvRef=S.cv;S.cv=S.cvRef;const rets=retirePlayers(),qret=retireQualifiers();
   const qPar=qParFit(),TW=teamSuccess();
+  // Team luck (Belle, Dec 29): how far a team's starters as a whole played above or below their expected ratings this season.
+  // Each player is graded with his teammates' share of that taken out, so a hot or cold split for the team doesn't make or
+  // break his development; his own play does. Team results are still rewarded through the team-success bonus.
+  const TL={};for(const T of PTV())for(const id of T.starters){const q=S.players[id];if(!q||!q.st||!(q.st.m>=8))continue;const r=pstat(q).rt;if(r==null)continue;const L=TL[T.id]=TL[T.id]||{s:0,n:0,v:{}};const dv=r-parRt(dov(q));L.s+=dv;L.n++;L.v[id]=dv}
+  const luck=p=>{const L=p.team&&TL[p.team];if(!L)return 0;const own=L.v[p.id];const n=L.n-(own!=null?1:0);return n>0?(L.s-(own||0))/n:0};
   for(const p of Object.values(S.players)){initMeta(p);if(p.ret||!p.team&&p.fa&&!p.acad&&!p.t1&&!(p.qs&&p.qs.m>=6))continue;
     const o=ovr(p),od=dov(p),st=p.st&&p.st.m?pstat(p):null,aa=DAGE(p.age),xr=parRt(od),pf=st&&st.m>=8&&st.rt!=null?clamp((st.rt-xr)*15,-3,3):0;
     const t1=!!(st&&st.m>=8&&st.rt!=null),qs=!t1&&p.qs&&p.qs.m>=6?pstat({...p,st:p.qs}):null,mW=t1?st.m:qs&&qs.rt!=null?qs.m*QW.m:0;
@@ -2341,7 +2346,7 @@ function beginOffseason(){
     const dp0=p.dp;
     // This season's stats move the odds first: every 0.01 of rating above or below 1.00 (8+ maps) shifts the boom chance by
     // about 0.6 points (up to ±15), mostly at the expense of (or in favour of) the bust chance. The new odds stick.
-    const dt=p.sr||'avg',rt=t1?st.rt:qs&&qs.rt!=null?xr+clamp(qs.rt-qPar(od),-.3,.3)*QW.rt:null,gap=Math.max(0,p.dp-od);
+    const dt=p.sr||'avg',rt=t1?st.rt-luck(p):qs&&qs.rt!=null?xr+clamp(qs.rt-qPar(od),-.3,.3)*QW.rt:null,gap=Math.max(0,p.dp-od);
     // Repeated good seasons raise potential, up to age 26: +1 for a season 0.08+ above his expected rating, +2 if the season before was good too.
     // A season below that (or without 8 maps) resets the streak.
     if(t1&&rt>=xr+.06){p.gs=(p.gs||0)+1;if(p.age<=26)p.dp=Math.min(99,Math.max(p.dp,od)+(p.gs>=2?2:1))}else p.gs=0;
