@@ -1008,7 +1008,8 @@ function chalUp1(T,path,r){if(!T.chal.org||T.players.length<5)return;const ps=T.
 const LATS=new Set(['EL LEGADO','University War','ARG.MIX','9z Globant']);const latOf=nm=>LATS.has(nm)?'LATAMS':'LATAMN';
 function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.includes(id));for(const T of CHV(reg))if(T.chal.p==='LATAM')T.chal.p=latOf(T.name);
   const pool=chalPool(reg).filter(o=>(o[3]==='LATAM'?latOf(o[0]):o[3])===k||(reg==='CN'&&!o[3]));
-  const act=CHV(reg).filter(T=>T.chal.p===k&&T.players.length&&!F.includes(T.id)&&!T.chal.fz);
+  // A salaried org always enters its path's qualifier, even if its roster emptied out (contracts ended): it signs a new one.
+  const act=CHV(reg).filter(T=>T.chal.p===k&&(T.players.length||T.chal.org)&&!F.includes(T.id)&&!T.chal.fz);
   for(const T of act){chalResign(T,r);chalUpgrade(T,k,r);chalFill(T,k,r)}
   // A pool team that broke up earlier (no players now) can come back; only teams with a roster are taken.
   const used=new Set(Object.values(S.teams).filter(T=>T.players.length||!T.chal).map(T=>T.name.toLowerCase()));
