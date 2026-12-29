@@ -845,15 +845,20 @@ const chalTag=o=>String(o[1]||o[0]).replace(/[^\p{L}\p{N}]/gu,'').toUpperCase().
 // Salaried qualifier orgs (Belle, Dec 22) run like tier 1 teams on a smaller income: players cost the same as in tier 1,
 // contracts run 1-2 years, and the org's bank gets T2ALLOW a year plus whatever prize money it wins in the qualifiers and
 // in tier 1 events. Unspent money carries over, the same rule as tier 1.
-const T2ALLOW=350000,T2BANK0=800000;
+// T2 orgs use the tier 1 money system (Belle, Dec 29): the same payroll (players, coach), luxury tax and rollover, with
+// half the starting bank and half the yearly allowance, and no sponsor money. Prize money is paid the same way.
+const T2ALLOW=500000,T2BANK0=750000;
 // Org cap (Belle, Dec 29): each region keeps 8 salaried tier 2 orgs, split by qualifier path. Other qualifier entrants are
 // unsigned mixes that break up once their qualifier is over. A new org only forms when a slot opens (an org folds).
 const ORGQ={AM:{NA:3,BR:2,LATAMN:2,LATAMS:1},EM:{EU:4,MENA:2,TR:2},PA:{KR:2,JP:2,SEA:4},CN:{TH:4,VCNT:4}};
 const orgsOn=(reg,path)=>CHV(reg).filter(T=>T.chal.org&&T.chal.p===path);
 const orgOpen=(reg,path,T)=>orgsOn(reg,path).filter(U=>U!==T).length<((ORGQ[reg]||{})[path]??2);
 // Folds the extra orgs on a path, weakest first (a qualified org is kept): their players become free agents.
-function orgTrim(){for(const r of RK)for(const path in (ORGQ[r]||{})){const L=orgsOn(r,path).sort((a,b)=>(b.chal.q?1:0)-(a.chal.q?1:0)||chalStr(b)-chalStr(a)||budget(b)-budget(a));
-  for(const T of L.slice(ORGQ[r][path])){chalRelease(T);T.chal.org=false;T.chal.gone=true;T.chal.q=false}}}
+// A new org that picked up a qualified mix is safe through the end of the next season (Belle, Dec 29), so the path can run
+// over its cap for a while; once its grace runs out it has to be better than the weakest org there to stay.
+const orgSafe=T=>!!(T.chal.q||(T.chal.nw!=null&&T.chal.nw>=SYEAR()-1));
+function orgTrim(){for(const r of RK)for(const path in (ORGQ[r]||{})){const L=orgsOn(r,path).sort((a,b)=>(orgSafe(b)?1:0)-(orgSafe(a)?1:0)||chalStr(b)-chalStr(a)||budget(b)-budget(a));
+  for(const T of L.slice(ORGQ[r][path]))if(!orgSafe(T)){chalRelease(T);T.chal.org=false;T.chal.gone=true;T.chal.q=false}}}
 // T2 orgs bid in offseason free agency like tier 1 teams, with their own bank. A player takes a tier 2 offer only when it
 // beats tier 1 offers by about this many points of interest (about 6% more pay).
 const T2PEN=6;
@@ -861,8 +866,8 @@ const T2B=()=>CHV().filter(T=>T.chal.org);
 // Unsigned players take qualifier deals at 60% of a tier 1 salary: playing beats sitting out (Belle, Dec 22).
 const chalSal=p=>Math.max(MINSAL,Math.round(salFor(eovr(p))*.6/5000)*5000);
 const chalPay=T=>T.players.reduce((x,id)=>{const c=(S.players[id]||{}).con;return x+(c&&c.yrs>0?c.sal||0:0)},0);
-const chalRoom=T=>T.chal&&T.chal.org?Math.min((T.bank==null?(T.bank=T2BANK0):T.bank)-chalPay(T),SALCAP-chalPay(T)):1e12;
-const chalLeft=T=>(T.bank==null?(T.bank=T2BANK0):T.bank)-chalPay(T);
+const chalRoom=T=>T.chal&&T.chal.org?capRoom(T):1e12;
+const chalLeft=T=>budget(T)-payroll(T);
 // A player on a challenger roster: free for partner teams to sign, but not for another challenger team.
 const chalOwn=v=>{const p=S.players[faId(v)];return!!(p&&p.team&&S.teams[p.team]&&S.teams[p.team].chal)};
 function chalId(name){const b='c_'+(String(name).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'').slice(0,14)||'team');let id=b,i=2;while(S.teams[id])id=b+i++;return id}
@@ -908,7 +913,7 @@ function oq27Pick(){if(S.oq27p||SYEAR()!==2027||!S.oqr||!S.oqr['2027:kick'])retu
 // name. Returns the id of the team that now holds the roster.
 function chalPickup(T,o){const nm=String(o[0]).slice(0,32);const U=Object.values(S.teams).find(x=>x.chal&&x.id!==T.id&&x.name.toLowerCase()===nm.toLowerCase()&&!x.players.length);
   // No team for that org yet: it's created, so the mix keeps its own name in the qualifier results.
-  const V=U||chalMake(T.reg,T.chal.p,o,true);if(!U){V.chal.since=SYEAR()}
+  const V=U||chalMake(T.reg,T.chal.p,o,true);if(!U){V.chal.since=SYEAR()}V.chal.nw=SYEAR();
   return chalMoveTo(T,V)}
 function chalMoveTo(T,U){
   for(const pid of T.players){const p=S.players[pid];if(!p)continue;p.team=U.id;p.con={sal:chalSal(p),yrs:1};const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}(p.hist=p.hist||[]).push([U.id,hiL(),null,hiY()])}
@@ -1042,9 +1047,9 @@ function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr
     else if(L.length===2){const ev=oqEvent(key,reg,'LCQ',lcq[1],'fin',L),pri={};for(const id of F)pri[id]=2;oqPlayEv(ev,pri,r);const g=ev.m.gf.res;res.push({k:'LCQ',n:lcq[1],ev:ev.id,teams:L,games:oqGames(ev),q:[g.w]});q.push(g.w)}
     else if(L.length===1){res.push({k:'LCQ',n:lcq[1],teams:L,games:[],q:[L[0]]});q.push(L[0])}}
   for(const T of CHV(reg))delete T.chal.fz;
-  // Unsigned mixes that qualify usually get picked up by a salaried org from the pool before the event.
+  // Unsigned mixes that qualify always get picked up by a new salaried org from the pool before the event.
   for(const T of CHV(reg))if(T.chal.org)for(const pid of T.players){const p=S.players[pid];if(p&&!p.trial&&!(p.con&&p.con.sal))p.con={sal:chalSal(p),yrs:1}}
-  const pick=[];for(const id of q){const T=S.teams[id];T.chal.q=true;T.chal.miss=0;if(T.chal.org||(!Object.keys(force).length&&r()>=.85))continue;const used=new Set(Object.values(S.teams).filter(U=>U.players.length).map(U=>U.name.toLowerCase()));let free=orgOpen(reg,T.chal.p)?chalPool(reg).filter(o=>o[4]!==0&&!used.has(o[0].toLowerCase())):[];
+  const pick=[];for(const id of q){const T=S.teams[id];T.chal.q=true;T.chal.miss=0;if(T.chal.org)continue;const used=new Set(Object.values(S.teams).filter(U=>U.players.length).map(U=>U.name.toLowerCase()));let free=chalPool(reg).filter(o=>o[4]!==0&&!used.has(o[0].toLowerCase()));
     // Every salaried org already has a roster (orgs keep theirs on contracts now): an org that didn't qualify buys the
     // qualified roster instead and releases its own, the way orgs swap rosters in real life. Weakest org first.
     if(!free.length){const B=CHV(reg).filter(U=>U.chal.org&&U.chal.p===T.chal.p&&U.players.length&&!q.includes(U.id)&&!U.chal.q).sort((a,b)=>chalStr(a)-chalStr(b))[0];const o=B&&(chalPool(reg).find(x=>x[0].toLowerCase()===B.name.toLowerCase()));if(o){chalRelease(B);free=[o]}}
@@ -1559,14 +1564,14 @@ const spentOf=T=>S.locked&&T.spent!=null?T.spent:payroll(T);
 const SALCAP=1700000;
 // Luxury tax (Belle, Dec 29) replaces the hard cap for main rosters: salary above TAXLINE costs an extra 50% (TAXR) on top,
 // paid out of the budget like the salaries. A team can spend what it has, but every dollar over the line costs $1.50.
-// SALCAP stays only as the limit for qualifier orgs.
+// SALCAP is no longer used: tier 2 orgs pay the luxury tax like tier 1 (Belle, Dec 29).
 const TAXLINE=1500000,TAXR=.5,taxOn=pp=>TAXR*Math.max(0,pp-TAXLINE),taxOf=T=>taxOn(plPay(T));
 const plPay=T=>T.players.reduce((x,id)=>{const c=(S.players[id]||{}).con;return x+(c&&c.yrs>0?c.sal||0:0)},0);
-const moneyRoom=T=>T.chal?chalRoom(T):budget(T)-spentOf(T);
-const addCost=(T,add,rem=0)=>{if(T.chal)return add-rem;const pp=plPay(T);return add-rem+taxOn(pp-rem+add)-taxOn(pp)};
+const moneyRoom=T=>budget(T)-spentOf(T);
+const addCost=(T,add,rem=0)=>{const pp=plPay(T);return add-rem+taxOn(pp-rem+add)-taxOn(pp)};
 const salOK=(T,add,rem=0)=>addCost(T,add,rem)<=moneyRoom(T);
 // The most salary a team can add with the money it has, counting the tax on any part above the line.
-const capRoom=T=>{if(T.chal)return chalRoom(T);const m=moneyRoom(T),pp=plPay(T);if(m<=0)return m;const below=Math.max(0,TAXLINE-pp);return m<=below?m:below+(m-below)/(1+TAXR)};
+const capRoom=T=>{const m=moneyRoom(T),pp=plPay(T);if(m<=0)return m;const below=Math.max(0,TAXLINE-pp);return m<=below?m:below+(m-below)/(1+TAXR)};
 const charge=(T,v)=>{if(S.locked)T.spent=(T.spent??payroll(T))+v};
 function lockBudgets(){if(S.locked)return;for(const T of PTV())T.spent=payroll(T);S.locked=true}
 // End of season: unspent money rolls into next season's budget on top of the new allowance.
