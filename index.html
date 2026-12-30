@@ -863,6 +863,10 @@ function orgTrim(){for(const r of RK)for(const path in (ORGQ[r]||{})){const L=or
 // T2 orgs bid in offseason free agency like tier 1 teams, with their own bank. A player takes a tier 2 offer only when it
 // beats tier 1 offers by about this many points of interest (about 6% more pay).
 const T2PEN=6;
+// Stars want the big stage (Belle, Dec 29): above 78 OVR each point adds 2 more to the tier 2 discount, so a 90 needs about
+// 30% more pay from a tier 2 org than from a partner team.
+const t2Pen=o=>T2PEN+Math.max(0,dovN(o)-78)*2;
+// Tier 2 banks can't snowball (Belle, Dec 29): at most one year's allowance of unspent money carries into the next season.
 const T2B=()=>CHV().filter(T=>T.chal.org);
 // Unsigned players take qualifier deals at 60% of a tier 1 salary: playing beats sitting out (Belle, Dec 22).
 const chalSal=p=>Math.max(MINSAL,Math.round(salFor(eovr(p))*.6/5000)*5000);
@@ -934,7 +938,7 @@ function chalSeasonEnd(){try{orgTrim()}catch(e){console.error(e)}for(const T of 
   if(!T.chal.org){T.chal.q=false;for(const id of T.players.slice())chalLeave(id);continue}
   // Salaried orgs: contracts already ticked down with everyone else's; expiring players become free agents (the org may re-sign some before Kickoff).
   // The bank rolls over like tier 1: what's left after salaries, plus the yearly allowance.
-  const left=chalLeft(T);T.chal.lastPrize=T.prizeY||0;T.prizeY=0;T.bank=Math.max(T2ALLOW*.5,left+T2ALLOW);
+  const left=chalLeft(T);T.chal.lastPrize=T.prizeY||0;T.prizeY=0;T.bank=Math.max(T2ALLOW*.5,Math.min(left,T2ALLOW)+T2ALLOW);
   for(const id of T.players.slice()){const p=S.players[id];if(!p)continue;if(!(p.con&&p.con.yrs>0))chalLeave(id)}}}
 function chalResign(T,r){const ex=T.chal.ex||[];T.chal.ex=[];if(SYEAR()<=2027)return;for(const id of ex){if(T.players.length>=5)break;const p=S.players[id];if(!p||p.team||p.ret||r()<.5)continue;const f=FAMAP.get(String(p.vid||''));if(f&&(faTeam(f.vid)||chalOwn(f.vid)))continue;if(f&&chalSal(p)<=chalRoom(T)){chalSign(T,f);continue}}}
 function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.trial){delete S.players[id];continue}p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}T.players=[];T.starters=[]}
@@ -3241,7 +3245,7 @@ function fwAI(){const F=S.fw;if(!fwOpen()||!FA.length)return[];
   if(!F.ai)F.ai=aiBids().concat(aiRaises()).filter(b=>!(b.t&&F.bids[b.key]&&F.bids[b.key].t===b.t));return F.ai}
 // How much a player likes an offer: the pay against his asking price, a spot in that team's top 5, the team's strength and the years.
 // A small fixed lean per team (the same every time) breaks ties. Shown to you as interest from 0 to 100.
-function fwScore(T,c,b){if(b.ac)return -1000;const g=fwGain(T,c);return b.sal/c.ask*100-(T.chal?T2PEN:0)+(g>0?4+Math.min(6,g*1.5):0)+(teamOvr(T)-80)*.15+(b.yrs||1)*.4+seeded('fws'+c.key+T.id)()*2}
+function fwScore(T,c,b){if(b.ac)return -1000;const g=fwGain(T,c);return b.sal/c.ask*100-(T.chal?t2Pen(c.o):0)+(g>0?4+Math.min(6,g*1.5):0)+(teamOvr(T)-80)*.15+(b.yrs||1)*.4+seeded('fws'+c.key+T.id)()*2}
 // Interest: how good the deal is on its own, minus how far it trails the best offer. Only a standout deal reads near 100.
 const fwInt=(sc,best)=>sc<-500?5:clamp(Math.round(Math.min((sc-70)*1.25,100-(best-sc)*2.5)),1,100);
 // Is an offer still possible (budget, imports, roster room)? Returns the player a full AI team would cut, or null if it can't sign him.
@@ -3403,7 +3407,7 @@ function lateSign(){let n=0;for(const p of proFAs().sort((a,b)=>dov(b)-dov(a))){
     if((T.players.length>=ROSTERMAX||room<sal0*.6)&&!drop)continue;if(drop&&o-(imp?2:0)-drop.o<3)continue;if(drop)room+=((S.players[drop.id].con||{}).sal||0);
     const sal=Math.min(sal0,Math.floor(room/5000)*5000);if(sal<MINSAL)continue;
     const g=coreBest((drop?core.filter(x=>x.id!==drop.id):core).concat({o:o-(imp?2:0),r:p.role,ag:p.ag})).v-base;if(g<=0)continue;
-    const v=g-(T.chal?1.5:0);if(!best||v>best.v)best={T,g,v,drop,sal}}
+    const v=g-(T.chal?1.5+Math.max(0,dovN(o)-78)*.5:0);if(!best||v>best.v)best={T,g,v,drop,sal}}
   if(!best)continue;if(best.drop){const w=S.players[best.drop.id];releaseAny(best.T.id,w.id);logMove(best.T.id,'rel',w.name,null,null,w.id)}
   if(signCand(best.T.id,{key:'p:'+p.id,o,r:p.role,ag:p.ag,pid:p.id},best.sal,1+Math.floor(Math.random()*3)))n++}return n}
 function finishOffseason(auto){
