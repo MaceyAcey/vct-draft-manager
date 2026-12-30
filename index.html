@@ -1354,6 +1354,9 @@ const dP=v=>cvI((typeof S!=='undefined'&&S&&S.pcv)||PCV0,v);
 const dov=p=>clamp(Math.round(dO(eovr(p))),1,99);
 const dovN=o=>clamp(Math.round(dO(o)),1,99);
 // An attribute as shown: shifted by the same amount as the player's overall.
+// A free agent who has played in this save is shown with his live ratings (Belle, Dec 29), the same numbers his profile and
+// the match engine use; the pool entry keeps his starting ratings.
+const fL=f=>{if(f.pro)return S.players[f.pro]||f;const p=S&&S.players[faId(f.vid)];return p&&!p.trial?p:f};
 const dat=(p,k)=>{const e=eovr(p);return clamp(Math.round((p[k]??0)+dO(e)-e),1,99)};
 // Development odds: every player has his own boom / average / bust chances (they add up to 100). Potential comes from them:
 // the younger the player and the higher his boom chance, the more room above his current overall (plus a little noise),
@@ -4674,14 +4677,14 @@ function viewFA(){
   const cc={};for(const f of list)cc[f.flag||'un']=(cc[f.flag||'un']||0)+1;if(FAV.ctry!=='all'&&!cc[FAV.ctry])cc[FAV.ctry]=0;
   const ctryOpts=Object.keys(cc).sort((a,b)=>CTRY(a).localeCompare(CTRY(b))).map(c=>[c,esc(CTRY(c))+' ('+cc[c]+')']);
   if(FAV.ctry!=='all')list=list.filter(f=>(f.flag||'un')===FAV.ctry);
-  const SK={ovr:f=>eovr(f),rt:f=>f.rt??-1,acs:f=>f.acs??-1,kd:f=>f.kd,maps:f=>f.maps,age:f=>faMeta(f).age,pot:f=>pgIdx(f),ask:f=>faMeta(f).ask,...Object.fromEntries(ATTRS.map(([k])=>[k,f=>dat(f,k)]))};if(!SK[FAV.sort]){FAV.sort='ovr';FAV.us=false}const dir=FAV.us&&FAV.dir<0?-1:1;
+  const SK={ovr:f=>eovr(fL(f)),rt:f=>f.rt??-1,acs:f=>f.acs??-1,kd:f=>f.kd,maps:f=>f.maps,age:f=>faMeta(f).age,pot:f=>pgIdx(f),ask:f=>faMeta(f).ask,...Object.fromEntries(ATTRS.map(([k])=>[k,f=>dat(fL(f),k)]))};if(!SK[FAV.sort]){FAV.sort='ovr';FAV.us=false}const dir=FAV.us&&FAV.dir<0?-1:1;
   const kv=new Map(list.map(f=>[f,SK[FAV.sort](f)]));list=list.slice().sort((a,b)=>(kv.get(b)-kv.get(a))*dir||b.maps-a.maps);
   const per=40,pages=Math.max(1,Math.ceil(list.length/per));FAV.page=clamp(FAV.page,0,pages-1);
   const full=T.players.length>=ROSTERMAX,impFull=importsOf(T)>=MAXIMP;
   const rows=list.slice(FAV.page*per,FAV.page*per+per).map(f=>{const tm=f.pro?null:faTeam(f.vid),fm=faMeta(f);
     const act=f.pro?proAct(f.pro):faAct(f);const who=`<span class="fpn">${flag(f.flag)}<span><b>${esc(f.name)}</b><small>${esc(faLastTeam(f))}${fImp(f,T)?' · <em>Import</em>':''}</small></span></span>`;
     return `<tr class="${tm===S.user?'me':''}"><td class="pc fpc">${f.pro?pLink(f.pro,who):profLink('f',f.vid,who)}</td><td>${esc(f.role)}</td><td class="mag">${f.ag.map(agIcon).join('')}</td>
-    <td class="n fhx"${f.src?` title="Stats: ${esc(f.src)}"`:''}>${f.maps}</td><td class="n">${f.rt==null?'–':`<span class="cb hp" style="${heat(f.rt,...SRNG.rt)}">${f.rt.toFixed(2)}</span>`}</td><td class="n">${f.acs!=null?Math.round(f.acs):'–'}</td><td class="n fhx">${f.kd?f.kd.toFixed(2):'–'}</td><td class="n"><span class="cb hp" style="${heat(dov(f),40,92)}">${dov(f)}</span></td><td class="n">${fm.age}</td><td class="n">${potG(f)}</td><td class="n">${money(fm.ask)}</td>${ATTRS.map(([k])=>`<td class="n">${mbar(dat(f,k))}</td>`).join('')}<td class="ract">${act}</td></tr>`}).join('');
+    <td class="n fhx"${f.src?` title="Stats: ${esc(f.src)}"`:''}>${f.maps}</td><td class="n">${f.rt==null?'–':`<span class="cb hp" style="${heat(f.rt,...SRNG.rt)}">${f.rt.toFixed(2)}</span>`}</td><td class="n">${f.acs!=null?Math.round(f.acs):'–'}</td><td class="n fhx">${f.kd?f.kd.toFixed(2):'–'}</td><td class="n"><span class="cb hp" style="${heat(dov(fL(f)),40,92)}">${dov(fL(f))}</span></td><td class="n">${fm.age}</td><td class="n">${potG(f)}</td><td class="n">${money(fm.ask)}</td>${ATTRS.map(([k])=>`<td class="n">${mbar(dat(fL(f),k))}</td>`).join('')}<td class="ract">${act}</td></tr>`}).join('');
   const cur=FAV.page,nums=[...new Set([0,cur-2,cur-1,cur,cur+1,cur+2,pages-1])].filter(i=>i>=0&&i<pages).sort((a,b)=>a-b);
   const pager=k=>pages>1?`<div class="row pager" style="flex-wrap:wrap;gap:6px;margin:12px 0"><button data-fapage="${cur-1}" ${cur?'':'disabled'}>Previous</button>${nums.map((i,j)=>`${j&&i-nums[j-1]>1?'<span class="note">…</span>':''}<button data-fapage="${i}" class="${i===cur?'on':''}" ${i===cur?'aria-current="page"':''}>${i+1}</button>`).join('')}<button data-fapage="${cur+1}" ${cur<pages-1?'':'disabled'}>Next</button>
   <label class="note" style="display:flex;gap:6px;align-items:center;margin-left:6px">Go to page<select data-fapg="${k}">${Array.from({length:pages},(_,i)=>`<option value="${i}" ${i===cur?'selected':''}>${i+1}</option>`).join('')}</select></label></div>`:'';
