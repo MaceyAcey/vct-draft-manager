@@ -1026,7 +1026,7 @@ function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.in
   // A salaried org always enters its path's qualifier, even if its roster emptied out (contracts ended): it signs a new one.
   // Your own org enters with whoever it has, topped up with trialists; an empty org skips the 2027 Kickoff qualifier
   // (it runs as the save starts), so you can build a roster in preseason free agency first.
-  const hum0=T=>isHuman(T.id)&&key===SYEAR()+':kick'&&SYEAR()===2027&&T.players.filter(id=>S.players[id]&&!S.players[id].trial).length<5;
+  const hum0=T=>!S.oqHold&&isHuman(T.id)&&key===SYEAR()+':kick'&&SYEAR()===2027&&T.players.filter(id=>S.players[id]&&!S.players[id].trial).length<5;
   const act=CHV(reg).filter(T=>T.chal.p===k&&(T.players.length||T.chal.org)&&!F.includes(T.id)&&!T.chal.fz&&!hum0(T));
   for(const T of act){if(isHuman(T.id)){T.chal.gone=false;while(T.players.length<5)addTrial(T.id);continue}chalResign(T,r);chalUpgrade(T,k,r);chalFill(T,k,r)}
   // A pool team that broke up earlier (no players now) can come back; only teams with a roster are taken.
@@ -1041,8 +1041,11 @@ function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.in
     used.add(T.name.toLowerCase());act.push(T)}
   act.sort((a,b)=>chalStr(b)-chalStr(a));const ids=[...F,...RU,...act.map(T=>T.id)].slice(0,8);
   // Double elimination, 8 teams: Bo3 throughout, Bo5 lower final and grand final.
-  const ev=oqEvent(key,reg,k,n,'de8',ids),pri={};for(const id of RU)pri[id]=1;for(const id of F)pri[id]=2;oqPlayEv(ev,pri,r);
-  const g=ev.m.gf.res;chalPrize(g.w,OQPRIZE[0],ev);chalPrize(g.l,OQPRIZE[1],ev);const lf=ev.m.lf&&ev.m.lf.res;if(lf)chalPrize(lf.l,OQPRIZE[2],ev);return{k,n,ev:ev.id,teams:ids,games:oqGames(ev),q:slots===2?[g.w,g.l]:[g.w],ru:slots===1?g.l:null}}
+  const ev=oqEvent(key,reg,k,n,'de8',ids),pri={};for(const id of RU)pri[id]=1;for(const id of F)pri[id]=2;
+  // Your org's path (Belle, Dec 29) is played match by match like any event; no forced results in it.
+  if(S.oqHold&&S.oqHold.key===key&&S.oqHold.reg===reg&&ids.includes(S.user)){ev.done=false;ev.day=0;ev.ph=S.phase;ev.live=1;S.order.push(ev.id);return{k,n,ev:ev.id,teams:ids,live:1,slots}}
+  oqPlayEv(ev,pri,r);return oqPathEnd(ev,k,n,ids,slots)}
+function oqPathEnd(ev,k,n,ids,slots){const g=ev.m.gf.res;chalPrize(g.w,OQPRIZE[0],ev);chalPrize(g.l,OQPRIZE[1],ev);const lf=ev.m.lf&&ev.m.lf.res;if(lf)chalPrize(lf.l,OQPRIZE[2],ev);return{k,n,ev:ev.id,teams:ids,games:oqGames(ev),q:slots===2?[g.w,g.l]:[g.w],ru:slots===1?g.l:null}}
 // Runs a region's open qualifiers for the split about to start and returns the 4 qualified teams. Results are kept on S.oqr.
 function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr[key]&&S.oqr[key][reg])return S.oqr[key][reg].q;
   const r=seeded('oq'+key+reg+(S.seed||(S.seed=String(Math.floor(Math.random()*1e9)))));
@@ -1056,7 +1059,14 @@ function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr
   for(const ids of Object.values(force))for(const id of ids)S.teams[id].chal.fz=1;
   const res=[],q=[],ru=[];
   const fw=[];
-  for(const P of OQP[reg]){if(P[0]==='LCQ'||P[0]==='LATAM')continue;const x=oqPath(reg,P,r,force[P[0]],key,ruf[P[0]]);res.push(x);if(P[2]===0)fw.push(...x.q);else q.push(...x.q);if(x.ru)ru.push(x.ru)}
+  let live=null;for(const P of OQP[reg]){if(P[0]==='LCQ'||P[0]==='LATAM')continue;const x=oqPath(reg,P,r,force[P[0]],key,ruf[P[0]]);res.push(x);if(x.live){live=x;x.fw=P[2]===0;continue}if(P[2]===0)fw.push(...x.q);else q.push(...x.q);if(x.ru)ru.push(x.ru)}
+  // Your org's qualifier is still to be played: the rest waits until it finishes (oqResume).
+  if(live){S.oqHold.pend={res,q,ru,fw,force,ruf,splitK};return null}
+  return oqTail(reg,splitK,key,r,res,q,ru,fw,force,ruf)}
+function oqResume(){const H=S.oqHold;if(!H||!H.pend)return null;const {res,q,ru,fw,force,ruf,splitK}=H.pend,reg=H.reg,key=H.key;const x=res.find(z=>z.live),ev=S.events[x.ev];
+  Object.assign(x,oqPathEnd(ev,x.k,x.n,x.teams,x.slots));const isFw=x.fw;delete x.live;delete x.slots;delete x.fw;if(isFw)fw.push(...x.q);else q.push(...x.q);if(x.ru)ru.push(x.ru);
+  delete H.pend;return oqTail(reg,splitK,key,seeded('oqt'+key+reg+S.seed),res,q,ru,fw,force,ruf)}
+function oqTail(reg,splitK,key,r,res,q,ru,fw,force,ruf){
   // LATAM: the North and South winners meet in a Bo5 final; the winner qualifies, the loser goes to the Last Chance.
   const lf=OQP[reg].find(P=>P[0]==='LATAM');
   if(lf&&fw.length===2){const ev=oqEvent(key,reg,'LATAM',lf[1],'fin',fw),pri={};for(const id of force.LATAM||[])pri[id]=2;oqPlayEv(ev,pri,r);const g=ev.m.gf.res;res.push({k:'LATAM',n:lf[1],ev:ev.id,teams:fw,games:oqGames(ev),q:[g.w],ru:g.l});q.push(g.w);ru.push(g.l)}
@@ -2208,17 +2218,24 @@ function eventFallout(){if(!PAR2)return;for(const ev of Object.values(S.events))
 const PGL=['KO','M1','S1','M2','S2','CH'];
 function progSnap(lbl){for(const p of Object.values(S.players)){if(p.ret||!p.ag)continue;const r=[lbl,dov(p),...ATTRS.map(([k])=>dat(p,k))];
   const g=p.pg||(p.pg=[]);if(g.length&&g[g.length-1][0]===lbl)g[g.length-1]=r;else g.push(r);if(g.length>40)g.splice(0,g.length-40)}}
+function regEvent(i,r,q){const P=PH[i];let ts=regionTeams(r);
+  if(i===0)ts.sort((a,b)=>strength(b)-strength(a));
+  else ts.sort((a,b)=>S.pts[b.id]-S.pts[a.id]||strength(b)-strength(a));
+  // 12-team formats: the partners take seeds 1–8 and the open qualifier winners seeds 9–12.
+  let ids=ts.map(t=>t.id);if(P.f==='tri12'||P.f==='cup12')ids=ids.concat((q||[]).filter(id=>S.teams[id]).sort((a,b)=>strength(S.teams[b])-strength(S.teams[a])));
+  const f=(P.f==='tri12'||P.f==='cup12')&&ids.length!==12?(P.k==='kick'?'de8':'cup'):P.f;
+  const nev=newEvent(P.k+'_'+r,`${P.n} · ${REG[r]}`,f,LOC[P.k][r],r,ids.slice(0,f==='de8'||f==='cup'?8:12));if(f==='tri12'||f==='cup12')nev.oq=SYEAR()+':'+P.k;return nev}
+// The held qualifier starts on the first match day, once free agency has closed, so you play it with the roster you built.
+function oqHoldStart(){const H=S.oqHold;if(!H||H.started||H.i!==S.phase||fwOpen())return;H.started=true;let q=null;try{q=oqRun(H.reg,H.k)}catch(e){console.error(e);q=[]}if(q)oqHoldEnd(q)}
+function oqHoldEnd(q){const H=S.oqHold;S.oqHold=null;regEvent(H.i,H.reg,q)}
+function oqLiveDone(ev){ev.done=true;S.order=S.order.filter(x=>x!==ev.id);let q=[];try{q=oqResume()||[]}catch(e){console.error(e)}oqHoldEnd(q)}
 function startPhase(i){rzAll();chalSweep();if(i===0||i===2||i===4)try{rollMomentum()}catch(e){}
   S.phase=i;try{applyLocs()}catch(e){}const P=PH[i];try{progSnap(PGL[i]+" '"+String(SYEAR()).slice(2))}catch(e){}
   if(P.kind==='reg'){
     for(const r of RK){
-      let ts=regionTeams(r);
-      if(i===0)ts.sort((a,b)=>strength(b)-strength(a));
-      else ts.sort((a,b)=>S.pts[b.id]-S.pts[a.id]||strength(b)-strength(a));
-      // 12-team formats: the partners take seeds 1–8 and the open qualifier winners seeds 9–12.
-      let ids=ts.map(t=>t.id);if(P.f==='tri12'||P.f==='cup12'){let q=[];try{q=oqRun(r,P.k)}catch(e){console.error(e);q=[]}ids=ids.concat(q.filter(id=>S.teams[id]).sort((a,b)=>strength(S.teams[b])-strength(S.teams[a])))}
-      const f=(P.f==='tri12'||P.f==='cup12')&&ids.length!==12?(P.k==='kick'?'de8':'cup'):P.f;
-      const nev=newEvent(P.k+'_'+r,`${P.n} · ${REG[r]}`,f,LOC[P.k][r],r,ids.slice(0,f==='de8'||f==='cup'?8:12));if(f==='tri12'||f==='cup12')nev.oq=SYEAR()+':'+P.k;
+      // A T2 org you manage plays its own open qualifier (Belle, Dec 29): that region's event waits until it's done.
+      const U=userChal();if((P.f==='tri12'||P.f==='cup12')&&U&&U.reg===r&&!(S.oqr&&S.oqr[SYEAR()+':'+P.k]&&S.oqr[SYEAR()+':'+P.k][r])){S.oqHold={reg:r,key:SYEAR()+':'+P.k,k:P.k,i};continue}
+      let q=[];if(P.f==='tri12'||P.f==='cup12'){try{q=oqRun(r,P.k)}catch(e){console.error(e);q=[]}}regEvent(i,r,q);
     }
   }else if(P.f==='masters'){
     const prev=PH[i-1].k;const q={};
@@ -2374,7 +2391,7 @@ function viewHistory(){backfillHist();const H=S.hist.slice();
 const ordinal=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
 function phaseDone(){return curEvents().every(e=>e.done)}
 function advanceDay(){chalSweep();
-  if(fwOpen())finishFW();aiFillShort();let userPlayed=false;lockBudgets();
+  if(fwOpen())finishFW();aiFillShort();let userPlayed=false;lockBudgets();try{oqHoldStart()}catch(e){console.error(e)}
   for(const ev of curEvents()){
     if(ev.done)continue;
     ev.day++;
@@ -2383,12 +2400,16 @@ function advanceDay(){chalSweep();
     for(const [m,a,b] of rd){
       const isU=a===S.user||b===S.user,hum=isHuman(a)||isHuman(b);
       let V=null;if(isU&&S.veto&&S.veto.key===ev.id+'|'+m.id&&S.veto.done)V=S.veto.v;
+      if(ev.live){const T2=[S.teams[a],S.teams[b]];for(const T of T2)while(T.starters.length<5&&T.players.length>T.starters.length){const x=T.players.find(id=>!T.starters.includes(id));T.starters.push(x)}for(const T of T2)while(T.players.length<5){addTrial(T.id)}
+        const meta=JSON.stringify({mp:S.mapPlays||{},ap:S.agentPicks||{},ma:S.mapAg||{},mw:S.mapAgW||{}}),ps=[...T2[0].starters,...T2[1].starters].map(id=>S.players[id]).filter(Boolean);for(const p of ps){p._st=p.st;p.st=p.qs||{m:0,k:0,d:0,a:0}}
+        try{m.res=series(a,b,m.bo,hum,V)}finally{for(const p of ps){p.qs=p.st;p.st=p._st;delete p._st}const M=JSON.parse(meta);S.mapPlays=M.mp;S.agentPicks=M.ap;S.mapAg=M.ma;S.mapAgW=M.mw}
+        if(isU){S.veto=null;userPlayed=true;S.lastBy[S.user]={ev:ev.id,m:m.id}}m.ta=a;m.tb=b;continue}
       CURM=m;try{m.res=series(a,b,m.bo,hum,V)}finally{CURM=null}if(isU)S.veto=null;m.ta=a;m.tb=b;
       if((ev.f==='cup'||ev.f==='cup12')&&m.g)S.pts[m.res.w]=(S.pts[m.res.w]||0)+GWP;
       if(isU)userPlayed=true;
       for(const id of [a,b])if(isHuman(id)){S.lastBy[id]={ev:ev.id,m:m.id};afterHumanMatch(id,m)}else aiAfterMatch(id,m)
     }
-    if(ev.ord.every(id=>ev.m[id].res))finishEvent(ev);
+    if(ev.ord.every(id=>ev.m[id].res)){if(ev.live)oqLiveDone(ev);else finishEvent(ev)}
   }
   return userPlayed;
 }
@@ -4293,6 +4314,7 @@ function scheduleHtml(){SCHC.y!==SYEAR()&&(Object.keys(SCHC).forEach(k=>delete S
   const blocks=PH.map((P,i)=>{const evs=S.order.map(id=>S.events[id]).filter(ev=>ev&&ev.ph===i);const ev=evs.find(e=>e.teams.includes(U));
     const started=evs.length>0,cur=i===S.phase&&!S.over;
     if(!started)return{P,ev:null,st:'soon',rows:'',sub:P.when};
+    if(!ev&&cur&&S.oqHold&&S.oqHold.i===i)return{P,ev:null,st:'oqn',rows:'',sub:'Your open qualifier starts on the first match day'};
     if(!ev)return{P,ev:null,st:'dnq',rows:'',sub:P.when};
     const rows=[];let alive=false;
     for(const id of ev.ord){const m=ev.m[id];const a=m.res?m.ta:src(ev,m.a),b=m.res?m.tb:src(ev,m.b);
@@ -4306,7 +4328,7 @@ function scheduleHtml(){SCHC.y!==SYEAR()&&(Object.keys(SCHC).forEach(k=>delete S
     const st=ev.done?'done':cur?(alive?'live':'out'):'done';
     const sub=ev.done?(place>=0?`Finished ${placeLabel(ev,place)}`:'Finished'):alive?P.when:'Eliminated';
     return{P,ev,st,rows:rows.join(''),sub}});
-  const tag={done:'Done',live:'Live',soon:'Upcoming',dnq:'Not qualified',out:'Out'};
+  const tag={done:'Done',live:'Live',soon:'Upcoming',dnq:'Not qualified',oqn:'Qualifier',out:'Out'};
   return `<div class="panel sch" style="margin-top:16px"><h3>Schedule <span class="note">· ${esc(SLBL())}</span></h3>
   ${blocks.map((x,i)=>{const can=!!x.rows,shut=can&&!!SCHC[i];return `<div class="schev ${x.st} ${shut?'shut':''}">${can?`<button type="button" class="schh tog" data-schc="${i}" aria-expanded="${!shut}" title="${shut?'Show':'Hide'} matches">`:'<div class="schh">'}<div><b>${esc(x.ev?x.ev.name:x.P.n)}</b><small>${esc(x.sub)}${shut?(n=>` · ${n} match${n===1?'':'es'} hidden`)((x.rows.match(/class="schr/g)||[]).length):''}</small></div><span class="schr2"><span class="schtag ${x.st}">${tag[x.st]}</span>${can?`<svg class="schcv" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>`:''}</span>${can?'</button>':'</div>'}${x.rows&&!shut?`<div class="schl">${x.rows}</div>`:''}</div>`}).join('')}</div>`}
 // Which schedule sections are collapsed (by event slot); kept for this visit.
