@@ -1789,9 +1789,9 @@ function aiRichAcad(){for(const T of PTV()){if(isHuman(T.id))continue;const A=ac
 let ALLOW=1250000,SPON=250000;
 const sponOf=T=>Math.round(SPON*(1-regRank(T))/5000)*5000;
 function rollBudgets(){const sp={};for(const T of PTV())sp[T.id]=sponOf(T);for(const T of PTV()){let left=budget(T)-spentOf(T);
-    // v2 spending floor: a team that spent under PFLOOR on its payroll and signing bonuses loses the difference, so a roster
-    // of minimum deals can't bank most of the year's money for next year's bidding.
-    const fl=EV2()?Math.max(0,PFLOOR-spentOf(T)-(T.bonY||0)):0;left-=fl;T.lastFloor=fl;T.bonY=0;T.lastSaved=left;T.lastPrize=T.prizeY||0;T.lastSpon=sp[T.id];T.prizeY=0;T.bank=Math.max(ALLOW*.5,left+ALLOW+sp[T.id]);T.spent=null}S.locked=false;if(S.mkt)delete S.mkt}
+    // v2 sponsor rule (Belle, Dec 29): sponsors only pay a team that fielded a competitive roster. A team that spent under
+    // PFLOOR on its payroll and signing bonuses gets no sponsor money for the season; its bank is otherwise untouched.
+    const fl=EV2()&&PFLOOR-spentOf(T)-(T.bonY||0)>0?1:0;if(fl)sp[T.id]=0;T.lastFloor=fl;T.bonY=0;T.lastSaved=left;T.lastPrize=T.prizeY||0;T.lastSpon=sp[T.id];T.prizeY=0;T.bank=Math.max(ALLOW*.5,left+ALLOW+sp[T.id]);T.spent=null}S.locked=false;if(S.mkt)delete S.mkt}
 function faMeta(f){if(f.pro){const p=S.players[f.pro];return{age:p.age,pot:p.pot,ask:salFor(eovr(p)),o:ovr(p)}}const sp=S&&S.players[faId(f.vid)];if(sp){initMeta(sp);return{age:sp.age,pot:sp.pot,ask:salFor(eovr(sp)),o:ovr(sp)}}
   if(f.rk)return{age:f.rkA+SYEAR()+(S.off?1:0)-f.rk,pot:f.rkP,ask:salFor(eovr(f)),o:f.ovr};
   if(!f._m){const r=seeded('meta'+f.vid);let a=clamp(Math.round(20+(r()+r()+r()-1.5)*4),16,32);if(FABD[f.vid])a=bdAge(FABD[f.vid],2027);if(FAAGE[f.vid])a=FAAGE[f.vid];if(edAge(f.vid)!=null)a=edAge(f.vid);f._m={a,pot:FAPOT[f.vid]||potFor(f.ovr,a,r)}}
