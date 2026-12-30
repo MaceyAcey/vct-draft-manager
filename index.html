@@ -2801,6 +2801,21 @@ const ARCHS={aim:{aim:8,hsr:8,dmg:3,iq:-6,util:-6},tac:{iq:7,util:7,clu:3,aim:-6
 const archOf=p=>p&&(p.arch||(p.vid!=null&&(FAMAP.get(String(p.vid))||{}).arch))||null;
 // Each region's class rolls a hidden theme every year. Nothing in the game names it; you find out by scouting the class.
 const RKTH=[['norm',24],['gold',8],['deep',20],['thin',14],['wave',22],['meta',12]];
+// Rookie classes by subregion (Belle, Dec 30): every subregion gets at least RKMIN rookies a year and the rest of the
+// class goes by how many players its pool holds, so small scenes (MENA, Japan, Türkiye, LATAM North) keep a supply of
+// players their tier 2 orgs can sign without using the outsider slot. RKSZ is each region's class size (was 20-25).
+// RKCF: the countries a new rookie of each subregion comes from (repeats weight a country).
+const RKMIN=6,RKSZ={AM:34,EM:34,PA:32,CN:28};
+const RKCF={NA:['us','us','us','us','ca','ca'],BR:['br'],LATAMN:['mx','mx','mx','co','co','ve','gt','cr','do'],LATAMS:['ar','ar','ar','cl','cl','pe','uy'],
+  EU:['fr','es','gb','de','se','fi','pl','ru','ua','dk','pt','it','nl','be','cz','lt'],MENA:['sa','sa','ae','eg','ma','jo','kw','tn','lb'],TR:['tr'],
+  KR:['kr'],JP:['jp'],SEA:['ph','ph','id','id','th','th','sg','vn','vn','my','au','in'],CN:['cn','cn','cn','tw','hk']};
+function rkSlots(r,reg,pool){const N=RKSZ[reg]||25,L=subList(reg).map(([k])=>k);if(!L.length)return Array(N).fill('CN');
+  const cnt={};for(const k of L)cnt[k]=0;for(const f of pool){const k=subOfFlag(reg,f.flag||'un');if(k in cnt)cnt[k]++}
+  const tot=L.reduce((a,k)=>a+cnt[k],0)||1,ex=N-RKMIN*L.length,q={};let left=ex;
+  for(const k of L){q[k]=RKMIN+Math.floor(ex*cnt[k]/tot);left-=q[k]-RKMIN}
+  const ord=L.slice().sort((a,b)=>(ex*cnt[b]/tot%1)-(ex*cnt[a]/tot%1));for(let i=0;left>0;i++,left--)q[ord[i%ord.length]]++;
+  const out=[];for(const k of L)for(let i=0;i<q[k];i++)out.push(k);
+  for(let i=out.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out}
 function rookieClass(){S.seed=S.seed||String(Math.floor(Math.random()*1e9));S.rookies=S.rookies||[];S.rkUsed=S.rkUsed||{};const y=SYEAR()+1;if(S.rookies.some(x=>x.rk===y))return;
   const used=new Set([...Object.values(S.players).map(p=>p.name.toLowerCase()),...FA.map(f=>f.name.toLowerCase())]);S.rkTh=S.rkTh||{};
   for(const reg of RK){const r=seeded('rk'+y+reg+(S.seed||''));const pool=(FAREG[reg]||[]).filter(f=>!f.rk).sort((a,b)=>a.ovr-b.ovr);
@@ -2811,12 +2826,13 @@ function rookieClass(){S.seed=S.seed||String(Math.floor(Math.random()*1e9));S.ro
     const mr=(()=>{const c={};for(const a in AGPOP)for(const R of ROLES)if((AG[R]||[]).includes(a))c[R]=(c[R]||0)+AGPOP[a];return Object.keys(c).sort((x,z)=>c[z]-c[x])[0]})();
     const wr=th==='wave'?ROLES[Math.floor(r()*4)]:th==='meta'?mr:null;
     S.rkQ=S.rkQ||{};S.rkQ[y+reg]=Math.round(q*10)/10;S.rkTh[y+reg]=wr?th+':'+wr:th;
-    const tags=[...new Set(pool.map(f=>f.tag).filter(t=>t&&/^[A-Z0-9]{2,5}$/.test(t)&&/[A-Z]/.test(t)&&!Object.values(S.teams).some(T=>T.short.toUpperCase()===t)))],evs=[...new Set(pool.map(f=>f.ev))];const nRe=Math.round(n*(reg==='CN'?.08+r()*.1:.35+r()*.25)),N=Math.max(n,20+Math.floor(r()*6));
+    const tags=[...new Set(pool.map(f=>f.tag).filter(t=>t&&/^[A-Z0-9]{2,5}$/.test(t)&&/[A-Z]/.test(t)&&!Object.values(S.teams).some(T=>T.short.toUpperCase()===t)))],evs=[...new Set(pool.map(f=>f.ev))];const nRe=Math.round(n*(reg==='CN'?.08+r()*.1:.35+r()*.25)),slots=rkSlots(r,reg,pool),N=Math.max(n,slots.length);
     const cut=(pool[Math.floor(pool.length*.4)]||{}).ovr||0;
     const low=pool.filter(f=>f.ovr<=cut&&!S.players[faId(f.vid)]&&!S.rkUsed[f.vid]);
     // The themed core is n players; the class is filled out to 20-25 with low-end players (same role lean, low ceilings, no gems).
     for(let i=0;i<N;i++){let row;const fill=i>=n;
-      const src=!fill&&i<nRe&&low.length?low.splice(Math.floor(r()*low.length),1)[0]:null;
+      const sub=slots[i%slots.length],lowS=low.filter(f=>reg==='CN'||subOfFlag(reg,f.flag||'un')===sub);
+      const src0=!fill&&i<nRe&&lowS.length?lowS[Math.floor(r()*lowS.length)]:null,src=src0?low.splice(low.indexOf(src0),1)[0]:null;
       const role=src?src.role:wr&&r()<.55?wr:r()<.08?'Flex':ROLES[Math.floor(r()*4)];
       const ka=r();const ar=ka<.35?null:ka<.48?'aim':ka<.61?'tac':ka<.74?'raw':ka<.87?'pol':'late';
       // Ages 16-21: polished players come in older, raw talents and late bloomers young.
@@ -2827,7 +2843,7 @@ function rookieClass(){S.seed=S.seed||String(Math.floor(Math.random()*1e9));S.ro
       if(th==='deep'&&!fill)pot=Math.max(pot,Math.min(o+10,potCap(o+10)));pot=Math.round(pot);
       if(src)S.rkUsed[src.vid]=y;
       const vid='rk'+y+'_'+reg+i;let bb=null;if(ar==='raw'||ar==='pol'){const [b0,,u0]=devPct({vid});const b=clamp(b0+(ar==='raw'?10:-5),3,40),u=clamp(u0+(ar==='raw'?8:-5),2,40);bb=[b,100-b-u,u]}
-      row={vid,name:src?src.name:rkName(r,reg,used),flag:src&&src.flag&&src.flag!=='un'?src.flag:(ACFL[reg]||['us'])[Math.floor(r()*(ACFL[reg]||['us']).length)],tag:src&&src.tag?src.tag:(tags.length?tags[Math.floor(r()*tags.length)]:'FA'),reg,ev:src?src.ev:(evs[Math.floor(r()*evs.length)]||'rk'+y),role,ag:src?src.ag.slice(0,5):rkAgents(r,role,th==='meta'?2.2:1.2),...rkStats(r,reg,o,pot),...at,rk:y,rkA:age,rkP:pot,re:src?src.vid:null,...(ar?{arch:ar}:{}),...(bb?{bb}:{})};
+      row={vid,name:src?src.name:rkName(r,reg,used),flag:src&&src.flag&&src.flag!=='un'?src.flag:(RKCF[sub]||ACFL[reg]||['us'])[Math.floor(r()*(RKCF[sub]||ACFL[reg]||['us']).length)],tag:src&&src.tag?src.tag:(tags.length?tags[Math.floor(r()*tags.length)]:'FA'),reg,ev:src?src.ev:(evs[Math.floor(r()*evs.length)]||'rk'+y),role,ag:src?src.ag.slice(0,5):rkAgents(r,role,th==='meta'?2.2:1.2),...rkStats(r,reg,o,pot),...at,rk:y,rkA:age,rkP:pot,re:src?src.vid:null,...(ar?{arch:ar}:{}),...(bb?{bb}:{})};
       if(row.ag.length<5)for(const a of rkAgents(r,role)){if(row.ag.length>=5)break;if(!row.ag.includes(a))row.ag.push(a)}
       S.rookies.push(row)}}
   injectRookies(S)}
