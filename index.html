@@ -3277,7 +3277,9 @@ function idBonus(T,c){const id=identOf(T),{age,gap}=candAP(c);if(age==null)retur
   if(id==='cont')return age>=26?.5:0;if(id==='sell')return age>=28?-1:0;return 0}
 // Re-signing looks at the roster, not the team average: an AI team keeps an expiring player who is in its best five, or a
 // 22-or-under prospect with 6+ points of upside; anyone else goes to free agency, where the money can buy better.
-const keepW=(T,p,b5)=>!!p&&((b5||new Set(bestFive(T))).has(p.id)||((p.age??30)<=22&&dpot(p)-dov(p)>=6));
+// v2 (Belle, Dec 29): only a top-5 player at or above the team's overall is re-signed by default; an average starter goes to
+// free agency, where the money saved can go into signing bonuses (the team can still bid on him there).
+const keepW=(T,p,b5)=>!!p&&((b5||new Set(bestFive(T))).has(p.id)&&(!EV2()||dov(p)>=Math.round(teamOvr(T)))||((p.age??30)<=22&&dpot(p)-dov(p)>=6));
 function aiBids(){const pool=fwCands();const out=[],cnt={};const F=S.fw||{};
   for(const T of PTV().concat(MODE==='solo'?T2B():[]).sort(()=>Math.random()-.5)){if(isHuman(T.id))continue;if(T.chal&&T.players.length>=6)continue;const rk=T.chal?1:regRank(T),core=coreOf(T),base=coreBest(core).v;
     const short=T.players.length<5;let room=capRoom(T);
@@ -3353,6 +3355,11 @@ function resolveWeek(){if(!fwOpen())return;const F=S.fw;F.off=F.off||{};F.st=F.s
   const keys=[...new Set(fwAI().map(b=>b.key).concat(Object.keys(F.bids),Object.keys(F.off)))].map(k=>[k,fwCand(k)]).filter(x=>x[1]).sort((a,b)=>b[1].o-a[1].o);const items=[],last=F.wk>=F.n;
   const R={};for(const [key] of keys)R[key]=fwRank(key);
   for(const [key] of keys){const c=fwCand(key);if(!c)continue;const all=R[key],offers=all.filter(o=>o.ok);const youBid=all.some(b=>b.t===S.user);const st=F.st[key];
+    // v2 (Belle, Dec 29): a player good enough for tier 1 (74+) whose best offer is from a T2 org waits for tier 1 offers. He
+    // keeps the T2 offers open and only signs one in the last week, unless a tier 1 team comes in with the better deal first.
+    if(EV2()&&!last&&offers.length&&!offers[0].ac&&S.teams[offers[0].t].chal&&dovN(c.o)>=74){delete F.st[key];
+      F.off[key]=Object.fromEntries(offers.filter(o=>!o.ac).map(o=>[o.t,{sal:o.sal,yrs:o.yrs,...(o.bon?{bon:o.bon}:{})}]));
+      if(youBid)items.push({n:c.name,o:c.o,t:null,ph:'mull',teams:offers.map(o=>o.t),k:offers.length,you:'mull'});continue}
     let clear=offers.length===1||(offers.length>1&&offers[0].sc-offers[1].sc>=6)||(offers.length&&offers[0].ac);
     // Testing the market: with only 1-2 roster offers near his asking price, or only academy offers while he's good enough
     // for a main roster, he waits a week to see if something better comes (his price doesn't go up for this).
@@ -3990,6 +3997,7 @@ function fwPanel(where){const F=S.fw,T=S.teams[S.user];if(F&&F.done&&F.rc&&!F.rc
     <li><b>Bidding war:</b> still close after that, the top 2 teams make final offers and the better deal wins.</li>
     <li><b>Week ${F.n}</b> is the last bidding week: every player with an offer signs with the best one. Week ${F.n+1} is the recap.</li>
     ${EV2()?`<li><b>Salaries are fixed</b> by overall and contract length (2 years +10%, 3 years +20% a year). You bid a <b>signing bonus</b>, paid once.</li>
+    <li><b>T2 offers wait:</b> a 74+ player whose best offer is from a T2 org holds out for tier 1 offers and only takes the T2 deal in the last week.</li>
     <li><b>Interest:</b> the size of the bonus against his salary, a spot in that team's top 5, the team's strength and the years.</li>`:`<li><b>No offers:</b> his asking price drops 10% a week.</li>
     <li><b>Interest:</b> pay against his asking price, a spot in that team's top 5, the team's strength and the years.</li>`}
     <li><b>Top 5:</b> needs a Duelist, Initiator, Controller and Sentinel, plus one of any role. A 6th man doesn't count.</li>
