@@ -1021,6 +1021,9 @@ function chalUp1(T,path,r){if(!T.chal.org||T.players.length<5)return;const ps=T.
 // One qualifier path: 8 entrants, seeded single elimination, Bo3. F lists teams that must qualify (the real 2027 Kickoff results).
 // Pool rows and teams from before LATAM was split into North and South: the known South orgs go South, the rest North.
 const LATS=new Set(['EL LEGADO','University War','ARG.MIX','9z Globant']);const latOf=nm=>LATS.has(nm)?'LATAMS':'LATAMN';
+// A mix whose roster an org picked up (Belle, Dec 30) doesn't come back under the same name with new players for the
+// rest of that season and the next one, so the name stays tied to the players who made it.
+const mixCool=nm=>{const y=S.mixGone&&S.mixGone[String(nm).toLowerCase()];return y!=null&&SYEAR()-y<=1};
 function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.includes(id));for(const T of CHV(reg))if(T.chal.p==='LATAM')T.chal.p=latOf(T.name);
   const pool=chalPool(reg).filter(o=>(o[3]==='LATAM'?latOf(o[0]):o[3])===k||(reg==='CN'&&!o[3]));
   // A salaried org always enters its path's qualifier, even if its roster emptied out (contracts ended): it signs a new one.
@@ -1031,13 +1034,13 @@ function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.in
   for(const T of act){if(isHuman(T.id)){T.chal.gone=false;while(T.players.length<5)addTrial(T.id);continue}chalResign(T,r);chalUpgrade(T,k,r);chalFill(T,k,r)}
   // A pool team that broke up earlier (no players now) can come back; only teams with a roster are taken.
   const used=new Set(Object.values(S.teams).filter(T=>T.players.length||!T.chal).map(T=>T.name.toLowerCase()));
-  while(act.length+F.length+RU.length<8){const free=pool.filter(o=>!used.has(o[0].toLowerCase()));let T;
+  while(act.length+F.length+RU.length<8){const free=pool.filter(o=>!used.has(o[0].toLowerCase())&&!mixCool(o[0]));let T;
     // Pool teams (Admin > Challenger orgs) enter first; random mixes only fill what the pool can't.
     const fr=orgOpen(reg,k)?free:free.filter(o=>o[4]===0);if(fr.length){const o=fr[Math.floor(r()*fr.length)];T=Object.values(S.teams).find(U=>U.chal&&!isHuman(U.id)&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0;chalResign(T,r);if(SYEAR()<=2027)chalPref(T,o)}
-    else{const L=faAvail(reg,k);const c=L[Math.floor(r()*Math.min(L.length,10))],cn=c?c.name:'Mix';let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',cn);if(used.has(nm.toLowerCase()))nm='Team '+cn+' '+(act.length+1);T=chalMake(reg,k,[nm,cn.slice(0,4)],false);T._mx=1}
+    else{const L=faAvail(reg,k);const c=L[Math.floor(r()*Math.min(L.length,10))],cn=c?c.name:'Mix';let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',cn);if((used.has(nm.toLowerCase())||mixCool(nm)))nm='Team '+cn+' '+(act.length+1);T=chalMake(reg,k,[nm,cn.slice(0,4)],false);T._mx=1}
     chalFill(T,k,r);
     // A mix is named after its best player once the roster is set (the name is picked before anyone signs).
-    if(T._mx){delete T._mx;const b=T.players.map(id=>S.players[id]).filter(p=>p&&!p.trial).sort((x,y)=>ovr(y)-ovr(x))[0];if(b){let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',b.name);if(used.has(nm.toLowerCase()))nm='Team '+b.name;for(let i=2;used.has(nm.toLowerCase());i++)nm='Team '+b.name+' '+i;T.name=nm.slice(0,32);T.short=chalTag([nm,b.name.slice(0,4)])}}
+    if(T._mx){delete T._mx;const b=T.players.map(id=>S.players[id]).filter(p=>p&&!p.trial).sort((x,y)=>ovr(y)-ovr(x))[0];if(b){let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',b.name);if((used.has(nm.toLowerCase())||mixCool(nm)))nm='Team '+b.name;for(let i=2;(used.has(nm.toLowerCase())||mixCool(nm));i++)nm='Team '+b.name+' '+i;T.name=nm.slice(0,32);T.short=chalTag([nm,b.name.slice(0,4)])}}
     used.add(T.name.toLowerCase());act.push(T)}
   act.sort((a,b)=>chalStr(b)-chalStr(a));const ids=[...F,...RU,...act.map(T=>T.id)].slice(0,8);
   // Double elimination, 8 teams: Bo3 throughout, Bo5 lower final and grand final.
@@ -1094,7 +1097,7 @@ function oqTail2(reg,splitK,key,r,res,q,ru,fw,force,ruf){
     // qualified roster instead and releases its own, the way orgs swap rosters in real life. Weakest org first.
     if(!free.length){const B=CHV(reg).filter(U=>U.chal.org&&!isHuman(U.id)&&U.chal.p===T.chal.p&&U.players.length&&!q.includes(U.id)&&!U.chal.q).sort((a,b)=>chalStr(a)-chalStr(b))[0];const o=B&&(chalPool(reg).find(x=>x[0].toLowerCase()===B.name.toLowerCase()));if(o){chalRelease(B);free=[o]}}
     if(!free.length)continue;
-    const o=free[Math.floor(r()*free.length)],old=T.name,nid=chalPickup(T,o);if(nid!==id)q[q.indexOf(id)]=nid;pick.push([nid,old])}
+    const o=free[Math.floor(r()*free.length)],old=T.name,nid=chalPickup(T,o);(S.mixGone=S.mixGone||{})[old.toLowerCase()]=SYEAR();if(nid!==id)q[q.indexOf(id)]=nid;pick.push([nid,old])}
   if(Object.keys(force).length)for(const T of CHV(reg))if(!T.chal.q&&T.players.length&&!isHuman(T.id))chalRelease(T);
   // Mixes that didn't qualify break up as soon as the qualifier is over (Belle, Dec 29), so only orgs stay around.
   for(const T of CHV(reg))if(!T.chal.org&&!T.chal.q){chalRelease(T);T.chal.gone=true}
@@ -2243,7 +2246,7 @@ function oqHoldEnd(q){const H=S.oqHold;S.oqHold=null;regEvent(H.i,H.reg,q)}
 function oqRefill(ev){if(Object.values(ev.m).some(m=>m.res))return false;let ch=false;const k=ev.id.split('_').pop(),used=new Set(Object.values(S.teams).filter(T=>T.players.length).map(T=>T.name.toLowerCase()));
   for(const id of ev.teams){const T=S.teams[id];if(!T||!T.chal||isHuman(id))continue;const tr=T.players.filter(x=>S.players[x]&&S.players[x].trial);if(!tr.length)continue;ch=true;
     for(const x of tr){T.players=T.players.filter(y=>y!==x);T.starters=T.starters.filter(y=>y!==x);delete S.players[x]}chalFill(T,T.chal.p||k,Math.random);T.starters=T.players.slice(0,5);
-    if(!T.chal.org&&/^(Team Mix|Mix|No Org Yet)/.test(T.name)){const b=T.players.map(q=>S.players[q]).filter(q=>q&&!q.trial).sort((x,y)=>ovr(y)-ovr(x))[0];if(b){used.delete(T.name.toLowerCase());let nm=MIXN[Math.floor(Math.random()*MIXN.length)].replace('{c}',b.name);if(used.has(nm.toLowerCase()))nm='Team '+b.name;for(let i=2;used.has(nm.toLowerCase());i++)nm='Team '+b.name+' '+i;T.name=nm.slice(0,32);T.short=chalTag([nm,b.name.slice(0,4)]);used.add(nm.toLowerCase())}}}
+    if(!T.chal.org&&/^(Team Mix|Mix|No Org Yet)/.test(T.name)){const b=T.players.map(q=>S.players[q]).filter(q=>q&&!q.trial).sort((x,y)=>ovr(y)-ovr(x))[0];if(b){used.delete(T.name.toLowerCase());let nm=MIXN[Math.floor(Math.random()*MIXN.length)].replace('{c}',b.name);if((used.has(nm.toLowerCase())||mixCool(nm)))nm='Team '+b.name;for(let i=2;(used.has(nm.toLowerCase())||mixCool(nm));i++)nm='Team '+b.name+' '+i;T.name=nm.slice(0,32);T.short=chalTag([nm,b.name.slice(0,4)]);used.add(nm.toLowerCase())}}}
   return ch}
 function oqLiveDone(ev){ev.done=true;S.order=S.order.filter(x=>x!==ev.id);let q=[];try{q=oqResume()}catch(e){console.error(e);q=[]}if(q)oqHoldEnd(q)}
 function startPhase(i){startPhase0(i);try{if(S.oqHold&&!fwOpen())oqHoldStart()}catch(e){console.error(e)}}
