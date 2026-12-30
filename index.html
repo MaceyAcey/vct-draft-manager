@@ -2426,7 +2426,9 @@ function advanceDay(){chalSweep();
       if(ev.live){const T2=[S.teams[a],S.teams[b]];for(const T of T2)while(T.starters.length<5&&T.players.length>T.starters.length){const x=T.players.find(id=>!T.starters.includes(id));T.starters.push(x)}for(const T of T2)while(T.players.length<5){addTrial(T.id)}
         const meta=JSON.stringify({mp:S.mapPlays||{},ap:S.agentPicks||{},ma:S.mapAg||{},mw:S.mapAgW||{}}),ps=[...T2[0].starters,...T2[1].starters].map(id=>S.players[id]).filter(Boolean);for(const p of ps){p._st=p.st;p.st=p.qs||{m:0,k:0,d:0,a:0}}
         try{m.res=series(a,b,m.bo,hum,V)}finally{for(const p of ps){p.qs=p.st;p.st=p._st;delete p._st}const M=JSON.parse(meta);S.mapPlays=M.mp;S.agentPicks=M.ap;S.mapAg=M.ma;S.mapAgW=M.mw}
-        if(isU){S.veto=null;userPlayed=true;S.lastBy[S.user]={ev:ev.id,m:m.id}}m.ta=a;m.tb=b;continue}
+        if(isU){S.veto=null;userPlayed=true;S.lastBy[S.user]={ev:ev.id,m:m.id}}m.ta=a;m.tb=b;
+        // Between-match work (chemistry, map practice, focus) happens in live qualifiers too.
+        for(const id of [a,b]){const T=S.teams[id];if(!T)continue;T.maps=T.maps||{};try{if(isHuman(id))afterHumanMatch(id,m);else aiAfterMatch(id,m)}catch(e){console.error(e)}}continue}
       CURM=m;try{m.res=series(a,b,m.bo,hum,V)}finally{CURM=null}if(isU)S.veto=null;m.ta=a;m.tb=b;
       if((ev.f==='cup'||ev.f==='cup12')&&m.g)S.pts[m.res.w]=(S.pts[m.res.w]||0)+GWP;
       if(isU)userPlayed=true;
