@@ -848,7 +848,7 @@ const chalTag=o=>String(o[1]||o[0]).replace(/[^\p{L}\p{N}]/gu,'').toUpperCase().
 // T2 orgs use the tier 1 money system (Belle, Dec 29): the same payroll (players, coach), luxury tax and rollover, with
 // half the starting bank and half the yearly allowance, and no sponsor money. Prize money is paid the same way.
 // Spent harder (Belle, Dec 29): T2 orgs bid on more players a week, take smaller upgrades and pay more over the ask.
-const T2ALLOW=500000,T2BANK0=750000;
+let T2ALLOW=500000,T2BANK0=750000;
 // Org cap (Belle, Dec 29): each region keeps 8 salaried tier 2 orgs (China 12: it has the most salaried orgs), split by qualifier path. Other qualifier entrants are
 // unsigned mixes that break up once their qualifier is over. A new org only forms when a slot opens (an org folds).
 const ORGQ={AM:{NA:3,BR:2,LATAMN:2,LATAMS:1},EM:{EU:4,MENA:2,TR:2},PA:{KR:2,JP:2,SEA:4},CN:{TH:6,VCNT:6}};
@@ -864,10 +864,10 @@ function orgTrim(){for(const r of RK)for(const path in (ORGQ[r]||{})){const L=or
 // beats tier 1 offers by about this many points of interest (about 6% more pay).
 const T2PEN=6;
 // Max contracts (Belle, Dec 29): no offer goes above MAXSAL, and a T2 org can't offer more than T2MAX a year to one player.
-const T2MAX=450000,offerCap=T=>T&&T.chal?T2MAX:MAXSAL;
+let T2MAX=450000;const offerCap=T=>T&&T.chal?T2MAX:MAXSAL;
 // Stars want the big stage (Belle, Dec 29): above 78 OVR each point adds 3 more to the tier 2 discount, so an 86 needs about
 // 30% more pay from a tier 2 org than from a partner team, and a 90 about 42%.
-const t2Pen=o=>T2PEN+Math.max(0,dovN(o)-78)*3;
+const t2Pen=o=>EV2()?10+Math.max(0,dovN(o)-78)*6:T2PEN+Math.max(0,dovN(o)-78)*3;
 const T2B=()=>CHV().filter(T=>T.chal.org);
 // Unsigned players take qualifier deals at 60% of a tier 1 salary: playing beats sitting out (Belle, Dec 22).
 const chalSal=p=>Math.max(MINSAL,Math.round(salFor(eovr(p))*.6/5000)*5000);
@@ -933,13 +933,15 @@ function chalChurn(reg,r){for(const T of CHV(reg)){if(!T.players.length||chalLoc
 // End of season: every qualifier roster breaks up and the players hit free agency, so tier 1 teams can sign them in the
 // offseason. Before the next Kickoff qualifier each org tries to re-sign about half of its old players who are still free.
 // Open qualifier prize money for salaried orgs: winner, runner-up and third (the lower final loser).
-const OQPRIZE=[80000,40000,20000];
+let OQPRIZE=[80000,40000,20000];
 function chalPrize(id,v,ev){const T=S.teams[id];if(!T||!T.chal||!T.chal.org||!v)return;T.bank=budget(T)+v;T.prizeY=(T.prizeY||0)+v}
 function chalSeasonEnd(){try{orgTrim()}catch(e){console.error(e)}for(const T of Object.values(S.teams))if(T.chal){T.chal.ex=[];
   if(!T.chal.org){T.chal.q=false;for(const id of T.players.slice())chalLeave(id);continue}
   // Salaried orgs: contracts already ticked down with everyone else's; expiring players become free agents (the org may re-sign some before Kickoff).
   // The bank rolls over like tier 1: what's left after salaries, plus the yearly allowance.
-  const left=chalLeft(T);T.chal.lastPrize=T.prizeY||0;T.prizeY=0;T.bank=Math.max(T2ALLOW*.5,left+T2ALLOW);
+  const left=chalLeft(T);T.chal.lastPrize=T.prizeY||0;T.prizeY=0;
+  // v2: no yearly allowance. Sponsors pay T2SPB plus T2SPQ for each tier 1 event the org qualified for this season.
+  if(EV2()){const sp=T2SPB+T2SPQ*Math.min(3,T.chal.qn||0);T.chal.lastSpon=sp;T.chal.qn=0;T.bank=Math.max(0,left)+sp}else T.bank=Math.max(T2ALLOW*.5,left+T2ALLOW);
   for(const id of T.players.slice()){const p=S.players[id];if(!p)continue;if(!(p.con&&p.con.yrs>0))chalLeave(id)}}}
 function chalResign(T,r){const ex=T.chal.ex||[];T.chal.ex=[];if(SYEAR()<=2027)return;for(const id of ex){if(T.players.length>=5)break;const p=S.players[id];if(!p||p.team||p.ret||r()<.5)continue;const f=FAMAP.get(String(p.vid||''));if(f&&(faTeam(f.vid)||chalOwn(f.vid)))continue;if(f&&chalSal(p)<=chalRoom(T)){chalSign(T,f);continue}}}
 function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.trial){delete S.players[id];continue}p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}T.players=[];T.starters=[]}
@@ -1065,6 +1067,8 @@ function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr
   if(Object.keys(force).length)for(const T of CHV(reg))if(!T.chal.q&&T.players.length)chalRelease(T);
   // Mixes that didn't qualify break up as soon as the qualifier is over (Belle, Dec 29), so only orgs stay around.
   for(const T of CHV(reg))if(!T.chal.org&&!T.chal.q){chalRelease(T);T.chal.gone=true}
+  // v2: qualifying for a tier 1 event pays the org QUALR, its main source of money.
+  if(EV2())for(const id of q.slice(0,4)){const T=S.teams[id];if(T&&T.chal&&T.chal.org){chalPrize(id,QUALR,null);T.chal.qn=(T.chal.qn||0)+1}}
   try{orgTrim()}catch(e){console.error(e)}
   const out=S.oqr[key]=S.oqr[key]||{};out[reg]={paths:res,q:q.slice(0,4),pick};try{nwQual(reg,out[reg],splitK)}catch(e){}return q.slice(0,4)}
 function nwQual(reg,R,splitK){const ev=PH[{kick:0,cup1:2,cup2:4}[splitK]];if(!ev)return;const T=id=>nwT(id);
@@ -1263,7 +1267,7 @@ function giveAgents(p,i){const r=seeded(p.id+'ag');p.role=ROLES[Math.min(i,4)];
 function giveMaps(t){const r=seeded(t.id+'maps');t.maps=Object.fromEntries(ALLMAPS.map(m=>[m,Math.round((r()-.5)*5*2)/2]));t.comps={}}
 const ROLEFIX=['canezerra','turkish','oroni','TenZ','raised','phc','sunfloweR','Sharks'];const RATEFIX=['raised','phc','sunfloweR','Sharks'];
 function extAg(s){if(!FAREADY||!s||!s.players)return;for(const p of Object.values(s.players)){if(!p.fa||!Array.isArray(p.ag)||p.ag.length>=5)continue;const f=FAMAP.get(String(p.vid));if(f)for(const a of f.ag){if(p.ag.length>=5)break;if(!p.ag.includes(a))p.ag.push(a)}}}
-function migrate(s){if(s&&s.teams&&!s.agw){s.agw=AGW0();s.agwv=0}if(s.players)for(const p of Object.values(s.players))if(p.name==='Alvinboy')p.name='alvin';if(!s.gwp&&s.events&&s.pts){for(const id of s.order||[]){const ev=s.events[id];if(!ev||ev.f!=='cup')continue;for(const k of ev.ord||[]){const m=ev.m[k];if(m&&m.g&&m.res&&m.res.w)s.pts[m.res.w]=(s.pts[m.res.w]||0)+GWP}}}s.gwp=1;if((s.rfix||0)<3){for(const p of Object.values(s.players||{})){if(p.fa||!Array.isArray(p.ag))continue;const pr=!p.trial&&PROLE[p.name];if(pr)for(const a of pr[1]){if(p.ag.length>=5)break;if(ALLAG.includes(a)&&!p.ag.includes(a))p.ag.push(a)}if(p.ag.length<5)p.ag.push(...pickN(ALLAG.filter(a=>!p.ag.includes(a)&&(p.role==='Flex'||roleOf(a)===p.role)),5-p.ag.length,seeded(p.id+'ag5')))}}extAg(s);if((s.rfix||0)<2){for(const p of Object.values(s.players||{})){if(p.fa||p.trial)continue;if(ROLEFIX.includes(p.name)&&PROLE[p.name]){p.role=PROLE[p.name][0];p.ag=PROLE[p.name][1].slice()}
+function migrate(s){setEcon(s);if(s&&s.teams&&!s.agw){s.agw=AGW0();s.agwv=0}if(s.players)for(const p of Object.values(s.players))if(p.name==='Alvinboy')p.name='alvin';if(!s.gwp&&s.events&&s.pts){for(const id of s.order||[]){const ev=s.events[id];if(!ev||ev.f!=='cup')continue;for(const k of ev.ord||[]){const m=ev.m[k];if(m&&m.g&&m.res&&m.res.w)s.pts[m.res.w]=(s.pts[m.res.w]||0)+GWP}}}s.gwp=1;if((s.rfix||0)<3){for(const p of Object.values(s.players||{})){if(p.fa||!Array.isArray(p.ag))continue;const pr=!p.trial&&PROLE[p.name];if(pr)for(const a of pr[1]){if(p.ag.length>=5)break;if(ALLAG.includes(a)&&!p.ag.includes(a))p.ag.push(a)}if(p.ag.length<5)p.ag.push(...pickN(ALLAG.filter(a=>!p.ag.includes(a)&&(p.role==='Flex'||roleOf(a)===p.role)),5-p.ag.length,seeded(p.id+'ag5')))}}extAg(s);if((s.rfix||0)<2){for(const p of Object.values(s.players||{})){if(p.fa||p.trial)continue;if(ROLEFIX.includes(p.name)&&PROLE[p.name]){p.role=PROLE[p.name][0];p.ag=PROLE[p.name][1].slice()}
   if(RATEFIX.includes(p.name)&&PSTAT[p.name]){const q=PSTAT[p.name];p.aim=q[0];p.util=q[1];p.iq=q[2];p.vct={maps:q[3],rt:q[4],acs:q[5],kd:q[6]};p.hsr=null;p.clu=null;p.ent=q[8];p.dmg=q[9];fillAttrs(p)}if(p.name==='sunfloweR')p.flag='ua'}}if((s.rfix||0)<3)s.rfix=3;{const keep=S;S=s;for(const p of Object.values(s.players||{}))initMeta(p);S=keep}for(const p of Object.values(s.players||{})){if(!p.flag||(p.flag==='un'&&!p.fa&&!p.trial))p.flag=p.fa?'un':(PFLAG[p.name]||'un');if(p.hsr==null){const ps=!p.fa&&!p.trial&&PSTAT[p.name];if(ps&&ps.length>=11)Object.assign(p,{hsr:ps[7],ent:ps[8],dmg:ps[9],clu:ps[10]});fillAttrs(p)}}for(const t of Object.values(s.teams)){if(!t.maps)giveMaps(t)}for(const p of Object.values(s.players)){if(!p.ag){const i=s.teams[p.team]?s.teams[p.team].players.indexOf(p.id):-1;giveAgents(p,i<0?4:i)}}
   if(!Array.isArray(s.pool)||s.pool.length<5||!s.pool.every(m=>ALLMAPS.includes(m)))s.pool=MAP0.slice();if(!s.lastPatch)s.lastPatch=MAPLAST0;poolSet(s.pool);
   s.practice=s.practice||MAPS[0];s.agentPicks=s.agentPicks||{};s.mapPlays=s.mapPlays||{};
@@ -1454,14 +1458,32 @@ const lockTxt=p=>{if(!isLocked(p))return'';const P=PH[p.lk.ph];return `New arriv
 const canRelease=p=>!!p&&!isLocked(p);
 // ---------- ages, potential, contracts and the salary cap ----------
 // Ages come from real birth dates where known (AGEB); otherwise they are this game's own seeded estimates. Potential is this game's own estimate from age and match rating.
-const CAP=1500000,MINSAL=20000,MAXSAL=750000;
+let CAP=1500000,MINSAL=20000,MAXSAL=750000;
+// Economy v2 (Belle, Dec 29), new games only (S.ev 2). Salaries are fixed by overall, the same at every team:
+// about 50k at 68, 150k for an average starter (75), 230k at 80, 330k at 85, 450k at 90 and the 500k max from about 92. Longer deals cost more per
+// year (2 years +10%, 3 years +20%), so a 1-year deal is the cheap, flexible option. Free agency bids are signing
+// bonuses paid once on top of the fixed salary. Teams start with 1.5M and get 1M a year, plus sponsor money by
+// standing and prize money. T2 orgs get no yearly money: they earn it by qualifying, from prizes and from sponsors.
+const EV2=()=>typeof S!=='undefined'&&!!S&&S.ev>=2;
+const YM=[1,1,1.1,1.2],r5k=v=>Math.round(v/5000)*5000;
+let PFLOOR=0,QUALR=0,T2SPB=0,T2SPQ=0,CSAL0=30000,CSALB=15000,ACFP=30000,ACFMAX=800000,FACC=150000,CB_NEW=100000,CB_ELITE=200000;
+function setEcon(s){const v=!!(s&&s.ev>=2);MINSAL=v?50000:20000;MAXSAL=v?500000:750000;T2ALLOW=v?0:500000;ALLOW=v?1000000:1250000;SPON=v?80000:250000;PRIZEMULT=v?.1:.4;
+  OQPRIZE=v?[50000,30000,15000]:[80000,40000,20000];PFLOOR=v?600000:0;QUALR=v?150000:0;T2SPB=v?25000:0;T2SPQ=v?75000:0;
+  CSAL0=v?20000:30000;CSALB=v?10000:15000;ACFP=v?20000:30000;ACFMAX=v?500000:800000;FACC=v?75000:150000;CB_NEW=v?50000:100000;CB_ELITE=v?100000:200000;
+  ACAD[1].c=(v?20000:ACPP)*ACSZ;ACAD[2].c=ACAD[1].c*2}
+// A contract's yearly salary for a given length (v2), or the plain asking price (older saves).
+const conSal=(o,y)=>EV2()?clamp(r5k(salFor(o)*YM[clamp(y||1,1,3)]),MINSAL,MAXSAL):salFor(o);
+// The most signing bonus a team will go to for a player: about one year's salary for an average starter (75), rising
+// 10% of salary a point above that, up to 3 years' salary. A 90 tops out near 1M, a 72 near 100k.
+const bonCap=c=>c.ask*clamp(1+(dovN(c.o)-75)/10,.5,3);
+const bidSal=(c,y)=>EV2()?clamp(r5k(c.ask*YM[clamp(y||1,1,3)]),MINSAL,MAXSAL):c.ask;
 // Star premium (Belle, Dec 29): above 82 OVR pay climbs faster (1.8k times the square of the points above 82), so a 90 asks
 // about 465k and a 95 about 700k. A team can afford one superstar plus a solid lineup, not two superstars and fill-ins.
 const STARP=1800,starPrem=o=>{const v=dO(o)-82;return v>0?STARP*v*v:0};
 // Pay rises with overall on a power curve: about $45k at 70, $100k at 75, $180k at 80, $305k at 85, and the $400k max from 88.
 // Pay follows where a player ranks, not the number: on the 68-bottom scale an overall is priced as its old 65-bottom equivalent.
 const T2K_OLD=[[0,94.4],[.0133,89.5],[.0555,84.5],[.1399,79.5],[.3643,74.5],[.7665,69.5],[.9932,64.5],[1,62]];
-const salFor=o=>{let d=dO(o);if(typeof S==='undefined'||!S||S.cvv===2)d=cvBack(d);else if(S.t2kv===3)d=cvMap(T2K,T2K_OLD,d);return clamp(Math.round((Math.min(400000,d>=63?60000+(d-63)*11000:60000-(63-d)*5000)+starPrem(o))/5000)*5000,MINSAL,MAXSAL)};
+const salFor=o=>{if(EV2()){const d=dO(o);return clamp(r5k(d<=75?150000-(75-d)*14000:150000+(d-75)*14000+(d-75)*(d-75)*400),MINSAL,MAXSAL)}let d=dO(o);if(typeof S==='undefined'||!S||S.cvv===2)d=cvBack(d);else if(S.t2kv===3)d=cvMap(T2K,T2K_OLD,d);return clamp(Math.round((Math.min(400000,d>=63?60000+(d-63)*11000:60000-(63-d)*5000)+starPrem(o))/5000)*5000,MINSAL,MAXSAL)};
 // Academy: a youth side that costs a fixed chunk of the cap and develops prospects every stage.
 const ACPP=40000,ACSZ=5;
 // Elite academy (Dec 29): the same 5 slots at twice the cost, 40% faster growth and a growth cap 1 higher.
@@ -1469,7 +1491,7 @@ const ACAD=[{n:'None',c:0,sl:0,g:0},{n:'Academy',c:ACPP*ACSZ,sl:ACSZ,g:1},{n:'El
 const ACFL={AM:['us','us','br','br','ca','ar','cl','mx'],EM:['fr','es','tr','gb','de','se','fi','pl','ru','ua','dk'],PA:['kr','kr','jp','ph','id','th','sg','vn','au','in'],CN:['cn','cn','cn','tw','hk']};
 function acadOf(T){const A=T.acad||(T.acad={lvl:0,ids:[]});if(A.lvl>2)A.lvl=2;return A}
 // Performance center (Dec 29): each level (up to 2) costs 150k a year and gives every player on the team +2 boom and -2 bust.
-const FACC=150000,facCost=T=>FACC*Math.min(2,T&&T.fac||0);
+const facCost=T=>FACC*Math.min(2,T&&T.fac||0);
 function setFac(tid,l){const T=S.teams[tid];l=clamp(+l||0,0,2);if(!T||l===(T.fac||0)||!acadOpen())return false;if(l>(T.fac||0)&&moneyRoom(T)<FACC*(l-(T.fac||0)))return false;T.fac=l;return true}
 const acadCost=T=>T.acad&&T.acad.lvl?ACAD[Math.min(2,T.acad.lvl)].c:0;
 const acadOpen=()=>S.fw&&MODE!=='league'?fwOpen():!!(S.off||S.over||(S.phase===0&&!Object.values(S.events||{}).some(ev=>!ev.oqp&&Object.values(ev.m||{}).some(m=>m.res))));
@@ -1564,7 +1586,7 @@ function initMeta(p){const r=seeded('meta'+(p.vid||p.id||p.name));
   if(p.age==null&&realAge(p)!=null)p.age=realAge(p);
   if(p.age==null)p.age=clamp(Math.round((p.fa?20:p.trial?21:23)+(r()+r()+r()-1.5)*4),16,32)+(p.fa?SYEAR()-2027:0);
   if(p.pot==null)p.pot=p.fa&&FAPOT[p.vid]?FAPOT[p.vid]:potFor(ovr(p),p.age,r,vrt(p));
-  if(!p.con&&p.team){const o=ovr(p);p.con={sal:p.trial?MINSAL:clamp(Math.round(salFor(eovr(p))*(.85+Math.random()*.3)/5000)*5000,MINSAL,MAXSAL),yrs:1+Math.floor(Math.random()*3)}}
+  if(!p.con&&p.team){const o=ovr(p);{const y=1+Math.floor(Math.random()*3);p.con={sal:p.trial?MINSAL:EV2()?conSal(eovr(p),y):clamp(Math.round(salFor(eovr(p))*(.85+Math.random()*.3)/5000)*5000,MINSAL,MAXSAL),yrs:y}}}
   return p}
 const payroll=T=>coachSal(T)+T.players.reduce((x,id)=>{const c=S.players[id].con;return x+(c&&c.yrs>0?c.sal||0:0)},0)+acadCost(T)+facCost(T)+taxOf(T)+((T.acad&&T.acad.ids)||[]).reduce((x,id)=>x+((demCon(S.players[id])||{}).sal||0),0);
 // Budget: every team starts with CAP (1.5M) and gets ALLOW (950k) plus sponsor money (up to 400k by regional standing) at the end of each season. Whatever is not spent carries over to the next season.
@@ -1578,7 +1600,7 @@ const SALCAP=1700000;
 // Luxury tax (Belle, Dec 29) replaces the hard cap for main rosters: salary above TAXLINE costs an extra 50% (TAXR) on top,
 // paid out of the budget like the salaries. A team can spend what it has, but every dollar over the line costs $1.50.
 // SALCAP is no longer used: tier 2 orgs pay the luxury tax like tier 1 (Belle, Dec 29).
-const TAXLINE=1500000,TAXR=.5,taxOn=pp=>TAXR*Math.max(0,pp-TAXLINE),taxOf=T=>taxOn(plPay(T));
+let TAXLINE=1500000;const TAXR=.5,taxOn=pp=>TAXR*Math.max(0,pp-TAXLINE),taxOf=T=>taxOn(plPay(T));
 const plPay=T=>T.players.reduce((x,id)=>{const c=(S.players[id]||{}).con;return x+(c&&c.yrs>0?c.sal||0:0)},0);
 const moneyRoom=T=>budget(T)-spentOf(T);
 const addCost=(T,add,rem=0)=>{const pp=plPay(T);return add-rem+taxOn(pp-rem+add)-taxOn(pp)};
@@ -1598,7 +1620,7 @@ const BADGES={cd:['Aim Trainer','A flat boost to every player\'s Aim and Headsho
   mg:['Mind Games','A bigger edge when your game plan counters theirs.'],td:['Talent Developer','Extra offseason growth for players 22 and under.'],pe:['Prime Extender','Players 28 and older decline slower and play a little better.'],
   vm:['Vibe Merchant','Chemistry builds faster, drops less after roster moves, and can go higher.'],sg:['Student of the Game','Agent training takes fewer matches, new agents swing less, and off-pool agents hurt less.'],
   pc:['Performance Coach','Better boom odds and lower bust odds.'],sf:['Diamond Polisher','Academy prospects develop faster.'],at:['After School Tutor','Pick a focus player each season who plays better and develops better.'],pr:['Silver Tongue','Can talk a player who wants a move into staying one more year.'],sc:['Stud Finder','Scouts see the true potential grade of other teams\' players and free agents more often.']};
-const BKEYS=Object.keys(BADGES),CSLOTS=5,CB_NEW=100000,CB_ELITE=200000,CBUYMAX=3;
+const BKEYS=Object.keys(BADGES),CSLOTS=5,CBUYMAX=3;
 const bName=(k,l)=>(l>=2?'Elite ':'')+BADGES[k][0];
 function genCoach(seed){const r=seeded('cg'+seed),pick=a=>a[Math.floor(r()*a.length)];const n=pick(['Kade','Mirko','Ressa','Tavo','Lune','Bram','Oskar','Yuri','Dax','Noor','Ilya','Senna'])+(r()<.5?pick(['','x','o','zz','7']):'');return{name:n,flag:gcFlag(seed),b:{}}}
 function gcFlag(seed){const r=seeded('cf'+seed),T=S&&S.teams&&S.teams[seed],reg=T?T.reg:RK[Math.floor(r()*RK.length)],a=ACFL[reg]||['us'];return a[Math.floor(r()*a.length)]}
@@ -1609,12 +1631,12 @@ const c0Year=()=>Math.min(SYEAR(),...(S.past||[]).map(p=>p.y));
 function coachPool(){if(S.cpool){for(const c of S.cpool)if(!c.flag||c.flag==='un'){const k=CPOOL0.find(x=>x[0]===c.name);c.flag=k&&k[1]?k[1]:gcFlag('pool'+c.name)}return S.cpool}const used=new Set(PTV().map(T=>coachOf(T).name));
   S.cpool=CPOOL0.filter(([n])=>!used.has(n)).map(([n,f],i)=>({name:n,flag:f,b:seedBadges('p'+n,i%3===0?2:1,.15)}));for(let i=0;i<4;i++)S.cpool.push({...genCoach('pool'+i),b:seedBadges('g'+i,i%2,.0)});return S.cpool}
 const cbl=(T,k)=>T?((coachOf(T).b||{})[k]||0):0;
-const coachSal=T=>{const b=coachOf(T).b||{};return 30000+Object.values(b).reduce((x,l)=>x+l*15000,0)};
+const coachSal=T=>{const b=coachOf(T).b||{};return CSAL0+Object.values(b).reduce((x,l)=>x+l*CSALB,0)};
 const cbKey=()=>S.off||S.over?SYEAR()+1:SYEAR();
 const cbUsed=T=>T.cbuy&&T.cbuy.y===cbKey()?T.cbuy.n:0;
 // A third badge purchase in the same year costs 50% more (Dec 29).
 function cbCost(T,k){const l=cbl(T,k),m=cbUsed(T)>=2?1.5:1;return l>=2?null:l===1?CB_ELITE*m:Object.keys(coachOf(T).b).length>=CSLOTS?null:CB_NEW*m}
-function cbBuy(tid,k){const T=S.teams[tid];if(!T||!BADGES[k]||cbUsed(T)>=CBUYMAX)return false;const cost=cbCost(T,k);if(cost==null)return false;if(moneyRoom(T)<cost+15000)return false;const C=coachOf(T);C.b[k]=(C.b[k]||0)+1;T.bank=budget(T)-cost;charge(T,15000);T.cbuy={y:cbKey(),n:cbUsed(T)+1};(T.cspent=T.cspent||{})[cbKey()]=((T.cspent||{})[cbKey()]||0)+cost;return true}
+function cbBuy(tid,k){const T=S.teams[tid];if(!T||!BADGES[k]||cbUsed(T)>=CBUYMAX)return false;const cost=cbCost(T,k);if(cost==null)return false;if(moneyRoom(T)<cost+CSALB)return false;const C=coachOf(T);C.b[k]=(C.b[k]||0)+1;T.bank=budget(T)-cost;charge(T,CSALB);T.cbuy={y:cbKey(),n:cbUsed(T)+1};(T.cspent=T.cspent||{})[cbKey()]=((T.cspent||{})[cbKey()]||0)+cost;return true}
 function cbDrop(tid,k){const T=S.teams[tid];const C=coachOf(T);if(!C.b[k])return false;delete C.b[k];return true}
 
 // ---- Coach movement ----
@@ -1694,7 +1716,7 @@ function coachReRow(T){const C=coachOf(T);if(C.cy==null||C.cy>0||MODE==='league'
   return `<h3 class="mlbl" style="margin-top:6px">Head coach</h3><div class="mteam" style="margin-bottom:12px"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Coach</th><th>Badges</th><th class="n">Salary</th><th>Re-sign</th></tr></thead><tbody><tr><td class="pc">${cLink(T.id,`<span class="mpn">${flag(C.flag)}<b>${esc(C.name)}</b></span>`)}${w?'<small class="sub" title="He wants a new challenge. He leaves when free agency opens unless he is persuaded.">Wants a move</small>':C.pr1===SYEAR()?'<small class="sub">Persuaded · 1 more year</small>':''}</td><td><span class="ccb">${bIcons(C.b,24)||'<span class="note">No badges</span>'}</span></td><td class="n">${money(coachSal(T))}</td><td class="ract">${act}</td></tr></tbody></table></div></div>
     <p class="note" style="margin-top:-4px">His contract is up. Re-sign him, hire a new coach from the market below, or he leaves with his badges when free agency opens.</p>${coachMarket(T)}`}
 function coachMarket(T){const P=coachPool();return `<h3 class="mlbl" style="margin-top:20px">Coach market</h3><p class="note">Between seasons you can hire a different head coach. Your current coach takes his place in the market, badges and all${cBuyout(T)?`, and you pay out the rest of his contract (${money(cBuyout(T))})`:''}. Coaches fired or released by other teams land here too.</p>
-    <div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Coach</th><th>Badges</th><th class="n">Salary</th><th></th></tr></thead><tbody>${P.map((c,i)=>`<tr><td class="pc">${cLink('pool:'+c.name,`<span class="mpn">${flag(c.flag)}<b>${esc(c.name)}</b></span>`)}</td><td><span class="ccb">${bIcons(c.b,24)||'<span class="note">No badges</span>'}</span></td><td class="n">${money(30000+Object.values(c.b).reduce((x,l)=>x+l*15000,0))}</td><td><button class="edit" data-act="chire" data-i="${i}" ${cBuyout(T)>moneyRoom(T)?'disabled':''}>Hire${cBuyout(T)?` · buyout ${money(cBuyout(T))}`:''}</button></td></tr>`).join('')}</tbody></table></div></div>`}
+    <div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Coach</th><th>Badges</th><th class="n">Salary</th><th></th></tr></thead><tbody>${P.map((c,i)=>`<tr><td class="pc">${cLink('pool:'+c.name,`<span class="mpn">${flag(c.flag)}<b>${esc(c.name)}</b></span>`)}</td><td><span class="ccb">${bIcons(c.b,24)||'<span class="note">No badges</span>'}</span></td><td class="n">${money(CSAL0+Object.values(c.b).reduce((x,l)=>x+l*CSALB,0))}</td><td><button class="edit" data-act="chire" data-i="${i}" ${cBuyout(T)>moneyRoom(T)?'disabled':''}>Hire${cBuyout(T)?` · buyout ${money(cBuyout(T))}`:''}</button></td></tr>`).join('')}</tbody></table></div></div>`}
 let OFFMSG='',CBSEL=null,CVW={sel:null,pick:null};
 function viewCoachProf(id){const C=coachById(id);if(!C){VIEWP=null;return viewHome()}const T=S.teams[id],ks=Object.keys(C.b);const sel=ks.includes(CBSEL)?CBSEL:ks[0];
   const list=ks.map(k=>`<button type="button" class="cbl${k===sel?' on':''}" data-act="cbsel" data-k="${k}">${bIcon(k,C.b[k],34)}<span>${esc(bName(k,C.b[k]).toUpperCase())}</span></button>`).join('')+Array.from({length:CSLOTS-ks.length},()=>`<div class="cbl empty"><span class="cbe"></span><span>EMPTY SLOT</span></div>`).join('');
@@ -1732,7 +1754,10 @@ const wantsOut=p=>!!(p&&p.wo===SYEAR());
 const PRCH=[0,.5,.9],prBlocked=p=>p.prY===SYEAR()-1,canPersuade=(T,p)=>!!(T&&p&&wantsOut(p)&&cbl(T,'pr')>0&&!prBlocked(p)&&p.prT!==SYEAR());
 function persuade(T,p){if(!canPersuade(T,p))return null;p.prT=SYEAR();if(Math.random()<PRCH[cbl(T,'pr')]){p.wo=null;p.prY=SYEAR();p.pr1=SYEAR();return true}return false}
 // Winning raises a player's price: on a team that won an event this year he asks 20% more at re-signing.
-const askRe=p=>Math.round(salFor(eovr(p))*(wantsOut(p)||p.pr1===SYEAR()?1.3:1)*(p.ttl===SYEAR()?(p.chw===SYEAR()?1.35:1.2):1)/5000)*5000;
+// v2: re-signing is the fixed salary for the length; a player who wants out, or just won a title, asks for a one-time bonus instead.
+const reMult=p=>(wantsOut(p)||p.pr1===SYEAR()?1.3:1)*(p.ttl===SYEAR()?(p.chw===SYEAR()?1.35:1.2):1);
+const reSal=(p,y)=>conSal(eovr(p),y),reBon=p=>EV2()?r5k(salFor(eovr(p))*(reMult(p)-1)*2):0;
+const askRe=p=>EV2()?reSal(p,1):Math.round(salFor(eovr(p))*(wantsOut(p)||p.pr1===SYEAR()?1.3:1)*(p.ttl===SYEAR()?(p.chw===SYEAR()?1.35:1.2):1)/5000)*5000;
 // Rich AI teams can buy out a player with time left on his deal at another AI team, but only one who wants the move:
 // the buyer must be clearly stronger (3+ team overall) and his current team missed Champions or he has outgrown it.
 // The fee is steep: 1.5x what is left on his contract, at least $400k, and the seller must not need him for a title push.
@@ -1745,7 +1770,7 @@ function aiPoach(){const lost=new Set(),cht=new Set(((S.events||{}).ch||{}).team
         // A player on a Champions team only leaves for money: a contract ending next year and a 40% raise.
         const outgrown=dov(p)>=teamOvr(A)+3,lure=inCh&&p.con.yrs===1;if(inCh&&!outgrown&&!lure)continue;
         const g=coreBest(core.concat({o:ovr(p),r:p.role,ag:p.ag})).v-base;if(g<2)continue;
-        const sal=Math.round(Math.max(p.con.sal,salFor(eovr(p)))*(lure&&!outgrown?1.4:1)/5000)*5000,fee=Math.max(400000,Math.round(p.con.sal*Math.min(3,p.con.yrs)*1.5/5000)*5000);
+        const sal=Math.round(Math.max(p.con.sal,salFor(eovr(p)))*(lure&&!outgrown&&!EV2()?1.4:1)/5000)*5000,fee=Math.max(EV2()?250000:400000,Math.round(p.con.sal*Math.min(3,p.con.yrs)*1.5/5000)*5000);
         if(capRoom(B)<sal+fee)continue;const v=g-(sal+fee)/250000;if(!best||v>best.v)best={A,p,sal,fee,v,lure:lure&&!outgrown}}}
     // A title-team player tempted by money says yes less than half the time.
     if(!best||best.lure&&Math.random()>.4)continue;const {A,p,sal,fee}=best;
@@ -1761,16 +1786,19 @@ function aiRichAcad(){for(const T of PTV()){if(isHuman(T.id))continue;const A=ac
 // Raised to 1.25M with the star premium (Belle, Dec 29), so a partner team can keep a superstar and a solid lineup around him.
 // Income by results (Belle, Dec 29): a 1.25M base, plus sponsor money set by the season's regional standing (250k for 1st,
 // falling evenly to 0 for last), plus prize money at 40%, so an average team about breaks even and winning pays.
-let ALLOW=1250000;const SPON=250000;
+let ALLOW=1250000,SPON=250000;
 const sponOf=T=>Math.round(SPON*(1-regRank(T))/5000)*5000;
-function rollBudgets(){const sp={};for(const T of PTV())sp[T.id]=sponOf(T);for(const T of PTV()){const left=budget(T)-spentOf(T);T.lastSaved=left;T.lastPrize=T.prizeY||0;T.lastSpon=sp[T.id];T.prizeY=0;T.bank=Math.max(ALLOW*.5,left+ALLOW+sp[T.id]);T.spent=null}S.locked=false;if(S.mkt)delete S.mkt}
+function rollBudgets(){const sp={};for(const T of PTV())sp[T.id]=sponOf(T);for(const T of PTV()){let left=budget(T)-spentOf(T);
+    // v2 spending floor: a team that spent under PFLOOR on its payroll and signing bonuses loses the difference, so a roster
+    // of minimum deals can't bank most of the year's money for next year's bidding.
+    const fl=EV2()?Math.max(0,PFLOOR-spentOf(T)-(T.bonY||0)):0;left-=fl;T.lastFloor=fl;T.bonY=0;T.lastSaved=left;T.lastPrize=T.prizeY||0;T.lastSpon=sp[T.id];T.prizeY=0;T.bank=Math.max(ALLOW*.5,left+ALLOW+sp[T.id]);T.spent=null}S.locked=false;if(S.mkt)delete S.mkt}
 function faMeta(f){if(f.pro){const p=S.players[f.pro];return{age:p.age,pot:p.pot,ask:salFor(eovr(p)),o:ovr(p)}}const sp=S&&S.players[faId(f.vid)];if(sp){initMeta(sp);return{age:sp.age,pot:sp.pot,ask:salFor(eovr(sp)),o:ovr(sp)}}
   if(f.rk)return{age:f.rkA+SYEAR()+(S.off?1:0)-f.rk,pot:f.rkP,ask:salFor(eovr(f)),o:f.ovr};
   if(!f._m){const r=seeded('meta'+f.vid);let a=clamp(Math.round(20+(r()+r()+r()-1.5)*4),16,32);if(FABD[f.vid])a=bdAge(FABD[f.vid],2027);if(FAAGE[f.vid])a=FAAGE[f.vid];if(edAge(f.vid)!=null)a=edAge(f.vid);f._m={a,pot:FAPOT[f.vid]||potFor(f.ovr,a,r)}}
   const pd=(S&&S.fpd&&S.fpd[f.vid])||0;return{age:f._m.a+SYEAR()-2027,pot:f.dp!=null?Math.max(f.ovr,Math.round(invO(f.dp)+pd)):Math.max(f.ovr,Math.round(f._m.pot+pd)),ask:salFor(eovr(f)),o:f.ovr}}
 const proFAs=()=>Object.values(S.players).filter(p=>!p.team&&(!p.fa||p.t1)&&!p.trial&&!p.acad&&!p.ret);
 function releaseAny(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p)return;p.relBy=tid+SYEAR();T.players=T.players.filter(x=>x!==pid);T.starters=T.starters.filter(x=>x!==pid);p.lastReg=T.reg;p.lastTeam=tid;p.team=null;p.con=null;const h=(p.hist||[]).filter(x=>x[0]===tid&&!x[2]).pop();if(h){h[2]=hiL();h[4]=hiE()}}
-function signPro(tid,pid,yrs=2){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||T.players.length>=ROSTERMAX)return false;if(isImport(p,T)&&importsOf(T)>=MAXIMP)return false;const ask=salFor(eovr(p));if(capRoom(T)<ask)return false;
+function signPro(tid,pid,yrs=2){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||T.players.length>=ROSTERMAX)return false;if(isImport(p,T)&&importsOf(T)>=MAXIMP)return false;const ask=conSal(eovr(p),yrs);if(capRoom(T)<ask)return false;
   p.team=tid;p.con={sal:ask,yrs};lockNew(p);charge(T,ask);(p.hist=p.hist||[]).push([tid,hiL(),null,hiY()]);T.players.push(pid);if(T.starters.length<5)T.starters.push(pid);return true}
 function releaseP(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!T.players.includes(pid)||!canRelease(p))return false;releaseAny(tid,pid);return true}
 // Fill open slots with the best available free agents from the team's region, favouring roles the roster lacks.
@@ -1943,8 +1971,8 @@ function newGame(uid){
     teams[id]={id,name,short,reg,status:st,style,players:ids,starters:ids.slice(0,5),form:0,chem:1,base};giveMaps(teams[id]);
   }
   poolSet(MAP0);
-  S={agw:AGW0(),agwv:0,pool:MAP0.slice(),lastPatch:MAPLAST0,cvv:2,gwp:1,v:2,rfix:4,capv:1,agev:7,practice:MAPS[0],agentPicks:{},mapPlays:{},logBy:{},lastBy:{},veto:null,user:uid,teams,players,phase:0,events:{},order:[],pts:{},tactic:'adapt',focus:'aim',last:null,tab:'home',evSel:null,ptsReg:uid?teams[uid].reg:'AM',log:[],over:false,season:2027};
-  for(const id in teams)S.pts[id]=0;
+  S={ev:2,agw:AGW0(),agwv:0,pool:MAP0.slice(),lastPatch:MAPLAST0,cvv:2,gwp:1,v:2,rfix:4,capv:1,agev:7,practice:MAPS[0],agentPicks:{},mapPlays:{},logBy:{},lastBy:{},veto:null,user:uid,teams,players,phase:0,events:{},order:[],pts:{},tactic:'adapt',focus:'aim',last:null,tab:'home',evSel:null,ptsReg:uid?teams[uid].reg:'AM',log:[],over:false,season:2027};
+  setEcon(S);for(const id in teams)S.pts[id]=0;
   // Drop any rookie classes left in the free agent pool by a previous save.
   injectRookies(S);
   applyBase(S);{const R=DELS();if(R.size)for(const p of Object.values(S.players)){if(p.fa||p.trial||!R.has('n:'+p.name))continue;for(const T of Object.values(S.teams)){T.players=T.players.filter(x=>x!==p.id);T.starters=T.starters.filter(x=>x!==p.id)}delete S.players[p.id]}}
@@ -2182,7 +2210,7 @@ function ready(ev){
 }
 // Prize money: real 2026 VCT prize splits, scaled by PRIZEMULT (40%, so prize money doesn't let the winners run away from the league). Paid by final placing into the team's budget.
 // Masters ($1M) and Champions ($2.25M) splits are the published ones. Regional Stage cups use the $250k regional pool with an assumed split. Kickoff paid nothing.
-const PRIZEMULT=.4;
+let PRIZEMULT=.4;
 const PRIZE={masters:[350e3,200e3,125e3,75e3,50e3,50e3,35e3,35e3,25e3,25e3,15e3,15e3],
   champs:[1e6,400e3,250e3,130e3,85e3,85e3,50e3,50e3,30e3,30e3,30e3,30e3,20e3,20e3,20e3,20e3],
   cup:[100e3,60e3,40e3,25e3,7.5e3,7.5e3,5e3,5e3],cup12:[100e3,60e3,40e3,25e3,7.5e3,7.5e3,5e3,5e3,0,0,0,0],de8:[],tri12:[]};
@@ -2493,7 +2521,7 @@ function beginOffseason(){
 }
 const inAcadAny=p=>!!(p&&p.acad&&!p.team);
 function expiring(T){return T.players.filter(id=>{const c=S.players[id].con;return c&&c.yrs<=0})}
-function resign(tid,pid,yrs){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!p.con||p.con.yrs>0||wantsOut(p))return false;if(p.pr1===SYEAR())yrs=1;const ask=askRe(p);if(payroll(T)+ask>budget(T)||!salOK(T,ask,(p.con&&p.con.sal)||0))return false;p.con={sal:ask,yrs:clamp(yrs,1,3)};return true}
+function resign(tid,pid,yrs){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!p.con||p.con.yrs>0||wantsOut(p))return false;if(p.pr1===SYEAR())yrs=1;const ask=EV2()?reSal(p,yrs):askRe(p),bon=reBon(p);if(payroll(T)+ask>budget(T)||!salOK(T,ask,(p.con&&p.con.sal)||0))return false;if(bon&&moneyRoom(T)-addCost(T,ask,(p.con&&p.con.sal)||0)<bon)return false;p.con={sal:ask,yrs:clamp(yrs,1,3)};if(bon){T.bank=budget(T)-bon;T.bonY=(T.bonY||0)+bon}return true}
 
 // ---------- rookie classes ----------
 // Every offseason each region gets a class of 20-25 players aged 16–21 for next season: a core of 8 to 18 set by its hidden theme, filled out with
@@ -3179,7 +3207,7 @@ const FWN=4,FWPH={mull:'Mulling',mull2:'Final mull',war:'Bidding war'},fwShut=st
 const fwOpen=()=>{const F=S&&S.fw;if(!F||F.done)return false;if(F.n<FWN)F.n=FWN;return true};
 // Asking prices move during free agency: +10% when a player starts mulling several offers, -10% a week with no offers (down to 70%).
 const fwAm=key=>(S&&S.fw&&S.fw.am&&S.fw.am[key])||1;
-const fwAsk=(key,a)=>Math.round(a*fwAm(key)/5000)*5000;
+const fwAsk=(key,a)=>EV2()?a:Math.round(a*fwAm(key)/5000)*5000;
 // A player's free agency status: mulling (several close offers, week 2) or a bidding war (the top 2 teams, week 3).
 const fwSt=key=>(S&&S.fw&&S.fw.st&&S.fw.st[key])||null;
 function openFW(k){if(!S||MODE==='league')return;S.fw={k,wk:1,n:FWN,bids:{},log:[],done:false,ac0:1,ai:null};
@@ -3211,20 +3239,24 @@ function fwCand(key){const [k,...r]=key.split(':');const id=r.join(':');
   const f=FAMAP.get(id);if(!f||faTeam(f.vid))return null;return{key,o:fo(f),r:f.role,ag:f.ag,ask:fwAsk(key,faMeta(f).ask),reg:f.reg,name:f.name,vid:f.vid}}
 const fwImp=(T,c)=>c.pid?isImport(S.players[c.pid],T):c.vid?fImp(FAMAP.get(String(c.vid)),T):!!(c.reg&&c.reg!==T.reg);
 // Money a team has already promised in open bids this week.
-const fwCommit=tid=>Object.values((S.fw&&S.fw.bids)||{}).reduce((x,b)=>x+(b.t===tid&&!b.ac?b.sal:0),0);
+const fwCommit=tid=>Object.values((S.fw&&S.fw.bids)||{}).reduce((x,b)=>x+(b.t===tid&&!b.ac?b.sal+(b.bon||0):0),0);
 function fwMyBids(){const F=S.fw||{},m={};for(const [k,o] of Object.entries(F.off||{}))if(o[S.user])m[k]={t:S.user,...o[S.user],old:1};for(const [k,b] of Object.entries(F.bids||{}))if(b.t===S.user)m[k]=b;return Object.entries(m)}
-function fwBidWhy(T,c,sal){if(!c)return'Already signed';{const st=fwSt(c.key);if(fwShut(st)&&!st.teams.includes(T.id))return FWPH[st.ph]+': '+st.teams.map(t=>S.teams[t].short).join(' vs ')}const mine=fwMyBids().filter(([k,b])=>k!==c.key&&!b.ac);
+function fwBidWhy(T,c,sal,bon=0){if(!c)return'Already signed';{const st=fwSt(c.key);if(fwShut(st)&&!st.teams.includes(T.id))return FWPH[st.ph]+': '+st.teams.map(t=>S.teams[t].short).join(' vs ')}const mine=fwMyBids().filter(([k,b])=>k!==c.key&&!b.ac);
   if(T.players.length+mine.length>=ROSTERMAX)return'Roster full';if(fwImp(T,c)&&importsOf(T)+mine.filter(([k])=>{const x=fwCand(k);return x&&fwImp(T,x)}).length>=MAXIMP)return'Import limit';
-  if(capRoom(T)-mine.reduce((x,[,b])=>x+b.sal,0)<sal)return'Over budget';return''}
-function fwBid(key,mult,yrs,amt){const T=S.teams[S.user],c=fwCand(key);if(!fwOpen()||!c)return false;const sal=Math.min(MAXSAL,amt?Math.round(amt/5000)*5000:Math.round(c.ask*mult/5000)*5000);if(sal<c.ask)return false;if(fwBidWhy(T,c,sal))return false;
+  if(capRoom(T)-mine.reduce((x,[,b])=>x+b.sal,0)<sal)return'Over budget';if(EV2()&&moneyRoom(T)-mine.reduce((x,[,b])=>x+b.sal+(b.bon||0),0)<sal+bon)return'Not enough money';return''}
+function fwBid(key,mult,yrs,amt){const T=S.teams[S.user],c=fwCand(key);if(!fwOpen()||!c)return false;
+  if(EV2()){const y=clamp(+yrs||2,1,3),sal=bidSal(c,y),bon=Math.max(0,r5k(amt!=null?amt:c.ask*mult));if(sal>MAXSAL||fwBidWhy(T,c,sal,bon))return false;S.fw.bids[key]={t:S.user,sal,yrs:y,bon};return true}
+  const sal=Math.min(MAXSAL,amt?Math.round(amt/5000)*5000:Math.round(c.ask*mult/5000)*5000);if(sal<c.ask)return false;if(fwBidWhy(T,c,sal))return false;
   S.fw.bids[key]={t:S.user,sal,yrs:clamp(+yrs||2,1,3)};return true}
 // Academy offers are bids too: they cost nothing extra (the slot is already paid for) but a player always prefers any main roster offer.
 function fwAcWhy(T,c){if(!c||(!c.vid&&!c.pid))return'Not available';if(c.pid&&!proAcOk(S.players[c.pid]))return'Only 23 or younger and 74 OVR or lower';const A=acadOf(T);if(!A.lvl)return'No academy';
   const n=A.ids.length+fwMyBids().filter(([k,b])=>b.ac&&k!==c.key).length;return n>=ACSZ?'Academy full':''}
 function fwBidAc(vid){const T=S.teams[S.user],key=String(vid).includes(':')?String(vid):'f:'+vid,c=fwCand(key);if(!fwOpen()||fwAcWhy(T,c))return false;S.fw.bids[key]={t:S.user,sal:0,yrs:0,ac:true};return true}
-function signCand(tid,c,sal,yrs){const T=S.teams[tid];let id;
+function signCand(tid,c,sal,yrs,bon=0){const T=S.teams[tid];let id;
   if(c.pid){if(!signPro(tid,c.pid,yrs))return false;id=c.pid}else{if(!signFA(tid,c.vid,false))return false;id=faId(c.vid)}
   const p=S.players[id];const old=p.con?p.con.sal:0;p.con={sal,yrs};if(S.locked)T.spent=spentOf(T)+sal-old;
+  // v2: the signing bonus comes straight out of the bank, once.
+  if(bon>0){T.bank=budget(T)-bon;T.bonY=(T.bonY||0)+bon}
   logMove(tid,c.pid?'pro':'fa',p.name,null,null,id);return id}
 // AI teams bid on the player who improves their core the most, if they can afford him. Weaker teams and teams short of 5 bid harder.
 // Teams go in random order. A fresh player takes at most 6 offers in a week. Any number of teams can jump in on a mulling player,
@@ -3251,12 +3283,16 @@ function aiBids(){const pool=fwCands();const out=[],cnt={};const F=S.fw||{};
     if(T.players.length>=ROSTERMAX&&!bench)continue;if(bench)room+=((S.players[bench.id].con||{}).sal||0);
     // Clearing cap for a star: a team can cut its weakest player to fit someone at least 5 OVR better (once a week).
     let cutW=bench?null:cutFor(T),cutSal=cutW?((S.players[cutW.id].con||{}).sal||0):0;
-    const opts=[];for(const c of pool){const st=fwSt(c.key);if(st&&(fwShut(st)||st.teams.includes(T.id)))continue;if(T.chal&&c.vid&&chalOwn(c.vid))continue;const imp=fwImp(T,c);if(imp&&importsOf(T)>=MAXIMP)continue;let cut=null;if(c.ask>room){if(!cutW||c.o-(imp?2:0)-cutW.o<5||c.ask>room+cutSal)continue;cut=cutW}
-      const g=coreBest((cut?core.filter(x=>x.id!==cut.id):core).concat({o:c.o-(imp?2:0),r:c.r,ag:c.ag})).v-base;if(g<(short?.01:T.chal?.5:1-Math.min(.5,wealth(T)*.4)))continue;const fee=c.vid?chalFee({vid:c.vid}):0;if(fee&&moneyRoom(T)-c.ask<fee)continue;const gb=T.chal?g:g+idBonus(T,c);opts.push({c,g:gb,cut,v:gb-(c.ask+fee)/(T.chal?250000:ppt(T))})}
+    const ev2=EV2();let cash=moneyRoom(T)+(bench?((S.players[bench.id].con||{}).sal||0):0);
+    const opts=[];for(const c of pool){const st=fwSt(c.key);if(st&&(fwShut(st)||st.teams.includes(T.id)))continue;if(T.chal&&c.vid&&chalOwn(c.vid))continue;const imp=fwImp(T,c);if(imp&&importsOf(T)>=MAXIMP)continue;const ap=candAP(c),yr=conYrs(ap.age,ap.gap),cs=bidSal(c,yr);let cut=null;if(cs>room){if(!cutW||c.o-(imp?2:0)-cutW.o<5||cs>room+cutSal)continue;cut=cutW}
+      const g=coreBest((cut?core.filter(x=>x.id!==cut.id):core).concat({o:c.o-(imp?2:0),r:c.r,ag:c.ag})).v-base;if(g<(short?.01:T.chal?.5:1-Math.min(.5,wealth(T)*.4)))continue;const fee=c.vid?chalFee({vid:c.vid}):0;if(fee&&moneyRoom(T)-c.ask<fee)continue;const gb=T.chal?g:g+idBonus(T,c);opts.push({c,g:gb,cut,yr,cs,fee,v:gb-(cs+fee)/(T.chal?250000:ppt(T))})}
     opts.sort((a,b)=>b.v-a.v);const n=short?Math.min(opts.length,5-T.players.length+1):T.chal?Math.min(opts.length,2):opts.length&&opts[0].v>0&&opts[0].g>=1.5-Math.min(.75,wealth(T))?1:0;
     const pick=[];for(const o of opts){if(pick.length>=n)break;const st=fwSt(o.c.key),q=cnt[o.c.key]||0;
       if(st?o.g<2:q+Object.keys((F.off||{})[o.c.key]||{}).length>=6)continue;pick.push(o)}
-    for(const o of pick){if(o.cut&&!cutW)continue;const rm=room+(o.cut?cutSal:0);const keep=Math.max(0,5-T.players.length-out.filter(b=>b.t===T.id).length-1)*MINSAL;const sal=Math.min(rm-keep,offerCap(T),Math.round(o.c.ask*(1+clamp(o.g*.025+rnd(0,.08)+(rk>=.5?.04:0)+wealth(T)*.12+(T.chal?.08:0),0,.4))/5000)*5000);if(sal<o.c.ask)continue;
+    for(const o of pick){if(o.cut&&!cutW)continue;const rm=room+(o.cut?cutSal:0);const keep=Math.max(0,5-T.players.length-out.filter(b=>b.t===T.id).length-1)*MINSAL;
+      // v2: the salary is fixed; the team adds a signing bonus worth part of what the upgrade is worth to it over the salary.
+      if(ev2){if(o.cs>rm-keep||o.cs>offerCap(T))continue;const mx=cash+(o.cut?cutSal:0)-o.cs-keep-o.fee;if(mx<0)continue;const sur=Math.max(0,o.g*(T.chal?250000:ppt(T))-o.cs);
+        const fr=clamp(rnd(.2,.5)+(rk>=.5?.1:0)+wealth(T)*.15,0,.85),bon=Math.max(0,r5k(Math.min(mx,sur*fr,bonCap(o.c)*fr)));out.push({key:o.c.key,t:T.id,sal:o.cs,yrs:o.yr,bon});cnt[o.c.key]=(cnt[o.c.key]||0)+1;room=rm-o.cs;cash=cash+(o.cut?cutSal:0)-o.cs-bon-o.fee;if(o.cut)cutW=null;continue}const sal=Math.min(rm-keep,offerCap(T),Math.round(o.c.ask*(1+clamp(o.g*.025+rnd(0,.08)+(rk>=.5?.04:0)+wealth(T)*.12+(T.chal?.08:0),0,.4))/5000)*5000);if(sal<o.c.ask)continue;
       {const ap=candAP(o.c);out.push({key:o.c.key,t:T.id,sal,yrs:conYrs(ap.age,ap.gap)})}cnt[o.c.key]=(cnt[o.c.key]||0)+1;room=rm-sal;if(o.cut)cutW=null}
     const A=T.chal?{lvl:0,ids:[]}:acadOf(T);if(A.lvl&&A.ids.length<ACSZ){const want=ACSZ-A.ids.length;const mainK=new Set(out.filter(b=>b.t===T.id).map(b=>b.key));
       const ps=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&!mainK.has('f:'+f.vid)).map(f=>[f,faMeta(f)]).sort((a,b)=>(b[1].pot-Math.max(0,b[1].age-21)*3)-(a[1].pot-Math.max(0,a[1].age-21)*3)).slice(0,want*3);
@@ -3270,7 +3306,7 @@ function fwAI(){const F=S.fw;if(!fwOpen()||!FA.length)return[];
   if(!F.ai)F.ai=aiBids().concat(aiRaises()).filter(b=>!(b.t&&F.bids[b.key]&&F.bids[b.key].t===b.t));return F.ai}
 // How much a player likes an offer: the pay against his asking price, a spot in that team's top 5, the team's strength and the years.
 // A small fixed lean per team (the same every time) breaks ties. Shown to you as interest from 0 to 100.
-function fwScore(T,c,b){if(b.ac)return -1000;const g=fwGain(T,c);return b.sal/c.ask*100-(T.chal?t2Pen(c.o):0)+(g>0?4+Math.min(6,g*1.5):0)+(teamOvr(T)-80)*.15+(b.yrs||1)*.4+seeded('fws'+c.key+T.id)()*2}
+function fwScore(T,c,b){if(b.ac)return -1000;const g=fwGain(T,c);return (EV2()?100+(b.bon||0)/c.ask*100+((b.yrs||1)-1)*4-(b.yrs||1)*.4:b.sal/c.ask*100)-(T.chal?t2Pen(c.o):0)+(g>0?4+Math.min(6,g*1.5):0)+(teamOvr(T)-80)*.15+(b.yrs||1)*.4+seeded('fws'+c.key+T.id)()*2}
 // Interest: how good the deal is on its own, minus how far it trails the best offer. Only a standout deal reads near 100.
 const fwInt=(sc,best)=>sc<-500?5:clamp(Math.round(Math.min((sc-70)*1.25,100-(best-sc)*2.5)),1,100);
 // Is an offer still possible (budget, imports, roster room)? Returns the player a full AI team would cut, or null if it can't sign him.
@@ -3278,6 +3314,7 @@ function fwValid(T,c,b){if(b.ac){const A=acadOf(T);return (c.vid||(c.pid&&proAcO
   if(fwImp(T,c)&&importsOf(T)>=MAXIMP)return null;let room=capRoom(T),drop=null;
   if(T.players.length>=ROSTERMAX){if(isHuman(T.id))return null;const core=coreOf(T),pk=coreBest(core).pick;drop=core.filter(x=>!pk.includes(x)&&!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0];if(!drop)return null;room+=((S.players[drop.id].con||{}).sal||0)}
   if(room<b.sal&&!drop&&!isHuman(T.id)){const w=cutFor(T);if(w&&c.o-(fwImp(T,c)?2:0)-w.o>=5){drop=w;room+=((S.players[w.id].con||{}).sal||0)}}
+  if(EV2()&&room>=b.sal&&moneyRoom(T)+(room-capRoom(T))-b.sal<(b.bon||0))return null;
   return room>=b.sal?{drop}:null}
 // The player an AI team would cut to clear cap room: its weakest player who isn't newly signed.
 function cutFor(T){if(isHuman(T.id))return null;return coreOf(T).filter(x=>!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0]||null}
@@ -3294,18 +3331,22 @@ function aiRaises(){const F=S.fw,out=[];for(const [key,st] of Object.entries(F.s
     if(Math.random()>(.55+(id==='buy'?.2:0)+(x==='allin'?.2:0)))continue;
     const g=fwGain(T,c),cap=c.ask*(1.3+Math.min(.2,g*.03)+(id==='buy'?.1:0)+(x==='allin'?.15:0)+(id==='sell'?-.15:0));
     const sal=Math.round(Math.min(cap,offerCap(T),capRoom(T)+(fwValid(T,c,b)&&fwValid(T,c,b).drop?((S.players[fwValid(T,c,b).drop.id].con||{}).sal||0):0),b.sal+(lead-mine+rnd(1,4))/100*c.ask)/5000)*5000;
+    if(EV2()){const v=fwValid(T,c,b),ex=v&&v.drop?((S.players[v.drop.id].con||{}).sal||0):0,sur=Math.max(0,g*(T.chal?250000:ppt(T))-b.sal);
+      const bcap=Math.min(bonCap(c)*(1+(id==='buy'?.15:0)+(x==='allin'?.2:0)+(id==='sell'?-.3:0)),sur*.9),bon=r5k(Math.min(bcap,moneyRoom(T)+ex-b.sal,(b.bon||0)+(lead-mine+rnd(1,4))/100*c.ask));if(bon>(b.bon||0))out.push({key,t,sal:b.sal,yrs:b.yrs,bon});continue}
     if(sal>b.sal&&sal>=c.ask)out.push({key,t,sal,yrs:b.yrs})}}return out}
 const bidsOn=key=>fwOpen()?fwOffers(key).filter(b=>b.t!==S.user):[];
+// Bid amounts on the boards: the salary, plus the signing bonus in v2 games.
+const bAmt=b=>EV2()&&b.bon?money(b.sal)+'+'+money(b.bon):money(b.sal),bTtl=b=>money(b.sal)+' a year'+(b.bon?' + '+money(b.bon)+' bonus':'');
 const bidMini=key=>{const L=fwOpen()?fwOffers(key).map(b=>b.t===S.user?{...b,me:1}:b):[];
   L.sort((a,b)=>(b.me?1:0)-(a.me?1:0)||(a.ac?1:0)-(b.ac?1:0)||b.sal-a.sal);
-  const row=b=>`<div class="fbr${b.me?' me':''}${b.ac?' ac':''}" title="${esc(S.teams[b.t].name)}: ${b.ac?'academy offer':money(b.sal)+' · '+b.yrs+' yr'+(b.yrs>1?'s':'')}">${mini(b.t)}<span>${b.me?'You':esc(S.teams[b.t].short)}</span><b>${b.ac?'Acad':money(b.sal)}</b></div>`;
+  const row=b=>`<div class="fbr${b.me?' me':''}${b.ac?' ac':''}" title="${esc(S.teams[b.t].name)}: ${b.ac?'academy offer':bTtl(b)+' · '+b.yrs+' yr'+(b.yrs>1?'s':'')}">${mini(b.t)}<span>${b.me?'You':esc(S.teams[b.t].short)}</span><b>${b.ac?'Acad':bAmt(b)}</b></div>`;
   const body=!L.length?'<div class="fbr tbd"><span>No bids</span></div>':L.map(row).join('')+(L.length===1?'<div class="fbr blank"></div>':'');
   const st=fwSt(key),tag=st?`<div class="fbst ${st.ph}">${FWPH[st.ph]}</div>`:'';
   if(L.length<=2)return `<div class="fbwrap">${tag}<button type="button" class="bm fbx fbbtn${L.length?'':' none'}" data-fwoff="${esc(key)}" title="See every offer and the player's interest">${body}</button></div>`;
   // Three or more bids: the box stays two rows tall (top bid, then the next teams' logos); click it to open every offer in full.
   const nx=L.slice(1,4),extra=L.length-1-nx.length;
-  return `<div class="fbwrap">${tag}<div class="sdd fbd"><div class="fbs"><div class="bm fbx fbbtn" data-fwoff="${esc(key)}" role="button" tabindex="0">${row(L[0])}<div class="fbr more"><span class="fst">${nx.map(b=>mini(b.t)).join('')}</span><span>${extra>0?'+'+extra:''}</span><b>${L.length} ▾</b></div></div></div><div class="sddm fbdm"><div class="fbdh"><span>All offers</span><span>${L.length} teams</span></div><div class="bm">${L.map(b=>`<div class="fbr${b.me?' me':''}${b.ac?' ac':''}">${mini(b.t)}<span>${b.me?'You':esc(S.teams[b.t].name)}</span><i>${b.ac?'':b.yrs+' yr'+(b.yrs>1?'s':'')}</i><b>${b.ac?'Acad':money(b.sal)}</b></div>`).join('')}</div></div></div></div>`};
-const bidChips=(key,me)=>{const L=(me&&fwOpen()?fwOffers(key):bidsOn(key)).slice().sort((a,b)=>(b.t===S.user?1:0)-(a.t===S.user?1:0)||(b.ac?0:b.sal)-(a.ac?0:a.sal));return L.length?`<div class="fwo" title="Bids this week">${L.map(b=>`<span class="${b.t===S.user?'me':''}" title="${esc(S.teams[b.t].name)}: ${b.ac?'academy offer':money(b.sal)+' · '+b.yrs+' yr'+(b.yrs>1?'s':'')}">${mini(b.t)}${b.ac?'Acad':money(b.sal)}</span>`).join('')}</div>`:''};
+  return `<div class="fbwrap">${tag}<div class="sdd fbd"><div class="fbs"><div class="bm fbx fbbtn" data-fwoff="${esc(key)}" role="button" tabindex="0">${row(L[0])}<div class="fbr more"><span class="fst">${nx.map(b=>mini(b.t)).join('')}</span><span>${extra>0?'+'+extra:''}</span><b>${L.length} ▾</b></div></div></div><div class="sddm fbdm"><div class="fbdh"><span>All offers</span><span>${L.length} teams</span></div><div class="bm">${L.map(b=>`<div class="fbr${b.me?' me':''}${b.ac?' ac':''}">${mini(b.t)}<span>${b.me?'You':esc(S.teams[b.t].name)}</span><i>${b.ac?'':b.yrs+' yr'+(b.yrs>1?'s':'')}</i><b>${b.ac?'Acad':bAmt(b)}</b></div>`).join('')}</div></div></div></div>`};
+const bidChips=(key,me)=>{const L=(me&&fwOpen()?fwOffers(key):bidsOn(key)).slice().sort((a,b)=>(b.t===S.user?1:0)-(a.t===S.user?1:0)||(b.ac?0:b.sal)-(a.ac?0:a.sal));return L.length?`<div class="fwo" title="Bids this week">${L.map(b=>`<span class="${b.t===S.user?'me':''}" title="${esc(S.teams[b.t].name)}: ${b.ac?'academy offer':bTtl(b)+' · '+b.yrs+' yr'+(b.yrs>1?'s':'')}">${mini(b.t)}${b.ac?'Acad':bAmt(b)}</span>`).join('')}</div>`:''};
 function resolveWeek(){if(!fwOpen())return;const F=S.fw;F.off=F.off||{};F.st=F.st||{};F.am=F.am||{};
   const keys=[...new Set(fwAI().map(b=>b.key).concat(Object.keys(F.bids),Object.keys(F.off)))].map(k=>[k,fwCand(k)]).filter(x=>x[1]).sort((a,b)=>b[1].o-a[1].o);const items=[],last=F.wk>=F.n;
   const R={};for(const [key] of keys)R[key]=fwRank(key);
@@ -3319,14 +3360,14 @@ function resolveWeek(){if(!fwOpen())return;const F=S.fw;F.off=F.off||{};F.st=F.s
     // Not decided yet: several close offers start him mulling, and a mulling player who still can't choose goes to a bidding war between the top 2.
     // Mulling (anyone can bid or raise) → final mull (top 3 only) → bidding war (top 2) → the best offer wins.
     if(!clear&&!last&&!(st&&st.ph==='war')){const nx=!st?'mull':st.ph==='mull'?'mull2':'war';const top=nx==='mull'?offers:offers.slice(0,nx==='mull2'?3:2);
-      F.st[key]={ph:nx,teams:top.map(o=>o.t)};F.off[key]=Object.fromEntries(top.map(o=>[o.t,{sal:o.sal,yrs:o.yrs,...(o.ac?{ac:true}:{})}]));
+      F.st[key]={ph:nx,teams:top.map(o=>o.t)};F.off[key]=Object.fromEntries(top.map(o=>[o.t,{sal:o.sal,yrs:o.yrs,...(o.bon?{bon:o.bon}:{}),...(o.ac?{ac:true}:{})}]));
       if(!st&&!soft)F.am[key]=Math.min(1.6,fwAm(key)*1.1);
       items.push({n:c.name,o:c.o,t:null,ph:F.st[key].ph,soft,teams:top.map(o=>o.t),k:offers.length,you:youBid?F.st[key].ph:null});continue}
     delete F.off[key];delete F.st[key];const w=offers[0],T=S.teams[w.t];
     if(w.ac){const ok=c.pid?signAcadPro(T.id,c.pid):signAcad(T.id,c.vid);items.push({n:c.name,id:ok?(c.pid||faId(c.vid)):null,o:c.o,t:ok?T.id:null,ac:true,k:offers.length,you:youBid?(ok&&w.t===S.user?'won':ok?'lost':'void'):null,ys:0});continue}
-    if(w.drop)releaseAny(T.id,w.drop.id);const id=signCand(T.id,c,w.sal,w.yrs);if(!id){if(youBid)items.push({n:c.name,o:c.o,t:null,you:'void'});continue}
+    if(w.drop)releaseAny(T.id,w.drop.id);const id=signCand(T.id,c,w.sal,w.yrs,w.bon||0);if(!id){if(youBid)items.push({n:c.name,o:c.o,t:null,you:'void'});continue}
     if(!isHuman(T.id))T.starters=bestFive(T);else if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id);T.chem=clamp(T.chem*(1-.07*(1-.45*cbl(T,'vm'))),0,chCap(T));
-    const yb=all.find(b=>b.t===S.user);items.push({n:c.name,id,o:c.o,t:T.id,sal:w.sal,yrs:w.yrs,k:offers.length,war:st&&st.ph==='war',you:youBid?(w.t===S.user?'won':'lost'):null,ys:yb?yb.sal:null})}
+    const yb=all.find(b=>b.t===S.user);items.push({n:c.name,id,o:c.o,t:T.id,sal:w.sal,yrs:w.yrs,bon:w.bon||0,k:offers.length,war:st&&st.ph==='war',you:youBid?(w.t===S.user?'won':'lost'):null,ys:yb?yb.sal:null})}
   // Nobody bid: his asking price drops 10% for next week.
   if(!last){const hit=new Set(keys.map(x=>x[0]));for(const c of fwCands())if(!hit.has(c.key)&&!F.st[c.key])F.am[c.key]=Math.max(.7,fwAm(c.key)*.9)}
   F.log.push({wk:F.wk,items});F.bids={};F.ai=null;F.wk++;if(F.wk>F.n)closeFW()}
@@ -3372,7 +3413,7 @@ function endExpired(){for(const T of PTV())for(const id of expiring(T)){if(!isHu
 const ACAGE=25,acOld=p=>!!p&&(p.age??20)>=ACAGE||(p.age??20)>=ACAGE-1&&dpot(p)-dov(p)<=3;
 // Selling a prospect (Dec 29): the fee follows his potential and age, 30k per potential point above 66 (more for the youngest),
 // at least half a season's salary and at most 800k.
-const acFee=p=>{const a=p.age??20,af=a<=19?1.3:a<=21?1.1:a<=23?.9:.6;return Math.round(clamp(Math.max(salFor(eovr(p))*.5,(dpot(p)-66)*30000*af),10000,800000)/5000)*5000};
+const acFee=p=>{const a=p.age??20,af=a<=19?1.3:a<=21?1.1:a<=23?.9:.6;return Math.round(clamp(Math.max(salFor(eovr(p))*.5,(dpot(p)-66)*ACFP*af),10000,ACFMAX)/5000)*5000};
 function acSell(sid,pid){const p=S.players[pid],T0=S.teams[sid];if(!p||dov(p)<64)return null;const sal=salFor(eovr(p)),fee=acFee(p);let best=null;
   for(const B of PTV()){if(B.id===sid||isHuman(B.id)||B.players.length>=ROSTERMAX)continue;if(isImport(p,B)&&importsOf(B)>=MAXIMP)continue;if(capRoom(B)<sal+fee)continue;
     const core=coreOf(B),g=coreBest(core.concat({o:ovr(p),r:p.role,ag:p.ag})).v-coreBest(core).v,short=B.players.length<5;
@@ -3451,11 +3492,11 @@ function lateSign(){let n=0;for(const p of proFAs().sort((a,b)=>dov(b)-dov(a))){
   for(const T of PTV().concat(MODE==='solo'?T2B():[])){if(isHuman(T.id))continue;if(T.chal&&T.players.length>=6)continue;const imp=isImport(p,T);if(imp&&importsOf(T)>=MAXIMP)continue;
     const core=coreOf(T),base=coreBest(core).v;let room=capRoom(T),drop=T.players.length>=ROSTERMAX||room<sal0*.6?cutFor(T):null;
     if((T.players.length>=ROSTERMAX||room<sal0*.6)&&!drop)continue;if(drop&&o-(imp?2:0)-drop.o<3)continue;if(drop)room+=((S.players[drop.id].con||{}).sal||0);
-    const sal=Math.min(sal0,offerCap(T),Math.floor(room/5000)*5000);if(sal<MINSAL)continue;
+    const ly=1+Math.floor(Math.random()*3),sal=EV2()?bidSal({ask:sal0},ly):Math.min(sal0,offerCap(T),Math.floor(room/5000)*5000);if(sal<MINSAL||(EV2()&&(sal>room||sal>offerCap(T))))continue;
     const g=coreBest((drop?core.filter(x=>x.id!==drop.id):core).concat({o:o-(imp?2:0),r:p.role,ag:p.ag})).v-base;if(g<=0)continue;
-    const v=g-(T.chal?1.5+Math.max(0,dovN(o)-78)*.5:0);if(!best||v>best.v)best={T,g,v,drop,sal}}
+    const v=g-(T.chal?1.5+Math.max(0,dovN(o)-78)*.5:0);if(!best||v>best.v)best={T,g,v,drop,sal,ly}}
   if(!best)continue;if(best.drop){const w=S.players[best.drop.id];releaseAny(best.T.id,w.id);logMove(best.T.id,'rel',w.name,null,null,w.id)}
-  if(signCand(best.T.id,{key:'p:'+p.id,o,r:p.role,ag:p.ag,pid:p.id},best.sal,1+Math.floor(Math.random()*3)))n++}return n}
+  if(signCand(best.T.id,{key:'p:'+p.id,o,r:p.role,ag:p.ag,pid:p.id},best.sal,best.ly))n++}return n}
 function finishOffseason(auto){
   if(!S.off)beginOffseason();
   for(const T of PTV())for(const id of expiring(T)){if(auto&&resign(T.id,id,2))continue;releaseAny(T.id,id)}
@@ -3946,8 +3987,9 @@ function fwPanel(where){const F=S.fw,T=S.teams[S.user];if(F&&F.done&&F.rc&&!F.rc
     <li><b>Final mull:</b> still close, he cuts down to the top 3 offers. Only they can raise.</li>
     <li><b>Bidding war:</b> still close after that, the top 2 teams make final offers and the better deal wins.</li>
     <li><b>Week ${F.n}</b> is the last bidding week: every player with an offer signs with the best one. Week ${F.n+1} is the recap.</li>
-    <li><b>No offers:</b> his asking price drops 10% a week.</li>
-    <li><b>Interest:</b> pay against his asking price, a spot in that team's top 5, the team's strength and the years.</li>
+    ${EV2()?`<li><b>Salaries are fixed</b> by overall and contract length (2 years +10%, 3 years +20% a year). You bid a <b>signing bonus</b>, paid once.</li>
+    <li><b>Interest:</b> the size of the bonus against his salary, a spot in that team's top 5, the team's strength and the years.</li>`:`<li><b>No offers:</b> his asking price drops 10% a week.</li>
+    <li><b>Interest:</b> pay against his asking price, a spot in that team's top 5, the team's strength and the years.</li>`}
     <li><b>Top 5:</b> needs a Duelist, Initiator, Controller and Sentinel, plus one of any role. A 6th man doesn't count.</li>
     <li><b>Academy:</b> you can open or close it and move players in and out while free agency is open. Your budget locks when it ends.${F.k==='pre'?' Playing your first Kickoff match ends free agency.':''}</li></ul></details>
   <div class="fwtiles"><div><small>Your bids</small><b>${mine.length}</b></div><div><small>Committed</small><b>${money(fwCommit(S.user))}</b></div><div><small>Budget room</small><b>${money(Math.max(0,capRoom(T)))}</b></div><div><small>Roster</small><b>${T.players.length}/${ROSTERMAX}</b></div></div>
@@ -3957,7 +3999,7 @@ function fwPanel(where){const F=S.fw,T=S.teams[S.user];if(F&&F.done&&F.rc&&!F.rc
   ${yours.length?`<div class="lbl">Your results</div>${yours.slice(-6).reverse().map(x=>`<div class="fwb"><span><b>${esc(x.n)}</b><small>Week ${x.wk}</small></span>${youTxt(x)}</div>`).join('')}`:''}
   ${sig?`<div class="lbl">Signed in week ${last.wk}</div><div class="fwrs">${sig}</div>`:''}
   <div class="actions">${where!=='fa'?'<button data-tab="fa">Open free agents</button>':''}${where==='fa'?(T.players.length<5?'<button data-act="autofill">Fill open slots for me</button>':''):`<button class="pri" data-act="fwnext">End week ${F.wk}${F.wk>=F.n?' and close free agency':''}</button>`}<button data-act="fwend">Skip to the end of free agency</button></div></div>`}
-function bidMenu(key,ask,why,acWhy){const cur=S.fw.bids[key];
+function bidMenu(key,ask,why,acWhy){const cur=S.fw.bids[key];if(EV2()&&!(cur&&cur.t===S.user))return bidMenu2(key,ask,why,acWhy);
   if(cur&&cur.t===S.user)return `<button class="edit fwwd" data-bidx="${esc(key)}" title="Withdraw your ${cur.ac?'academy offer':'bid'}">Withdraw</button>`;
   const nm='bidy'+String(key).replace(/\W/g,'');const acRow=acWhy===undefined?'':`<div class="fmb"><button type="button" class="fmr" data-bidac="${esc(String(key).replace(/^f:/,''))}" ${acWhy?'disabled':''}><span>Academy offer<small>${acWhy||'Uses a slot · any roster bid beats it'}</small></span><b>$0</b></button></div>`;
   return `<details class="sdd"><summary class="${why?'':'pri'}">Bid <span aria-hidden="true">▾</span></summary><div class="sddm fwmn">${why?`<div class="fmb"><div class="fmr off"><span>Roster bid<small>${why}</small></span></div></div>${acRow}`:`
@@ -3965,6 +4007,15 @@ function bidMenu(key,ask,why,acWhy){const cur=S.fw.bids[key];
     <div class="fmb">${[[1,'Asking'],[1.1,'+10%'],[1.2,'+20%'],[1.35,'+35%']].map(([m,l])=>`<button type="button" class="fmr" data-bid="${esc(key)}|${m}"><span>${l}</span><b>${money(Math.round(ask*m/5000)*5000)}</b></button>`).join('')}
     <div class="fmr fwcu"><label><span>$</span><input type="number" data-bida="1" min="${Math.ceil(ask/1000)}" step="5" value="${Math.round(ask*1.05/5000)*5}" inputmode="numeric" aria-label="Bid amount in thousands"><span>k</span></label><button type="button" class="pri" data-bidc="${esc(key)}">Bid</button></div></div>
     <small class="note fmn">Custom amount: at least ${money(ask)}</small>${acRow}`}</div></details>`}
+// v2 bid menu: the salary is fixed by his overall and the length you pick; you choose the signing bonus.
+function bidMenu2(key,ask,why,acWhy){const nm='bidy'+String(key).replace(/\W/g,'');const acRow=acWhy===undefined?'':`<div class="fmb"><button type="button" class="fmr" data-bidac="${esc(String(key).replace(/^f:/,''))}" ${acWhy?'disabled':''}><span>Academy offer<small>${acWhy||'Uses a slot · any roster bid beats it'}</small></span><b>$0</b></button></div>`;
+  const sl=y=>money(bidSal({ask},y));
+  return `<details class="sdd"><summary class="${why?'':'pri'}">Bid <span aria-hidden="true">▾</span></summary><div class="sddm fwmn">${why?`<div class="fmb"><div class="fmr off"><span>Roster bid<small>${why}</small></span></div></div>${acRow}`:`
+    <div class="fmy"><span>Years</span><div class="fseg">${[1,2,3].map(y=>`<label title="${sl(y)} a year"><input type="radio" name="${nm}" data-bidy="1" value="${y}" ${y===2?'checked':''}><i>${y}</i></label>`).join('')}</div></div>
+    <small class="note fmn">Salary ${sl(1)} (1 yr) · ${sl(2)} (2 yrs) · ${sl(3)} (3 yrs) a year</small>
+    <div class="fmb">${[[0,'No bonus'],[.25,'Bonus 25%'],[.5,'Bonus 50%'],[1,'Bonus 100%']].map(([m,l])=>`<button type="button" class="fmr" data-bid="${esc(key)}|${m}"><span>${l}</span><b>${money(r5k(ask*m))}</b></button>`).join('')}
+    <div class="fmr fwcu"><label><span>$</span><input type="number" data-bida="1" min="0" step="5" value="${Math.round(ask*.1/5000)*5}" inputmode="numeric" aria-label="Signing bonus in thousands"><span>k</span></label><button type="button" class="pri" data-bidc="${esc(key)}">Bid</button></div></div>
+    <small class="note fmn">The signing bonus is paid once, when he signs. The biggest bonus usually wins.</small>${acRow}`}</div></details>`}
 function viewOffseason(){
   offMig();const T=S.teams[S.user],o=S.off,v=o.view||o.step;
   const steps=[[1,'Retirements'],[2,'Patch notes'],[3,'Development'],[4,'Contracts'],[5,'Free agency'],[6,'Agent camp']].map(([n,l])=>`<button type="button" data-offstep="${n}" class="${v===n?'on':''}" ${n>o.step+1?'disabled':''}><small>Step ${n}</small>${l}</button>`).join('');
@@ -3995,7 +4046,7 @@ function viewOffseason(){
       <div class="actions"><button class="pri" data-offstep="4">Next: contracts</button></div>`}
   else if(v===4){const ex=expiring(T);
     const rows=ex.map(id=>{const p=S.players[id],ask=askRe(p),fits=payroll(T)-p.con.sal+ask<=budget(T)&&salOK(T,ask,p.con.sal);
-      return `<tr><td class="pc">${pLink(id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}${wantsOut(p)?'<small class="sub" title="He wants a team that can push his career further. He leaves in free agency unless your coach persuades him.">Wants a move</small>':p.pr1===SYEAR()?'<small class="sub" title="Persuaded to stay one more year. Only a 1-year deal, at 30% more.">Persuaded · 1 more year</small>':''}</td><td>${esc(p.role)}</td><td class="n">${p.age}</td><td class="n">${dov(p)}</td><td class="n">${potG(p)}</td><td class="n">${money(p.con.sal)}</td><td class="n"><b>${money(ask)}</b></td><td class="ract">${wantsOut(p)?(canPersuade(T,p)?`<button class="edit" data-act="persuade" data-pid="${id}">Persuade · ${Math.round(PRCH[cbl(T,'pr')]*100)}%</button>`:`<span class="note">${p.prT===SYEAR()?'Refused. Leaving':prBlocked(p)?'Persuaded last year. Leaving':'Leaving'} in free agency</span>`):(p.pr1===SYEAR()?[1]:[1,2,3]).map(y=>`<button class="edit" data-resign="${id}:${y}" ${fits?'':'disabled'}>${y} yr</button>`).join('')}<button class="edit" data-rel="${id}">Release</button></td></tr>`}).join('');
+      return `<tr><td class="pc">${pLink(id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}${wantsOut(p)?'<small class="sub" title="He wants a team that can push his career further. He leaves in free agency unless your coach persuades him.">Wants a move</small>':p.pr1===SYEAR()?'<small class="sub" title="Persuaded to stay one more year. Only a 1-year deal, at 30% more.">Persuaded · 1 more year</small>':''}</td><td>${esc(p.role)}</td><td class="n">${p.age}</td><td class="n">${dov(p)}</td><td class="n">${potG(p)}</td><td class="n">${money(p.con.sal)}</td><td class="n"><b>${money(ask)}</b>${reBon(p)?`<small class="sub">+ ${money(reBon(p))} bonus</small>`:''}</td><td class="ract">${wantsOut(p)?(canPersuade(T,p)?`<button class="edit" data-act="persuade" data-pid="${id}">Persuade · ${Math.round(PRCH[cbl(T,'pr')]*100)}%</button>`:`<span class="note">${p.prT===SYEAR()?'Refused. Leaving':prBlocked(p)?'Persuaded last year. Leaving':'Leaving'} in free agency</span>`):(p.pr1===SYEAR()?[1]:[1,2,3]).map(y=>`<button class="edit" data-resign="${id}:${y}" ${fits?'':'disabled'}>${y} yr${EV2()?' · '+money(reSal(p,y)):''}</button>`).join('')}<button class="edit" data-rel="${id}">Release</button></td></tr>`}).join('');
     const signed=T.players.filter(id=>!ex.includes(id)).map(id=>{const p=S.players[id];return `<span class="tag">${esc(p.name)} · ${money(p.con.sal)} · ${p.con.yrs} yr${p.con.yrs>1?'s':''} left</span>`}).join('');
     body=`${cap}${coachReRow(T)}<p class="note">${ex.length?`${ex.length} contract${ex.length>1?'s':''} expired. Re-sign at the player's new asking salary, based on their new overall, or release them to free agency. Anyone left unsigned leaves when the season starts.`:'No contracts expired this year.'}</p>
       ${ex.length?`<div class="mteam"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th>Role</th><th class="n">Age</th><th class="n">OVR</th><th class="n">POT</th><th class="n">Old salary</th><th class="n">Asks</th><th>Re-sign</th></tr></thead><tbody>${rows}</tbody></table></div></div>`:''}
@@ -5490,7 +5541,7 @@ app.addEventListener('click',e=>{
   if(d.acp&&S&&S.user){const q=S.players[d.acp];if(promoteProspect(S.user,d.acp)&&q)logMove(S.user,'promote',q.name,null,null,q.id);save();render();return}
   if(d.acr&&S&&S.user){cutProspect(S.user,d.acr);save();render();return}
   if(d.sdn&&S&&S.user){const q=S.players[d.sdn];if(sendDown(S.user,d.sdn)&&q)logMove(S.user,'demote',q.name,null,null,q.id);save();render();return}
-  if(d.bidc&&S&&S.user){const sel=b.closest('.sddm');const y=sel&&sel.querySelector('input[data-bidy]:checked'),a=sel&&sel.querySelector('input[data-bida]');const k=d.bidc,c=fwCand(k),v=Math.round((+(a&&a.value)||0)*1000);if(!c||!(v>=c.ask)){if(a){a.setCustomValidity('Bid at least '+money(c?c.ask:0));a.reportValidity();a.setCustomValidity('')}return}fwBid(k,1,y?+y.value:2,v);save();render();return}
+  if(d.bidc&&S&&S.user){const sel=b.closest('.sddm');const y=sel&&sel.querySelector('input[data-bidy]:checked'),a=sel&&sel.querySelector('input[data-bida]');const k=d.bidc,c=fwCand(k),v=Math.round((+(a&&a.value)||0)*1000);if(!c||!(v>=(EV2()?0:c.ask))){if(a){a.setCustomValidity(EV2()?'Enter a bonus of 0 or more':'Bid at least '+money(c?c.ask:0));a.reportValidity();a.setCustomValidity('')}return}fwBid(k,1,y?+y.value:2,v);save();render();return}
   if(d.bid&&S&&S.user){const [k,m]=d.bid.split('|');const sel=b.closest('.sddm');const y=sel&&sel.querySelector('input[data-bidy]:checked');fwBid(k,+m,y?+y.value:2);save();render();return}
   if(d.bidac&&S&&S.user){fwBidAc(d.bidac);save();render();return}
   if(d.bidx&&S&&S.fw){delete S.fw.bids[d.bidx];const o=S.fw.off&&S.fw.off[d.bidx];if(o)delete o[S.user];save();render();return}
