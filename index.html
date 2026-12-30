@@ -1642,10 +1642,16 @@ const bName=(k,l)=>(l>=2?'Elite ':'')+BADGES[k][0];
 function genCoach(seed){const r=seeded('cg'+seed),pick=a=>a[Math.floor(r()*a.length)];const n=pick(['Kade','Mirko','Ressa','Tavo','Lune','Bram','Oskar','Yuri','Dax','Noor','Ilya','Senna'])+(r()<.5?pick(['','x','o','zz','7']):'');return{name:n,flag:gcFlag(seed),b:{}}}
 function gcFlag(seed){const r=seeded('cf'+seed),T=S&&S.teams&&S.teams[seed],reg=T?T.reg:RK[Math.floor(r()*RK.length)],a=ACFL[reg]||['us'];return a[Math.floor(r()*a.length)]}
 function seedBadges(seed,n,elite){const r=seeded('cb'+seed),b={};const ks=BKEYS.filter(k=>k!=='lo'&&k!=='rc'&&k!=='dh').sort(()=>r()-.5);for(let i=0;i<n;i++)b[ks[i]]=r()<elite?2:1;return b}
-function coachOf(T){if(T.coach){const c=T.coach;if(!c.flag||c.flag==='un'){const k=COACH0[T.id];c.flag=k&&k[0]===c.name&&k[1]?k[1]:gcFlag(T.id+c.name)}if(!c.h)c.h=[{t:T.id,a:c0Year()}];if(c.cy==null)c.cy=1+Math.floor(seeded('cy'+T.id+c.name)()*3);return c}const c=COACH0[T.id],str=teamOvr(T);const n=str>=82?3:2,el=str>=83?.5:str>=79?.25:.1;
-  T.coach=c?{name:c[0],flag:c[1],b:seedBadges(T.id,n,el)}:{...genCoach(T.id),b:seedBadges(T.id,2,.1)};
-  // Superteam coaches start with Core Loyalty (Belle, Dec 29).
-  if(['g2','lev','prx'].includes(T.id))T.coach.b.lo=2;T.coach.h=[{t:T.id,a:c0Year()}];T.coach.cy=1+Math.floor(seeded('cy'+T.id+T.coach.name)()*3);return T.coach}
+// Admin starting coach badges (Belle, Dec 29): BASEROS.coach = {teamId:{badgeKey:1|2}}, at most CSLOTS badges.
+function coachBOk(b){if(!b||typeof b!=='object')return null;const o={};for(const k of Object.keys(b)){if(!BADGES[k])continue;const l=+b[k];if(l===1||l===2)o[k]=l;if(Object.keys(o).length>=CSLOTS)break}return o}
+let ACONOOV=false;const coachOv=id=>{if(ACONOOV)return null;const v=BASEROS&&BASEROS.coach&&BASEROS.coach[id];return v?coachBOk(v):null};
+// Default starting badges of a real coach: more and better badges for stronger rosters. Superteam coaches start with
+// Elite Core Loyalty (Belle, Dec 29).
+function coachDefB(id,str){const n=str>=82?3:2,el=str>=83?.5:str>=79?.25:.1,b=seedBadges(id,n,el);if(['g2','lev','prx'].includes(id))b.lo=2;return b}
+function coachOf(T){if(T.coach){const c=T.coach;if(!c.flag||c.flag==='un'){const k=COACH0[T.id];c.flag=k&&k[0]===c.name&&k[1]?k[1]:gcFlag(T.id+c.name)}if(!c.h)c.h=[{t:T.id,a:c0Year()}];if(c.cy==null)c.cy=1+Math.floor(seeded('cy'+T.id+c.name)()*3);return c}const c=COACH0[T.id];
+  T.coach=c?{name:c[0],flag:c[1],b:coachDefB(T.id,teamOvr(T))}:{...genCoach(T.id),b:seedBadges(T.id,2,.1)};
+  // Admin starting badges (BASEROS.coach) replace the seeded ones.
+  {const ov=coachOv(T.id);if(ov)T.coach.b={...ov}}T.coach.h=[{t:T.id,a:c0Year()}];T.coach.cy=1+Math.floor(seeded('cy'+T.id+T.coach.name)()*3);return T.coach}
 const c0Year=()=>Math.min(SYEAR(),...(S.past||[]).map(p=>p.y));
 function coachPool(){if(S.cpool){for(const c of S.cpool)if(!c.flag||c.flag==='un'){const k=CPOOL0.find(x=>x[0]===c.name);c.flag=k&&k[1]?k[1]:gcFlag('pool'+c.name)}return S.cpool}const used=new Set(PTV().map(T=>coachOf(T).name));
   S.cpool=CPOOL0.filter(([n])=>!used.has(n)).map(([n,f],i)=>({name:n,flag:f,b:seedBadges('p'+n,i%3===0?2:1,.15)}));for(let i=0;i<4;i++)S.cpool.push({...genCoach('pool'+i),b:seedBadges('g'+i,i%2,.0)});return S.cpool}
@@ -1900,10 +1906,10 @@ function load(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):nul
 // ---------- base rosters (set by admins on the hosted site) ----------
 // BASEROS = {teams:{teamId:[{n:proName} | {f:freeAgentVid}, ...]}} for all 32 teams. A new game builds the usual rosters,
 // then moves players to match it: pros left out of every list start as free agents, and free agents listed are signed.
-let BASEROS=(()=>{try{const v=JSON.parse(localStorage.getItem('vdm-base')||'null');return v&&(v.teams||v.edits||v.custom||v.removed||v.meta||v.mapw||v.cmeta||v.agw||v.arch||v.subr||v.magp||v.chal)?v:null}catch(e){return null}})();
+let BASEROS=(()=>{try{const v=JSON.parse(localStorage.getItem('vdm-base')||'null');return v&&(v.teams||v.edits||v.custom||v.removed||v.meta||v.mapw||v.cmeta||v.agw||v.arch||v.subr||v.magp||v.chal||v.coach)?v:null}catch(e){return null}})();
 // The Claude version can't reach the website's database, so the admin's edits are carried over by hand: the website's admin
 // panel copies them, and the artifact's owner pastes them here. They're kept in the artifact's own storage (league/base) for everyone who opens it.
-let ARTDB=null,ARTED=false,ARTBOX=false,ARTMSG='';const baseOk=v=>!!(v&&typeof v==='object'&&(v.teams||v.edits||v.custom||v.removed||v.meta||v.mapw||v.cmeta||v.agw||v.arch||v.subr||v.magp||v.chal));
+let ARTDB=null,ARTED=false,ARTBOX=false,ARTMSG='';const baseOk=v=>!!(v&&typeof v==='object'&&(v.teams||v.edits||v.custom||v.removed||v.meta||v.mapw||v.cmeta||v.agw||v.arch||v.subr||v.magp||v.chal||v.coach));
 async function artBaseInit(){if(typeof SBCFG!=='undefined'&&SBCFG||!(window.claude&&window.claude.use))return;try{ARTDB=await window.claude.use('db');const u=await window.claude.use('user');try{ARTED=!!(await u.canEdit())}catch(x){}
   const d=await ARTDB.doc('league/base').get();if(d.exists){const v=JSON.parse(await artBaseText(d.data())||'null');BASEROS=baseOk(v)?v:null;try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(x){}if(FAREADY)injectRookies(S)}}catch(x){}render()}
 // A database document holds at most 256 KB, so large admin edits are saved in parts (Belle, Dec 29): league/base says how
@@ -2017,7 +2023,7 @@ function newGame(uid){
   for(const id in teams){if(id===uid&&FA.length)continue;if(fwSoon)continue;if(FA.length)autoFill(id);while(teams[id].players.length<5)addTrial(id)}
   if(FA.length&&uid)openFW('pre');
   if(FA.length)for(const id in teams)if(id!==uid)aiAcademy(teams[id]);
-  S.atfix=1;S.cvb=2;S.cv=buildCurve(S)||CV0;S.cvRef=S.cv;applyProEdits(S);if(FAREADY)injectRookies(S);S.eBase=null;{const ps=PTV().flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);S.dRef=ps.length?ps.reduce((x,p)=>x+cvI(S.cv,eovr(p)),0)/ps.length:74.1;S.dSd=ps.length?Math.sqrt(ps.reduce((x,p)=>x+(cvI(S.cv,eovr(p))-S.dRef)**2,0)/ps.length):6.2}S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;rollSeason();startPhase(0);if(uid)aiOffers();
+  S.atfix=1;S.cvb=2;S.cv=buildCurve(S)||CV0;S.cvRef=S.cv;applyProEdits(S);if(FAREADY)injectRookies(S);S.eBase=null;{const ps=PTV().flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);S.dRef=ps.length?ps.reduce((x,p)=>x+cvI(S.cv,eovr(p)),0)/ps.length:74.1;S.dSd=ps.length?Math.sqrt(ps.reduce((x,p)=>x+(cvI(S.cv,eovr(p))-S.dRef)**2,0)/ps.length):6.2}S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;for(const T of PTV())coachOf(T);rollSeason();startPhase(0);if(uid)aiOffers();
 }
 
 // ---------- event formats ----------
@@ -5172,7 +5178,7 @@ function sbInit(){if(!SBCFG)return Promise.resolve(null);if(SBP)return SBP;
     SB.auth.onAuthStateChange((ev,ses)=>{const was=SBUSER&&SBUSER.id;SBUSER=ses?ses.user:null;if((SBUSER&&SBUSER.id)!==was){if(SBUSER)setTimeout(sbProfileSync,0);if(MODE==='league')openLeague()}});
     baseFetch();if(SBUSER)await sbProfileSync();return SB})().catch(e=>{console.error(e);SBP=null;return null});return SBP}
 async function baseFetch(){if(!SB)return;try{const {data,error}=await SB.from('base_roster').select('data').eq('id','base').maybeSingle();if(error)return;
-  BASEROS=data&&data.data&&(data.data.teams||data.data.edits||data.data.custom||data.data.removed||data.data.meta||data.data.mapw||data.data.cmeta||data.data.agw||data.data.arch||data.data.subr||data.data.magp||data.data.chal)?data.data:null;if(FAREADY)injectRookies(S);try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(e){}}catch(e){}}
+  BASEROS=data&&data.data&&(data.data.teams||data.data.edits||data.data.custom||data.data.removed||data.data.meta||data.data.mapw||data.data.cmeta||data.data.agw||data.data.arch||data.data.subr||data.data.magp||data.data.chal||data.data.coach)?data.data:null;if(FAREADY)injectRookies(S);try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(e){}}catch(e){}}
 const sbName=u=>{const m=(u&&u.user_metadata)||{};return String((m.custom_claims&&m.custom_claims.global_name)||m.full_name||m.name||m.user_name||'Player').slice(0,32)};
 async function sbProfileSync(){const u=SBUSER;if(!u)return;const name=sbName(u),av=(u.user_metadata||{}).avatar_url||'';
   try{await SB.from('profiles').upsert({id:u.id,name,avatar:av})}catch(e){}try{const r=await SB.rpc('claim_admin');const was=SBADMIN;SBADMIN=!!(r&&r.data);if(was!==SBADMIN)render()}catch(e){}
@@ -5227,7 +5233,7 @@ function areView(){if(!ARE)areInit();const L=ARE.teams[ARTEAM]||[];const T=TEAMS
   ${BASEROS&&BASEROS.teams?'<p class="note" style="margin-top:10px">Custom base rosters are in use.</p>':'<p class="note" style="margin-top:10px">Using the default rosters.</p>'}</div>`}
 async function areSave(){ADMMSG='';try{baseRefresh(ARE);const {error}=await SB.from('base_roster').upsert({id:'base',data:ARE,updated_at:new Date().toISOString()});if(error)throw error;BASEROS=JSON.parse(JSON.stringify(ARE));try{localStorage.setItem('vdm-base',JSON.stringify(BASEROS))}catch(e){}ADMMSG='Base rosters saved. New games start with them.'}
   catch(e){ADMMSG='Saving did not work: '+((e&&e.message)||'unknown error')}render();window.scrollTo(0,0)}
-async function areReset(){ADMMSG='';try{const hasE=BASEROS&&BASEROS.edits&&Object.keys(BASEROS.edits).length,hasC=CUSTOM().length,hasR=DELS().size,hasM=BASEROS&&BASEROS.meta,hasW=BASEROS&&BASEROS.mapw,hasCM=BASEROS&&BASEROS.cmeta,hasAR=BASEROS&&BASEROS.arch,hasSR=BASEROS&&BASEROS.subr,hasMG=BASEROS&&BASEROS.magp,hasCH=BASEROS&&BASEROS.chal,hasAW=BASEROS&&BASEROS.agw,ed=hasE||hasC||hasR||hasM||hasW||hasCM||hasAW||hasAR||hasSR||hasMG||hasCH?Object.assign({},hasCH?{chal:BASEROS.chal}:{},hasMG?{magp:BASEROS.magp}:{},hasSR?{subr:BASEROS.subr}:{},hasAR?{arch:BASEROS.arch}:{},hasCM?{cmeta:BASEROS.cmeta}:{},hasAW?{agw:BASEROS.agw}:{},hasE?{edits:BASEROS.edits}:{},hasC?{custom:BASEROS.custom}:{},hasR?{removed:BASEROS.removed}:{},hasM?{meta:BASEROS.meta}:{},hasW?{mapw:BASEROS.mapw}:{}):null;
+async function areReset(){ADMMSG='';try{const hasE=BASEROS&&BASEROS.edits&&Object.keys(BASEROS.edits).length,hasC=CUSTOM().length,hasR=DELS().size,hasM=BASEROS&&BASEROS.meta,hasW=BASEROS&&BASEROS.mapw,hasCM=BASEROS&&BASEROS.cmeta,hasAR=BASEROS&&BASEROS.arch,hasSR=BASEROS&&BASEROS.subr,hasMG=BASEROS&&BASEROS.magp,hasCH=BASEROS&&BASEROS.chal,hasCO=BASEROS&&BASEROS.coach,hasAW=BASEROS&&BASEROS.agw,ed=hasE||hasC||hasR||hasM||hasW||hasCM||hasAW||hasAR||hasSR||hasMG||hasCH||hasCO?Object.assign({},hasCO?{coach:BASEROS.coach}:{},hasCH?{chal:BASEROS.chal}:{},hasMG?{magp:BASEROS.magp}:{},hasSR?{subr:BASEROS.subr}:{},hasAR?{arch:BASEROS.arch}:{},hasCM?{cmeta:BASEROS.cmeta}:{},hasAW?{agw:BASEROS.agw}:{},hasE?{edits:BASEROS.edits}:{},hasC?{custom:BASEROS.custom}:{},hasR?{removed:BASEROS.removed}:{},hasM?{meta:BASEROS.meta}:{},hasW?{mapw:BASEROS.mapw}:{}):null;
   const {error}=ed?await SB.from('base_roster').upsert({id:'base',data:ed,updated_at:new Date().toISOString()}):await SB.from('base_roster').delete().eq('id','base');if(error)throw error;
   BASEROS=ed;try{if(ed)localStorage.setItem('vdm-base',JSON.stringify(ed));else localStorage.removeItem('vdm-base')}catch(e){}areInit();ADMMSG='Back to the default rosters.'+(ed?' Your player edits and added players are kept.':'')}
   catch(e){ADMMSG='That did not work: '+((e&&e.message)||'unknown error')}render();window.scrollTo(0,0)}
@@ -5252,9 +5258,9 @@ function edRead(){const D={};for(const [k] of ATTRS){const v=+(($('aed_'+k)||{})
   return{d:same&&!AEDK.hasD?null:D,bb:[Math.round(b),100-Math.round(b)-Math.round(u),Math.round(u)],dp:Math.max(o,Math.round(dp)),o}}
 function edLive(){const r=edRead(),o=$('aed_o'),av=$('aed_avg'),m=$('aed_msg');if(!o)return;if(r.err){if(m)m.textContent=r.err;return}if(m)m.textContent='';o.textContent=r.o;if(av)av.textContent=r.bb[1]+'%'}
 async function edSave(key,e,fn){ADMMSG='';try{const B=baseRefresh(JSON.parse(JSON.stringify(BASEROS||{})));B.edits=B.edits||{};if(e)B.edits[key]=e;else delete B.edits[key];if(fn)fn(B);if(!Object.keys(B.edits).length)delete B.edits;if(B.custom&&!B.custom.length)delete B.custom;if(B.removed&&!B.removed.length)delete B.removed;if(B.meta&&!Object.keys(B.meta).length)delete B.meta;if(B.mapw&&!Object.keys(B.mapw).length)delete B.mapw;
-    const empty=!B.teams&&!B.edits&&!B.custom&&!B.removed&&!B.meta&&!B.mapw&&!B.cmeta&&!B.agw&&!B.arch&&!B.subr&&!B.magp&&!B.chal;const {error}=empty?await SB.from('base_roster').delete().eq('id','base'):await SB.from('base_roster').upsert({id:'base',data:B,updated_at:new Date().toISOString()});if(error)throw error;
+    const empty=!B.teams&&!B.edits&&!B.custom&&!B.removed&&!B.meta&&!B.mapw&&!B.cmeta&&!B.agw&&!B.arch&&!B.subr&&!B.magp&&!B.chal&&!B.coach;const {error}=empty?await SB.from('base_roster').delete().eq('id','base'):await SB.from('base_roster').upsert({id:'base',data:B,updated_at:new Date().toISOString()});if(error)throw error;
     BASEROS=empty?null:B;try{if(BASEROS)localStorage.setItem('vdm-base',JSON.stringify(BASEROS));else localStorage.removeItem('vdm-base')}catch(x){}
-    if(ARE){for(const x of ['edits','custom','meta','mapw','cmeta','agw','arch','subr','magp','chal'])if(B[x])ARE[x]=JSON.parse(JSON.stringify(B[x]));else delete ARE[x];if(fn&&fn.del)for(const t in ARE.teams)ARE.teams[t]=ARE.teams[t].filter(z=>z.f!==fn.del);if(B.removed)ARE.removed=B.removed.slice();else delete ARE.removed;if(fn&&fn.are)fn.are(ARE)}
+    if(ARE){for(const x of ['edits','custom','meta','mapw','cmeta','agw','arch','subr','magp','chal','coach'])if(B[x])ARE[x]=JSON.parse(JSON.stringify(B[x]));else delete ARE[x];if(fn&&fn.del)for(const t in ARE.teams)ARE.teams[t]=ARE.teams[t].filter(z=>z.f!==fn.del);if(B.removed)ARE.removed=B.removed.slice();else delete ARE.removed;if(fn&&fn.are)fn.are(ARE)}
     if(FAREADY)injectRookies(S);
     if(fn){ADMMSG=typeof fn.msg==='string'?fn.msg:'Saved.'}else{const p=edProto(key);ADMMSG=(e?'Saved ':'Reset ')+(p?p.name:'player')+'. New games use '+(e?'these ratings.':'the original ratings.')}}
   catch(x){ADMMSG='Saving did not work: '+((x&&x.message)||'unknown error')}render();window.scrollTo(0,0)}
@@ -5362,6 +5368,31 @@ async function acRosVlr(i){const link=(($('acrv')||{}).value||'').trim(),id=(lin
     const inFA=vids.filter(v=>FAMAP.has(v)),miss=(j.players||[]).slice(0,7).filter(p=>!FAMAP.has(String(p.vid))).map(p=>p.name||('#'+p.vid));
     ACRM=`Found ${vids.length} players on ${j.name}, ${inFA.length} of them in the free agent pool.${miss.length?` Not in the pool: ${miss.join(', ')}.`:''} Press Save orgs to keep it.`}
   catch(e){ACRM=location.hostname.endsWith('vercel.app')||location.hostname==='localhost'?(e.message||'That did not work.'):'Reading vlr.gg only works on the website (vct-draft-manager.vercel.app).'}render()}
+// ---------- admin: starting coach badges (Belle, Dec 29) ----------
+let ACOT=null,ACOW=null,ACOWT=null,ACODEF=null,ACODK=null;
+const acoTeams=()=>TEAMS.map(t=>t[0]);
+// Default badges come from a throwaway new game (rosters, curve and all), so they match what a new save gets.
+function acoDefB(id){const k=JSON.stringify([BASEROS&&BASEROS.teams||0,BASEROS&&BASEROS.edits||0]);if(ACODK!==k||!ACODEF){ACODEF={};ACODK=k;
+    const s0=S,m0=MAPS.slice(),f0=FA.slice(),h0=FAHID.slice(),md=MODE;ACONOOV=true;try{MODE='solo';newGame(null);for(const T of PTV())ACODEF[T.id]={...coachOf(T).b}}catch(e){console.error(e)}
+    finally{ACONOOV=false;S=s0;MODE=md;MAPS.splice(0,MAPS.length,...m0);FA=f0;FAHID=h0;if(S)setEcon(S)}}
+  return ACODEF[id]||{}}
+const acoCur=id=>coachOv(id)||acoDefB(id);
+const acoSame=(a,b)=>{const ka=Object.keys(a||{}),kb=Object.keys(b||{});return ka.length===kb.length&&ka.every(k=>a[k]===b[k])};
+function acoRead(){if(!ACOW)return;const o={};for(let i=0;i<CSLOTS;i++){const k=($('aco_k_'+i)||{}).value,l=+(($('aco_l_'+i)||{}).value||1);if(k&&BADGES[k]&&!o[k])o[k]=l===2?2:1}ACOW=o}
+function acoView(){const ids=acoTeams();if(!ACOT||!ids.includes(ACOT))ACOT=ids[0];if(!ACOW||ACOWT!==ACOT){ACOW={...acoCur(ACOT)};ACOWT=ACOT}
+  const t=TEAMS.find(x=>x[0]===ACOT),c=COACH0[ACOT],def=acoDefB(ACOT),custom=!!coachOv(ACOT),dirty=!acoSame(ACOW,acoCur(ACOT)),isDef=acoSame(ACOW,def);
+  const ks=Object.keys(ACOW),slot=i=>{const k=ks[i]||'',l=k?ACOW[k]:1;return `<div class="row" style="gap:8px;margin:6px 0;flex-wrap:wrap"><span class="mlbl" style="margin:0;min-width:56px">Slot ${i+1}</span>
+    <select id="aco_k_${i}" class="dd"><option value="">No badge</option>${BKEYS.filter(x=>x===k||!ACOW[x]).map(x=>`<option value="${x}" ${x===k?'selected':''}>${esc(BADGES[x][0])}</option>`).join('')}</select>
+    <select id="aco_l_${i}" class="dd" ${k?'':'disabled'}><option value="1" ${l!==2?'selected':''}>Normal</option><option value="2" ${l===2?'selected':''}>Elite</option></select>
+    ${k?`${bIcon(k,l,26)}<small class="note" style="flex:1;min-width:220px">${esc((BFX[k]||[])[l-1]||BADGES[k][1])}</small>`:''}</div>`};
+  const row=id=>{const T=TEAMS.find(x=>x[0]===id),b=acoCur(id),cc=COACH0[id];return `<tr${id===ACOT?' style="background:var(--card2)"':''}><td><b>${esc(T[2])}</b> <small class="note">${esc(T[1])}</small></td><td>${cc?esc(cc[0]):'<span class="note">Generated</span>'}</td><td>${bIcons(b,22)||'<span class="note">None</span>'}</td><td>${coachOv(id)?'<span class="badge">Admin</span>':'<span class="note">Default</span>'}</td><td>${id===ACOT?'<span class="note">Editing</span>':`<button data-act="acoteam" data-t="${id}">Edit</button>`}</td></tr>`};
+  return `<div class="panel"><div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><div class="row" style="gap:10px;flex-wrap:wrap"><span class="mlbl" style="margin:0">Team</span>
+    <select id="acoteam" class="dd">${RK.map(r=>`<optgroup label="${esc(REG[r])}">${ids.filter(id=>TEAMS.find(x=>x[0]===id)[3]===r).map(id=>`<option value="${id}" ${id===ACOT?'selected':''}>${esc(TEAMS.find(x=>x[0]===id)[1])}</option>`).join('')}</optgroup>`).join('')}</select>
+    <span class="badge">${custom?'Admin badges':'Default badges'}</span>${dirty?'<span class="badge r">Unsaved changes</span>':''}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button data-act="acodef" ${isDef?'disabled':''}>Back to defaults</button><button class="pri" data-act="acosave" ${dirty?'':'disabled'}>Save badges</button></div></div>
+    <p class="note" style="margin:10px 0 4px">The badges ${c?esc(c[0]):'this coach'} starts with in new games, up to ${CSLOTS}. They move with the coach if he changes teams. By default, stronger rosters get more and better badges, and the G2, LEV and Paper Rex coaches start with Elite Core Loyalty. Saves that already started keep their coaches.</p>
+    ${Array.from({length:CSLOTS},(_,i)=>slot(i)).join('')}</div>
+  <div class="panel" style="margin-top:16px"><h3>All teams</h3><p class="note">Press Edit to change a team's starting badges.</p><div class="tblw"><table class="actab"><thead><tr><th>Team</th><th>Coach</th><th>Starting badges</th><th></th><th></th></tr></thead><tbody>${ids.map(row).join('')}</tbody></table></div></div>`}
 function acView(){if(!ACW||ACWR!==ACR)acLoad();const P=acPaths(ACR),pn=k=>(OQP[ACR].find(x=>x[0]===k)||[k,k])[1];
   const custom=!!(BASEROS&&BASEROS.chal&&BASEROS.chal[ACR]),dirty=!acSame(ACW,chalPool(ACR)),isDef=acSame(ACW,CHAL0[ACR]||[]);
   const rows=ACW.map((o,i)=>`<tr><td><span class="aclg">${acLogo(o)}</span></td><td><input id="ac_n_${i}" maxlength="32" value="${esc(o[0])}" placeholder="Org name">${acRosRow(o,i)}</td><td><input id="ac_t_${i}" maxlength="5" value="${esc(o[1])}" placeholder="TAG" style="width:80px"></td><td><input id="ac_c_${i}" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(o[2])?o[2]:'#2340d8')}"></td>
@@ -5504,7 +5535,7 @@ function cuView(){const ctrs=['un',...[...FLAGS].filter(c=>c!=='un'&&CTRY(c)&&CT
   ${stBox({maps:0,kd:0})}
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><button class="pri" data-act="cusave">Add player</button><button data-act="aedback">Cancel</button></div></div>`}
 function renderAdmin(){
-  const side=`${BRAND('Admin')}<nav class="navs"><h4>Admin</h4>${NB('','Admins & players','teams',ADMTAB==='people'&&!AED,'adm_people')}${NB('','Starting rosters','roster',ADMTAB==='rosters'&&!AED,'adm_rosters')}${NB('','Free agents','fa',ADMTAB==='fa'&&!AED,'adm_fa')}${NB('','Challenger orgs','teams',ADMTAB==='chal'&&!AED,'adm_chal')}${NB('','Maps & comps','maps',ADMTAB==='maps'&&!AED,'adm_maps')}${NB('','Back','exit',false,'admclose')}</nav><div class="sidefoot">${profBtn()}</div>`;
+  const side=`${BRAND('Admin')}<nav class="navs"><h4>Admin</h4>${NB('','Admins & players','teams',ADMTAB==='people'&&!AED,'adm_people')}${NB('','Starting rosters','roster',ADMTAB==='rosters'&&!AED,'adm_rosters')}${NB('','Free agents','fa',ADMTAB==='fa'&&!AED,'adm_fa')}${NB('','Challenger orgs','teams',ADMTAB==='chal'&&!AED,'adm_chal')}${NB('','Coach badges','coach',ADMTAB==='coach'&&!AED,'adm_coach')}${NB('','Maps & comps','maps',ADMTAB==='maps'&&!AED,'adm_maps')}${NB('','Back','exit',false,'admclose')}</nav><div class="sidefoot">${profBtn()}</div>`;
   const D=ADMD;let body;
   if(!D)body='<p class="note">Loading…</p>';else if(D.err)body=`<div class="banner">${esc(D.err)}</div>`;else{
     const P=new Map(D.profiles.map(p=>[p.id,p])),nm=id=>(P.get(id)||{}).name||'Unknown player',av=id=>avatar({name:nm(id),avatar:(P.get(id)||{}).avatar},'sm');
@@ -5519,7 +5550,7 @@ function renderAdmin(){
     <div class="panel"><h2>Players</h2><p class="note">Everyone who has logged in with Discord.</p>
       <div class="admL">${D.profiles.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<div class="admR">${av(p.id)}<b>${esc(p.name)}</b><span class="note">${esc(teamOf(p.id)||'No team')}${isA.has(p.id)?' · admin':''}</span>${D.managers[p.id]?`<button data-admkick="${esc(p.id)}">Remove from team</button>`:''}</div>`).join('')||'<p class="note">Nobody yet.</p>'}</div></div></div>`}
   const msg=(ADMMSG?`<div class="banner">${esc(ADMMSG)}</div>`:'')+(ADMCOPY?`<textarea readonly rows="4" style="width:100%;font:12px monospace;margin:0 0 12px;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px">${esc(ADMCOPY)}</textarea>`:'');ADMCOPY='';const ok=D&&!D.err;
-  const main=!ok?body:!FAREADY&&(AED||ADMTAB!=='people')?msg+'<p class="note">Loading players…</p>':AED==='new'?msg+cuView():AED?msg+edView():ADMTAB==='rosters'?msg+areView():ADMTAB==='fa'?msg+afView():ADMTAB==='maps'?msg+amView():ADMTAB==='chal'?msg+acView():body;
+  const main=!ok?body:!FAREADY&&(AED||ADMTAB!=='people')?msg+'<p class="note">Loading players…</p>':AED==='new'?msg+cuView():AED?msg+edView():ADMTAB==='rosters'?msg+areView():ADMTAB==='fa'?msg+afView():ADMTAB==='maps'?msg+amView():ADMTAB==='chal'?msg+acView():ADMTAB==='coach'?msg+acoView():body;
   shell(side,`<div class="head"><div><h1>Admin</h1><p>Only admins can see this page.</p></div><div class="row" style="gap:8px"><button data-act="admcopy" title="The Claude version can't reach this database: copy your edits here and paste them there">Copy edits for the Claude version</button><button data-act="admreload">Refresh</button></div></div>${main}`)}
 async function openLeague(){
   MODE='league';S=null;LERR='';LG=null;LGready=false;render();
@@ -5731,6 +5762,10 @@ app.addEventListener('click',e=>{
   if(a==='aclogox'){acRead();ACW[+d.i][5]='';ACW[+d.i][7]='';render();return}
   if(a==='acdel'){acRead();ACW.splice(+d.i,1);render();return}
   if(a==='acdef'){ACW=(CHAL0[ACR]||[]).map(o=>[o[0],o[1]||'',o[2]||chalCol(o[0]),o[3],o[4]===0?0:1,'',[]]);ACWR=ACR;render();return}
+  if(a==='acoteam'){acoRead();ACOT=d.t;ACOW=null;render();return}
+  if(a==='acodef'){ACOW={...acoDefB(ACOT)};ACOWT=ACOT;render();return}
+  if(a==='acosave'){acoRead();const id=ACOT,v=coachBOk(ACOW)||{},def=acoSame(v,acoDefB(id)),T=TEAMS.find(x=>x[0]===id);const fn=B=>{B.coach=B.coach||{};if(def)delete B.coach[id];else B.coach[id]=v;if(!Object.keys(B.coach).length)delete B.coach};
+    fn.msg=def?`${T[1]} is back on its default coach badges.`:`Saved ${T[1]}'s starting coach badges. New games use them.`;edSave('',null,fn).then(()=>{ACOW=null;render()});return}
   if(a==='acsave'){acRead();const L=ACW.map(o=>[String(o[0]).trim().slice(0,32),String(o[1]).trim().replace(/[^\p{L}\p{N}]/gu,'').toUpperCase().slice(0,5),o[2],o[3],o[4]?1:0,o[5]||'',o[6]||[],o[7]||'']);const bad=L.findIndex(o=>!o[0]);if(bad>=0){ADMMSG=`Org ${bad+1} needs a name.`;render();return}
     const dup=L.find((o,i)=>L.findIndex(x=>x[0].toLowerCase()===o[0].toLowerCase())!==i);if(dup){ADMMSG=`${dup[0]} is in the list twice.`;render();return}
     const r=ACR,def=acSame(L,CHAL0[r]||[]),out=L.map(acOut);const fn=B=>{B.chal=B.chal||{};if(def)delete B.chal[r];else B.chal[r]=out;if(!Object.keys(B.chal).length)delete B.chal};fn.msg=def?`${REG[r]} is back on the default org pool.`:`Saved ${out.length} ${REG[r]} orgs.`;
@@ -5832,7 +5867,7 @@ app.addEventListener('submit',e=>{
 });
 app.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.core!=null&&S&&S.user&&coreEdit()){const T=S.teams[S.user],cur=coreOf3(T).slice(),i=+t.dataset.core,j=cur.indexOf(t.value);if(j>=0&&j!==i)cur[j]=cur[i];cur[i]=t.value;T.core={y:SYEAR(),ids:cur.filter(Boolean).slice(0,3)};save();render();return}if((t.id==='fp_sel'||t.id==='fp_sel2')&&S&&S.user){const T=S.teams[S.user],C=coachOf(T);C.fp=t.value?{pid:t.value,y:cbKey()}:{pid:null,y:cbKey()};save();render();return}if(t.id==='agt_p'){AGTP=t.value;render();return}if(t.dataset&&t.dataset.aclogo!=null&&t.files&&t.files[0]){const i=+t.dataset.aclogo,f=t.files[0];acRead();if(f.size>5e6){ADMMSG='That image is over 5 MB.';render();return}
     const url=URL.createObjectURL(f),im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;const k=Math.min(128/im.width,128/im.height),w=im.width*k,h=im.height*k;c.getContext('2d').drawImage(im,(128-w)/2,(128-h)/2,w,h);URL.revokeObjectURL(url);if(ACW[i]){ACW[i][5]=c.toDataURL('image/png');ACW[i][7]=logoCheck(c);const pc=logoColor(c);if(pc)ACW[i][2]=pc}ADMMSG='';render()};im.onerror=()=>{URL.revokeObjectURL(url);ADMMSG='That file could not be read as an image.';render()};im.src=url;return}
-  if(t.id==='acreg'){acRead();ACR=t.value;ACIMSG='';acLoad();render();return}if(t.id==='amcopy'&&t.value){amRead();const src=t.value;AMW=JSON.parse(JSON.stringify(ARCH[src]||[]));ADMMSG=`Copied ${AMW.length} comp${AMW.length==1?'':'s'} from ${src} into ${AMM}. Check them, then press Save archetypes.`;render();return}if(t.id==='ammap'){amRead();AMM=t.value;amLoad();ADMMSG='';MAGPEND=null;MAGMSG='';render();return}if(t.id&&(t.id.startsWith('am_s_')||t.id.startsWith('am_w_')||t.id.startsWith('am_n_'))){amRead();render();return}if(t.id==='hyear'){HSEL=+t.value;render();return}if(t.id==='cu_reg'&&REG[t.value]){const on=rzRead();if(on.length<=1){for(const r of RK){const b=$('aed_rz_'+r);if(b)b.checked=r===t.value}}}
+  if(t.id==='acoteam'){acoRead();ACOT=t.value;ACOW=null;render();return}if(/^aco_[kl]_\d$/.test(t.id||'')){acoRead();render();return}if(t.id==='acreg'){acRead();ACR=t.value;ACIMSG='';acLoad();render();return}if(t.id==='amcopy'&&t.value){amRead();const src=t.value;AMW=JSON.parse(JSON.stringify(ARCH[src]||[]));ADMMSG=`Copied ${AMW.length} comp${AMW.length==1?'':'s'} from ${src} into ${AMM}. Check them, then press Save archetypes.`;render();return}if(t.id==='ammap'){amRead();AMM=t.value;amLoad();ADMMSG='';MAGPEND=null;MAGMSG='';render();return}if(t.id&&(t.id.startsWith('am_s_')||t.id.startsWith('am_w_')||t.id.startsWith('am_n_'))){amRead();render();return}if(t.id==='hyear'){HSEL=+t.value;render();return}if(t.id==='cu_reg'&&REG[t.value]){const on=rzRead();if(on.length<=1){for(const r of RK){const b=$('aed_rz_'+r);if(b)b.checked=r===t.value}}}
   if(t.id==='profimg'&&t.files&&t.files[0]){const nm=$('profname').value;readAvatar(t.files[0]).then(u=>{PENDAV=u;const keep=PROF.name;PROF.name=nm;render();PROF.name=keep}).catch(()=>{});return}
   if(t.id==='evsel'){S.evSel=t.value;MSEL=null;render();return}
   if(t.id==='myid'&&S&&S.user){S.myIdent=IDK.includes(t.value)?t.value:null;S.myMod=null;render();return}
