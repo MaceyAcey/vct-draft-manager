@@ -3386,6 +3386,8 @@ const fwSt=key=>(S&&S.fw&&S.fw.st&&S.fw.st[key])||null;
 function openFW(k){if(!S||MODE==='league')return;S.fw={k,wk:1,n:FWN,bids:{},log:[],done:false,ac0:1,ai:null};
   // Tier 1 teams look at tier 2 standouts first, while they still have their offseason money (Belle, Dec 30).
   if(!(k==='pre'&&SYEAR()===2027))try{S.fw.bo=aiBuyouts()}catch(e){console.error(e)}
+  // Academy prospects better than what a team has get first claim on its open spots, before it bids on free agents (Belle, Dec 30).
+  try{aiPromoteAcad(true)}catch(e){console.error(e)}
   for(const T of PTV())if(!isHuman(T.id))aiAcademy(T)}
 // A team's core: its best 5 players by OVR, needing one Duelist, Initiator, Controller and Sentinel (the fifth can be any role, Flex included).
 // Each required role that is missing costs 4 points, an empty slot counts as a 60. A 6th man and beyond don't count.
@@ -3602,7 +3604,7 @@ function resolveWeek(){if(!fwOpen())return;const F=S.fw;F.off=F.off||{};F.st=F.s
   if(!last){const hit=new Set(keys.map(x=>x[0]));for(const c of fwCands())if(!hit.has(c.key)&&!F.st[c.key])F.am[c.key]=Math.max(.7,fwAm(c.key)*.9)}
   F.log.push({wk:F.wk,items});F.bids={};F.ai=null;F.wk++;if(F.wk>F.n)closeFW()}
 // When the window closes, AI teams still short of 5 sign the best player they can afford, and budgets lock for the season.
-function closeFW(){FILLOK=EV2();try{closeFW0()}finally{FILLOK=false}try{oqHoldStart(true)}catch(e){console.error(e)}}
+function closeFW(){FILLOK=EV2();try{closeFW0()}finally{FILLOK=false}if(MODE!=='league')try{aiPromoteAcad(true)}catch(e){console.error(e)}try{oqHoldStart(true)}catch(e){console.error(e)}}
 function closeFW0(){const F=S.fw;if(!F||F.done)return;F.done=true;F.rc=1;F.bids={};aiFillShort();
   for(const T of PTV()){if(isHuman(T.id)){if(MODE!=='solo')while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id);continue}let g=0;
     while(T.players.length<5&&g++<8){const room=FILLOK?Math.max(capRoom(T),MINSAL):capRoom(T);
@@ -3676,16 +3678,23 @@ function acSell(sid,pid){const p=S.players[pid],T0=S.teams[sid];if(!p||dov(p)<64
 function aiAcadAge(){for(const T of PTV()){if(isHuman(T.id))continue;const A=acadOf(T);if(!A.lvl&&!A.ids.length)continue;let cut=0;
   for(const id of A.ids.slice()){const p=S.players[id];if(!p||!acOld(p))continue;if(acSell(T.id,id))continue;const nm=p.name;if(cutProspect(T.id,id)){logMove(T.id,'acrel',nm,null,null,S.players[id]?id:null);cut++}}
   if(A.lvl&&!fwOpen())fillAcad(T.id)}}
-function aiPromoteAcad(){const pool=fwCands();
+// noFA: during the season (Belle, Dec 30: a 79 sat in an academy behind two starters in the 60s) there's no free agency to
+// compare with, and a prospect clearly better than the weakest starter (4+) is called up even if the weakest starter has to
+// be released to pay for him.
+function aiPromoteAcad(noFA){const pool=noFA?[]:fwCands();
   for(const T of PTV()){if(isHuman(T.id))continue;const A=acadOf(T);
     for(let n=0;n<2&&A.ids.length;n++){const core=coreOf(T),base=coreBest(core).v,short=T.players.length<5,full=T.players.length>=ROSTERMAX;
-      const bench=full?core.filter(x=>!coreBest(core).pick.includes(x)&&!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0]:null;if(full&&!bench)break;
+      let bench=full?core.filter(x=>!coreBest(core).pick.includes(x)&&!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0]:null;if(full&&!bench)break;
+      // The weakest unlocked player, released only if that's what it takes to afford a much better prospect.
+      const weak=!full&&!short?core.filter(x=>!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0]:null;
       let room=capRoom(T)+(bench?((S.players[bench.id].con||{}).sal||0):0);const min=short?.01:1;
       let fb=-1e9;for(const c of pool){if(fwImp(T,c)&&importsOf(T)>=impCap(T))continue;if(c.ask>room||fwCand(c.key)==null)continue;
         const g=coreBest(core.concat({o:c.o-(fwImp(T,c)?2:0),r:c.r,ag:c.ag})).v-base;if(g>=min)fb=Math.max(fb,g-c.ask/150000)}
-      let ab=null;for(const id of A.ids){const p=S.players[id];if(!p)continue;const sal=demCon(p)?0:rookieSal(eovr(p));if(sal>room)continue;
-        const g=coreBest(core.concat({o:ovr(p),r:p.role,ag:p.ag})).v-base;if(g<min)continue;const v=g-sal/150000;if(!ab||v>ab.v)ab={id,v,p}}
+      let ab=null,cut=null;for(const id of A.ids){const p=S.players[id];if(!p)continue;const sal=demCon(p)?0:rookieSal(eovr(p));let rl=null;
+        if(sal>room){if(weak&&ovr(p)>=weak.o+4&&sal<=room+((S.players[weak.id].con||{}).sal||0))rl=weak;else continue}
+        const g=coreBest(core.concat({o:ovr(p),r:p.role,ag:p.ag})).v-base;if(g<min)continue;const v=g-sal/150000;if(!ab||v>ab.v){ab={id,v,p};cut=rl}}
       if(!ab||ab.v<fb)break;
+      if(cut&&!bench)bench=cut;
       if(bench)releaseAny(T.id,bench.id);
       if(!promoteProspect(T.id,ab.id))break;logMove(T.id,'promote',ab.p.name,bench?S.players[bench.id].name:null,null,ab.id,bench?bench.id:null);T.starters=bestFive(T)}
     // A prospect stuck at the academy cap with real potential (80+) is called up to the bench to keep growing, if there's a free roster spot and budget.
@@ -3795,7 +3804,7 @@ function nextPhase(){
   // Real rosters stay put through Kickoff (Belle, Dec 29): the first season's break after Kickoff has no AI buyouts, upgrades,
   // trades, trims or offers; AI roster moves start after the next stage.
   const keepReal=SYEAR()===2027&&S.phase===0;
-  try{eventFallout()}catch(e){console.error(e)}if(!keepReal)try{aiBuyouts()}catch(e){console.error(e)}
+  try{eventFallout()}catch(e){console.error(e)}if(!keepReal)try{aiBuyouts()}catch(e){console.error(e)}if(!keepReal&&MODE!=='league')try{aiPromoteAcad(true)}catch(e){console.error(e)}
   if(S.phase<PH.length-1&&!keepReal){aiMidseason();aiSeasonTrades();aiTrimAll();aiOffers()}growAcademies();
   // News for the stage that just ended, including the moves teams made after it.
   try{newsScan()}catch(e){console.error(e)}
