@@ -3055,7 +3055,7 @@ function aiKeep(T){const L=T.players.map(id=>S.players[id]).filter(Boolean);cons
     for(let j=i;j<rest.length;j++)f(j+1,c.concat(rest[j]))};
   f(0,[]);return (best?best.pick:pro.concat(rest.slice(0,need))).map(p=>p.id)}
 function aiSell(T,p){const o=ovr(p);
-  const buyers=PTV().filter(B=>B.id!==T.id&&!isHuman(B.id)&&B.players.length<ROSTERMAX).map(B=>({B,g:fwGain(B,{o,r:p.role,ag:p.ag})})).filter(x=>x.g>=2).sort((a,b)=>b.g-a.g);
+  const buyers=PTV().filter(B=>B.id!==T.id&&!isHuman(B.id)&&B.players.length<(EV2()?5:ROSTERMAX)).map(B=>({B,g:fwGain(B,{o,r:p.role,ag:p.ag})})).filter(x=>x.g>=2).sort((a,b)=>b.g-a.g);
   for(const {B} of buyers){const m=Math.min(Math.ceil(tval(p)*.9/5000)*5000,Math.max(0,Math.floor((capRoom(B)-salOf(p.id))/5000)*5000));if(m<=0)continue;if(boughtNow(p,T)&&m<p.buy.m*.85)continue;
     const ev=tradeEval(B.id,T.id,[],[p.id],m,0,false);if(!ev.ok)continue;applyTrade(B.id,T.id,[],[p.id],m,0);B.starters=bestFive(B);return B.id}
   return null}
@@ -3070,7 +3070,7 @@ function aiTrim(T,keep6){if(isHuman(T.id)||T.players.length<=5)return;const keep
     if(val&&!benchVal&&p.age<=23){benchVal=true;continue}
     releaseAny(T.id,p.id);logMove(T.id,'rel',p.name,null,null,p.id)}
   T.starters=bestFive(T)}
-function aiTrimAll(){if(!S)return;if(!S.k6||S.k6.y!==SYEAR()){const ai=PTV().filter(T=>!isHuman(T.id)).map(T=>T.id).sort(()=>Math.random()-.5);S.k6={y:SYEAR(),ids:ai.slice(0,1+(Math.random()<.5?1:0))}}
+function aiTrimAll(){if(!S)return;if(EV2()){for(let pass=0;pass<3;pass++)for(const T of PTV())aiTrim(T,false);return}if(!S.k6||S.k6.y!==SYEAR()){const ai=PTV().filter(T=>!isHuman(T.id)).map(T=>T.id).sort(()=>Math.random()-.5);S.k6={y:SYEAR(),ids:ai.slice(0,1+(Math.random()<.5?1:0))}}
   for(let pass=0;pass<3;pass++)for(const T of PTV())aiTrim(T,S.k6.ids.includes(T.id))}
 // AI teams trade with each other. A buyer targets a player who beats its weakest starter and pays with that starter plus money.
 // About one deal in ten is a bolder one: a 2-for-1, a reach for a better player, or a seller who takes up to 15% under value.
@@ -3320,11 +3320,13 @@ function aiBids(){const pool=fwCands();const out=[],cnt={};const F=S.fw||{};
 function aiStarRoom(){const F=S.fw;if(!EV2()||!F)return;F.sr=F.sr||{};
   // Teams over their money first: an AI team that can't fill its open slots at the minimum sells (or releases) its priciest
   // non-star until it can. Selling brings in cash from the buyer.
-  for(const T of PTV()){if(isHuman(T.id)||F.sr['~'+T.id])continue;F.sr['~'+T.id]=1;let n=0;
+  // Only a team that can't field 5 does this (Belle, Dec 29): a full roster over its money just doesn't sign anyone.
+  for(const T of PTV()){if(isHuman(T.id)||F.sr['~'+T.id]||T.players.length>=5)continue;F.sr['~'+T.id]=1;let n=0;
     while(n++<2&&moneyRoom(T)<(Math.max(0,5-T.players.length)+1)*MINSAL*1.5){const b5=new Set(bestFive(T));const L=T.players.map(id=>S.players[id]).filter(p=>p&&!p.trial&&!isLocked(p)&&dov(p)<85&&p.con).sort((a,b)=>(b5.has(a.id)?1:0)-(b5.has(b.id)?1:0)||(b.con.sal||0)-(a.con.sal||0));
       const p=L[0];if(!p)break;if(!aiSell(T,p)){releaseAny(T.id,p.id);logMove(T.id,'rel',p.name,null,null,p.id)}}
     T.starters=bestFive(T)}
   const stars=fwCands().filter(c=>dovN(c.o)>=82&&!(fwSt(c.key)&&fwShut(fwSt(c.key))));if(!stars.length)return;
+  const midO=PTV().map(teamOvr).sort((a,b)=>a-b)[Math.floor(PTV().length/2)];
   for(const T of PTV().slice().sort(()=>Math.random()-.5)){if(isHuman(T.id)||F.sr[T.id]||T.players.length<4)continue;const core=coreOf(T),base=coreBest(core).v;let best=null;
     // A cheap replacement: the best regional free agent asking 75k or less.
     const fill=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=MINSAL*1.5).sort((a,b)=>fo(b)-fo(a))[0];
@@ -3333,7 +3335,8 @@ function aiStarRoom(){const F=S.fw;if(!EV2()||!F)return;F.sr=F.sr||{};
       const out=core.filter(x=>!pk.pick.includes(x)&&!isLocked(S.players[x.id]));let free=out.reduce((t,x)=>t+((S.players[x.id].con||{}).sal||0),0);let keep=pk.pick.filter(x=>x!==sc&&x.id);
       // Still short: also move on from the priciest starters (at most 2), replaced by cheap free agents.
       const pricey=keep.filter(x=>!isLocked(S.players[x.id])&&dovN(x.o)<dovN(c.o)-2).sort((a,b)=>((S.players[b.id].con||{}).sal||0)-((S.players[a.id].con||{}).sal||0));let fills=0;
-      while(cash+free<need&&pricey.length&&fills<2&&fill){const x=pricey.shift();out.push(x);keep=keep.filter(y=>y!==x);free+=(S.players[x.id].con||{}).sal||0;fills++;need+=MINSAL*1.5}
+      // Only a team in the bottom half of the league breaks up its lineup like this; a good roster keeps its starters.
+      while(teamOvr(T)<midO&&cash+free<need&&pricey.length&&fills<2&&fill){const x=pricey.shift();out.push(x);keep=keep.filter(y=>y!==x);free+=(S.players[x.id].con||{}).sal||0;fills++;need+=MINSAL*1.5}
       if(cash+free<need)continue;const g=coreBest(keep.concat(sc,...Array.from({length:fills},()=>({o:fo(fill),r:fill.role,ag:fill.ag})))).v-base;if(g<2.5)continue;
       const v=g-need/ppt(T);if(!best||v>best.v)best={c,out,need,v}}
     if(!best)continue;F.sr[T.id]=1;
