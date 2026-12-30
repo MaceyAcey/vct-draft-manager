@@ -1433,7 +1433,7 @@ let PRONM=null,PRONK=null;const proNames=()=>{const k=S?SYEAR()+':'+(S.phase||0)
 const faTeam=v=>{if(S&&S.rkUsed&&S.rkUsed[v])return'pro';const p=S.players[faId(v)];if(!p){const f=FAMAP.get(String(v));if(f&&proNames().has(f.name.toLowerCase()))return'pro'}return p?(p.ret?'pro':(p.team&&S.teams[p.team]&&S.teams[p.team].chal?(chalLock(S.teams[p.team])?p.team:null):p.team)||p.acad||(p.t1?'pro':null)):null};
 // A player still under contract with a qualifier org costs a buyout: the signing team pays the org the rest of his deal.
 const chalFee=f=>{const p=S.players[faId(f.vid)],CT=p&&p.team&&S.teams[p.team];return CT&&CT.chal&&CT.chal.org&&p.con&&p.con.yrs>0?(p.con.sal||0)*p.con.yrs:0};
-function signFA(tid,v,starter=true){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid)||T.players.length>=ROSTERMAX)return false;if(fImp(f,T)&&importsOf(T)>=MAXIMP)return false;const fm=faMeta(f);if(capRoom(T)<fm.ask)return false;const fee=chalFee(f);if(fee&&moneyRoom(T)-fm.ask<fee)return false;
+function signFA(tid,v,starter=true){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid)||T.players.length>=ROSTERMAX)return false;if(fImp(f,T)&&importsOf(T)>=MAXIMP)return false;const fm=faMeta(f);if(capRoom(T)<fm.ask&&!(FILLOK&&fm.ask<=MINSAL))return false;const fee=chalFee(f);if(fee&&moneyRoom(T)-fm.ask<fee)return false;
   const id=faId(f.vid);const old=S.players[id];
   // Signing someone off a challenger roster: they leave it, and the challenger team refills from free agents.
   const CT=old&&old.team&&S.teams[old.team]&&S.teams[old.team].chal?S.teams[old.team]:null;if(CT){if(fee){T.bank=budget(T)-fee;CT.bank=budget(CT)+fee}CT.players=CT.players.filter(x=>x!==id);CT.starters=CT.starters.filter(x=>x!==id);const h=old.hist&&old.hist[old.hist.length-1];if(h&&h[0]===CT.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}
@@ -1468,7 +1468,9 @@ let CAP=1500000,MINSAL=20000,MAXSAL=750000;
 // standing and prize money. T2 orgs get no yearly money: they earn it by qualifying, from prizes and from sponsors.
 const EV2=()=>typeof S!=='undefined'&&!!S&&S.ev>=2;
 const YM=[1,1,1.1,1.2],r5k=v=>Math.round(v/5000)*5000;
-let SPONB=0,PFLOOR=0,QUALR=0,T2SPB=0,T2SPQ=0,CSAL0=30000,CSALB=15000,ACFP=30000,ACFMAX=800000,FACC=150000,CB_NEW=100000,CB_ELITE=200000;
+// FILLOK (v2): a team filling its last open slots at the end of free agency may sign a minimum-salary player even without
+// the room, since a trial player would cost the same minimum. So a short-money team gets a real player, not a trial.
+let FILLOK=false,SPONB=0,PFLOOR=0,QUALR=0,T2SPB=0,T2SPQ=0,CSAL0=30000,CSALB=15000,ACFP=30000,ACFMAX=800000,FACC=150000,CB_NEW=100000,CB_ELITE=200000;
 function setEcon(s){const v=!!(s&&s.ev>=2);MINSAL=v?50000:20000;T2BANK0=v?400000:750000;MAXSAL=v?500000:750000;T2ALLOW=v?0:500000;ALLOW=v?750000:1250000;SPON=v?100000:250000;SPONB=v?250000:0;PRIZEMULT=v?.1:.4;
   OQPRIZE=v?[50000,30000,15000]:[80000,40000,20000];PFLOOR=v?600000:0;QUALR=v?150000:0;T2SPB=v?25000:0;T2SPQ=v?75000:0;
   CSAL0=v?20000:30000;CSALB=v?10000:15000;ACFP=v?20000:30000;ACFMAX=v?500000:800000;FACC=v?75000:150000;CB_NEW=v?50000:100000;CB_ELITE=v?100000:200000;
@@ -1802,7 +1804,7 @@ function faMeta(f){if(f.pro){const p=S.players[f.pro];return{age:p.age,pot:p.pot
   const pd=(S&&S.fpd&&S.fpd[f.vid])||0;return{age:f._m.a+SYEAR()-2027,pot:f.dp!=null?Math.max(f.ovr,Math.round(invO(f.dp)+pd)):Math.max(f.ovr,Math.round(f._m.pot+pd)),ask:salFor(eovr(f)),o:f.ovr}}
 const proFAs=()=>Object.values(S.players).filter(p=>!p.team&&(!p.fa||p.t1)&&!p.trial&&!p.acad&&!p.ret);
 function releaseAny(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p)return;p.relBy=tid+SYEAR();T.players=T.players.filter(x=>x!==pid);T.starters=T.starters.filter(x=>x!==pid);p.lastReg=T.reg;p.lastTeam=tid;p.team=null;p.con=null;const h=(p.hist||[]).filter(x=>x[0]===tid&&!x[2]).pop();if(h){h[2]=hiL();h[4]=hiE()}}
-function signPro(tid,pid,yrs=2){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||T.players.length>=ROSTERMAX)return false;if(isImport(p,T)&&importsOf(T)>=MAXIMP)return false;const ask=conSal(eovr(p),yrs);if(capRoom(T)<ask)return false;
+function signPro(tid,pid,yrs=2){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||T.players.length>=ROSTERMAX)return false;if(isImport(p,T)&&importsOf(T)>=MAXIMP)return false;const ask=conSal(eovr(p),yrs);if(capRoom(T)<ask&&!(FILLOK&&ask<=MINSAL))return false;
   p.team=tid;p.con={sal:ask,yrs};lockNew(p);charge(T,ask);(p.hist=p.hist||[]).push([tid,hiL(),null,hiY()]);T.players.push(pid);if(T.starters.length<5)T.starters.push(pid);return true}
 function releaseP(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!T.players.includes(pid)||!canRelease(p))return false;releaseAny(tid,pid);return true}
 // Fill open slots with the best available free agents from the team's region, favouring roles the roster lacks.
@@ -2823,8 +2825,9 @@ function aiUpgrade(T,maxMoves,minGain){let done=0;
 // Between stages, struggling AI teams sometimes make a move.
 // AI teams left short (after a trade or a sale) fill up before their next match, or when the pre/offseason ends:
 // the best of an academy promotion, a released pro or a qualifier free agent they can afford, else a trialist.
-function aiFillShort(){if(!S||MODE!=='solo')return;for(const T of PTV()){if(isHuman(T.id)||T.players.length>=5)continue;let g=0;
-  while(T.players.length<5&&g++<8){const room=capRoom(T),c=[];
+function aiFillShort(){FILLOK=EV2();try{aiFillShort0()}finally{FILLOK=false}}
+function aiFillShort0(){if(!S||MODE!=='solo')return;for(const T of PTV()){if(isHuman(T.id)||T.players.length>=5)continue;let g=0;
+  while(T.players.length<5&&g++<8){const room=FILLOK?Math.max(capRoom(T),MINSAL):capRoom(T),c=[];
     for(const id of acadOf(T).ids){const p=S.players[id];if(p)c.push({k:'promote',id,o:ovr(p)+1+(isProspect(p)?3:0),nm:p.name})}
     const pv=p=>ovr(p)-(isImport(p,T)?2:0),pro=proFAs().filter(p=>salFor(eovr(p))<=room&&!(isImport(p,T)&&importsOf(T)>=MAXIMP)).sort((a,b)=>pv(b)-pv(a))[0];if(pro)c.push({k:'pro',id:pro.id,o:pv(pro),nm:pro.name});
     const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>fo(b)-fo(a))[0];if(fa)c.push({k:'fa',id:fa.vid,o:fo(fa),nm:fa.name});
@@ -3194,7 +3197,7 @@ function applyLeagueTrades(mg){S.tdone=S.tdone||[];const claims=claimsOf(mg);con
 function aiFreeAgency(){
   for(const T of PTV()){if(isHuman(T.id))continue;aiAcademy(T);const rk=regRank(T);aiUpgrade(T,rk>=.5?2:1,2)}
   for(const T of PTV()){if(isHuman(T.id))continue;let g=0;
-    while(T.players.length<5&&g++<8){const room=capRoom(T);
+    while(T.players.length<5&&g++<8){const room=FILLOK?Math.max(capRoom(T),MINSAL):capRoom(T);
       const pro=proFAs().filter(p=>salFor(eovr(p))<=room&&(importsOf(T)<MAXIMP||!isImport(p,T))).sort((a,b)=>(ovr(b)+(b.lastReg===T.reg?2:0))-(ovr(a)+(a.lastReg===T.reg?2:0)))[0];
       const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>fo(b)-fo(a))[0];
       if(pro&&(!fa||ovr(pro)>=fa.ovr)){if(!signPro(T.id,pro.id,1+Math.floor(Math.random()*3)))break;logMove(T.id,'pro',pro.name,null,null,pro.id)}else if(fa){if(!signFA(T.id,fa.vid))break;logMove(T.id,'fa',fa.name,null,null,faId(fa.vid))}else break}
@@ -3310,8 +3313,36 @@ function aiBids(){const pool=fwCands();const out=[],cnt={};const F=S.fw||{};
 // End of a week: AI teams bid, then every player with offers picks one.
 // AI bids for the current week are placed when the week starts, so you can see them before it ends.
 // (Older preseason saves: academy players the AI signed before the window opened go back to the pool once, so they're bid on too.)
+// Making a run at a star (Belle, Dec 29, v2 games): when an 82+ player is on the market and an AI team can't afford him, it
+// works out whether he'd lift its top 5 by 3+ and whether the players he'd push out (the starter he replaces and the bench)
+// earn enough to cover his salary plus a solid bonus. If so it sells them for cash where another team will buy, and
+// releases the rest, then bids. Once per team per window; it chases the star it values most for the money.
+function aiStarRoom(){const F=S.fw;if(!EV2()||!F)return;F.sr=F.sr||{};
+  // Teams over their money first: an AI team that can't fill its open slots at the minimum sells (or releases) its priciest
+  // non-star until it can. Selling brings in cash from the buyer.
+  for(const T of PTV()){if(isHuman(T.id)||F.sr['~'+T.id])continue;F.sr['~'+T.id]=1;let n=0;
+    while(n++<2&&moneyRoom(T)<(Math.max(0,5-T.players.length)+1)*MINSAL*1.5){const b5=new Set(bestFive(T));const L=T.players.map(id=>S.players[id]).filter(p=>p&&!p.trial&&!isLocked(p)&&dov(p)<85&&p.con).sort((a,b)=>(b5.has(a.id)?1:0)-(b5.has(b.id)?1:0)||(b.con.sal||0)-(a.con.sal||0));
+      const p=L[0];if(!p)break;if(!aiSell(T,p)){releaseAny(T.id,p.id);logMove(T.id,'rel',p.name,null,null,p.id)}}
+    T.starters=bestFive(T)}
+  const stars=fwCands().filter(c=>dovN(c.o)>=82&&!(fwSt(c.key)&&fwShut(fwSt(c.key))));if(!stars.length)return;
+  for(const T of PTV().slice().sort(()=>Math.random()-.5)){if(isHuman(T.id)||F.sr[T.id]||T.players.length<4)continue;const core=coreOf(T),base=coreBest(core).v;let best=null;
+    // A cheap replacement: the best regional free agent asking 75k or less.
+    const fill=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=MINSAL*1.5).sort((a,b)=>fo(b)-fo(a))[0];
+    for(const c of stars){if(fwCand(c.key)==null)continue;const imp=fwImp(T,c);if(imp&&importsOf(T)>=MAXIMP)continue;const ap=candAP(c),yr=conYrs(ap.age,ap.gap);let need=bidSal(c,yr)+bonCap(c)*.3;
+      const cash=moneyRoom(T);if(cash>=need)continue;const sc={o:c.o-(imp?2:0),r:c.r,ag:c.ag};const pk=coreBest(core.concat(sc));
+      const out=core.filter(x=>!pk.pick.includes(x)&&!isLocked(S.players[x.id]));let free=out.reduce((t,x)=>t+((S.players[x.id].con||{}).sal||0),0);let keep=pk.pick.filter(x=>x!==sc&&x.id);
+      // Still short: also move on from the priciest starters (at most 2), replaced by cheap free agents.
+      const pricey=keep.filter(x=>!isLocked(S.players[x.id])&&dovN(x.o)<dovN(c.o)-2).sort((a,b)=>((S.players[b.id].con||{}).sal||0)-((S.players[a.id].con||{}).sal||0));let fills=0;
+      while(cash+free<need&&pricey.length&&fills<2&&fill){const x=pricey.shift();out.push(x);keep=keep.filter(y=>y!==x);free+=(S.players[x.id].con||{}).sal||0;fills++;need+=MINSAL*1.5}
+      if(cash+free<need)continue;const g=coreBest(keep.concat(sc,...Array.from({length:fills},()=>({o:fo(fill),r:fill.role,ag:fill.ag})))).v-base;if(g<2.5)continue;
+      const v=g-need/ppt(T);if(!best||v>best.v)best={c,out,need,v}}
+    if(!best)continue;F.sr[T.id]=1;
+    for(const x of best.out.sort((a,b)=>a.o-b.o)){if(moneyRoom(T)>=best.need)break;const p=S.players[x.id];if(!p||!T.players.includes(p.id))continue;
+      if(!aiSell(T,p)){releaseAny(T.id,p.id);logMove(T.id,'rel',p.name,null,null,p.id)}}
+    T.starters=bestFive(T)}}
 function fwAI(){const F=S.fw;if(!fwOpen()||!FA.length)return[];
   if(F.k==='pre'&&F.wk===1&&!F.log.length&&!F.ac0){F.ac0=1;for(const T of PTV()){if(isHuman(T.id))continue;const A=acadOf(T);for(const id of A.ids.slice()){const p=S.players[id];if(p&&p.fa&&!p.dem)cutProspect(T.id,id)}}F.ai=null}
+  if(!F.ai){try{aiStarRoom()}catch(e){console.error(e)}}
   if(!F.ai)F.ai=aiBids().concat(aiRaises()).filter(b=>!(b.t&&F.bids[b.key]&&F.bids[b.key].t===b.t));return F.ai}
 // How much a player likes an offer: the pay against his asking price, a spot in that team's top 5, the team's strength and the years.
 // A small fixed lean per team (the same every time) breaks ties. Shown to you as interest from 0 to 100.
@@ -3323,7 +3354,8 @@ function fwValid(T,c,b){if(b.ac){const A=acadOf(T);return (c.vid||(c.pid&&proAcO
   if(fwImp(T,c)&&importsOf(T)>=MAXIMP)return null;let room=capRoom(T),drop=null;
   if(T.players.length>=ROSTERMAX){if(isHuman(T.id))return null;const core=coreOf(T),pk=coreBest(core).pick;drop=core.filter(x=>!pk.includes(x)&&!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0];if(!drop)return null;room+=((S.players[drop.id].con||{}).sal||0)}
   if(room<b.sal&&!drop&&!isHuman(T.id)){const w=cutFor(T);if(w&&c.o-(fwImp(T,c)?2:0)-w.o>=5){drop=w;room+=((S.players[w.id].con||{}).sal||0)}}
-  if(EV2()&&room>=b.sal&&moneyRoom(T)+(room-capRoom(T))-b.sal<(b.bon||0))return null;
+  // v2: the bonus must be covered in cash too, with the minimum salary kept aside for each slot still open after him.
+  if(EV2()&&room>=b.sal&&moneyRoom(T)+(room-capRoom(T))-b.sal-(isHuman(T.id)?0:Math.max(0,4-T.players.length)*MINSAL)<(b.bon||0))return null;
   return room>=b.sal?{drop}:null}
 // The player an AI team would cut to clear cap room: its weakest player who isn't newly signed.
 function cutFor(T){if(isHuman(T.id))return null;return coreOf(T).filter(x=>!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0]||null}
@@ -3377,7 +3409,9 @@ function resolveWeek(){if(!fwOpen())return;const F=S.fw;F.off=F.off||{};F.st=F.s
       F.st[key]={ph:nx,teams:top.map(o=>o.t)};F.off[key]=Object.fromEntries(top.map(o=>[o.t,{sal:o.sal,yrs:o.yrs,...(o.bon?{bon:o.bon}:{}),...(o.ac?{ac:true}:{})}]));
       if(!st&&!soft)F.am[key]=Math.min(1.6,fwAm(key)*1.1);
       items.push({n:c.name,o:c.o,t:null,ph:F.st[key].ph,soft,teams:top.map(o=>o.t),k:offers.length,you:youBid?F.st[key].ph:null});continue}
-    delete F.off[key];delete F.st[key];const w=offers[0],T=S.teams[w.t];
+    delete F.off[key];delete F.st[key];
+    // Money moves during the week as players sign, so the winning offer is checked again now; one that no longer fits passes to the next.
+    const w=offers.find(o=>o.ac||fwValid(S.teams[o.t],c,o))||offers[0],T=S.teams[w.t];if(!w.ac&&!fwValid(T,c,w)){if(youBid)items.push({n:c.name,o:c.o,t:null,you:'void'});continue}{const v=fwValid(T,c,w);if(v&&v.drop)w.drop=v.drop}
     if(w.ac){const ok=c.pid?signAcadPro(T.id,c.pid):signAcad(T.id,c.vid);items.push({n:c.name,id:ok?(c.pid||faId(c.vid)):null,o:c.o,t:ok?T.id:null,ac:true,k:offers.length,you:youBid?(ok&&w.t===S.user?'won':ok?'lost':'void'):null,ys:0});continue}
     if(w.drop)releaseAny(T.id,w.drop.id);const id=signCand(T.id,c,w.sal,w.yrs,w.bon||0);if(!id){if(youBid)items.push({n:c.name,o:c.o,t:null,you:'void'});continue}
     if(!isHuman(T.id))T.starters=bestFive(T);else if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id);T.chem=clamp(T.chem*(1-.07*(1-.45*cbl(T,'vm'))),0,chCap(T));
@@ -3386,9 +3420,10 @@ function resolveWeek(){if(!fwOpen())return;const F=S.fw;F.off=F.off||{};F.st=F.s
   if(!last){const hit=new Set(keys.map(x=>x[0]));for(const c of fwCands())if(!hit.has(c.key)&&!F.st[c.key])F.am[c.key]=Math.max(.7,fwAm(c.key)*.9)}
   F.log.push({wk:F.wk,items});F.bids={};F.ai=null;F.wk++;if(F.wk>F.n)closeFW()}
 // When the window closes, AI teams still short of 5 sign the best player they can afford, and budgets lock for the season.
-function closeFW(){const F=S.fw;if(!F||F.done)return;F.done=true;F.rc=1;F.bids={};aiFillShort();
+function closeFW(){FILLOK=EV2();try{closeFW0()}finally{FILLOK=false}}
+function closeFW0(){const F=S.fw;if(!F||F.done)return;F.done=true;F.rc=1;F.bids={};aiFillShort();
   for(const T of PTV()){if(isHuman(T.id)){if(MODE!=='solo')while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id);continue}let g=0;
-    while(T.players.length<5&&g++<8){const room=capRoom(T);
+    while(T.players.length<5&&g++<8){const room=FILLOK?Math.max(capRoom(T),MINSAL):capRoom(T);
       const pro=proFAs().filter(p=>salFor(eovr(p))<=room&&(importsOf(T)<MAXIMP||!isImport(p,T))).sort((a,b)=>ovr(b)-ovr(a))[0];
       const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>fo(b)-fo(a))[0];
       if(pro&&(!fa||ovr(pro)>=fa.ovr)){if(!signPro(T.id,pro.id,1+Math.floor(Math.random()*3)))break;logMove(T.id,'pro',pro.name,null,null,pro.id)}else if(fa){if(!signFA(T.id,fa.vid))break;logMove(T.id,'fa',fa.name,null,null,faId(fa.vid))}else break}
