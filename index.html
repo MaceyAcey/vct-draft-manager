@@ -1036,7 +1036,11 @@ function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.in
   const used=new Set(Object.values(S.teams).filter(T=>T.players.length||!T.chal).map(T=>T.name.toLowerCase()));
   while(act.length+F.length+RU.length<8){const free=pool.filter(o=>!used.has(o[0].toLowerCase())&&!mixCool(o[0]));let T;
     // Pool teams (Admin > Challenger orgs) enter first; random mixes only fill what the pool can't.
-    const fr=orgOpen(reg,k)?free:free.filter(o=>o[4]===0);if(fr.length){const o=fr[Math.floor(r()*fr.length)];T=Object.values(S.teams).find(U=>U.chal&&!isHuman(U.id)&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0;chalResign(T,r);if(SYEAR()<=2027)chalPref(T,o)}
+    const fr=orgOpen(reg,k)?free:free.filter(o=>o[4]===0);if(fr.length){const o=fr[Math.floor(r()*fr.length)];T=Object.values(S.teams).find(U=>U.chal&&!isHuman(U.id)&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0;
+      // A new org launches with backing (Belle, Dec 30): its bank starts at the region's median org bank (at least T2BANK0),
+      // so it can bid against the orgs already there instead of starting far behind them.
+      if(T.chal.org){const bs=CHV(reg).filter(U=>U!==T&&U.chal.org).map(budget).sort((x,y)=>x-y);T.bank=Math.max(T2BANK0,bs.length?bs[Math.floor(bs.length/2)]:0);T.chal.nw0=SYEAR()}
+      chalResign(T,r);if(SYEAR()<=2027)chalPref(T,o)}
     else{const L=faAvail(reg,k);const c=L[Math.floor(r()*Math.min(L.length,10))],cn=c?c.name:'Mix';let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',cn);if((used.has(nm.toLowerCase())||mixCool(nm)))nm='Team '+cn+' '+(act.length+1);T=chalMake(reg,k,[nm,cn.slice(0,4)],false);T._mx=1}
     chalFill(T,k,r);
     // A mix is named after its best player once the roster is set (the name is picked before anyone signs).
@@ -1053,7 +1057,11 @@ function oqPathEnd(ev,k,n,ids,slots){const g=ev.m.gf.res;chalPrize(g.w,OQPRIZE[0
 function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr[key]&&S.oqr[key][reg])return S.oqr[key][reg].q;
   const r=seeded('oq'+key+reg+(S.seed||(S.seed=String(Math.floor(Math.random()*1e9)))));
   // Mixes that missed the last event break up. An org that misses three splits running may drop its roster.
-  for(const T of CHV(reg)){if(T.chal.q||isHuman(T.id))continue;if(!T.chal.org){chalRelease(T);T.chal.gone=true}else if(++T.chal.miss>=3&&r()<.5){chalRelease(T);T.chal.miss=0;T.chal.gone=true}}
+  for(const T of CHV(reg)){if(T.chal.q||isHuman(T.id))continue;if(!T.chal.org){chalRelease(T);T.chal.gone=true}else if(++T.chal.miss>=3&&r()<.5){
+    // Folds (Belle, Dec 30: the same orgs came out every year): the org shuts down, its players become free agents and its
+    // slot opens for a new org from the pool. The name sits out at least a season before it can come back.
+    chalRelease(T);T.chal.miss=0;T.chal.gone=true;T.chal.org=false;T.chal.fold=SYEAR();(S.mixGone=S.mixGone||{})[T.name.toLowerCase()]=SYEAR();
+    try{newsAdd({k:'chal',reg,t:[],w:3,h:`${esc(T.name)} shuts down its tier 2 team`,b:`After three qualifier splits in a row without a tier 1 spot, ${esc(T.name)} releases its roster. Its place in the ${esc(REG[reg])} open qualifiers goes to a new org.`})}catch(e){}}}
   if(splitK!=='kick')chalChurn(reg,r);
   for(const T of CHV(reg))T.chal.q=false;
   const force={},ruf={};if(SYEAR()===2027&&splitK==='kick'&&OQ27[reg]){for(const [nm,vids] of Object.entries(OQ27[reg])){const p=OQ27P[nm],home=p==='LCQ'?(OQ27RU[nm]||(reg==='AM'?'NA':'SEA')):p;const o=chalPool(reg).find(x=>x[0]===nm)||CHAL0[reg].find(x=>x[0]===nm)||[nm,'',chalCol(nm),home];
@@ -3318,6 +3326,8 @@ const fwAsk=(key,a)=>EV2()?a:Math.round(a*fwAm(key)/5000)*5000;
 // A player's free agency status: mulling (several close offers, week 2) or a bidding war (the top 2 teams, week 3).
 const fwSt=key=>(S&&S.fw&&S.fw.st&&S.fw.st[key])||null;
 function openFW(k){if(!S||MODE==='league')return;S.fw={k,wk:1,n:FWN,bids:{},log:[],done:false,ac0:1,ai:null};
+  // Tier 1 teams look at tier 2 standouts first, while they still have their offseason money (Belle, Dec 30).
+  if(!(k==='pre'&&SYEAR()===2027))try{S.fw.bo=aiBuyouts()}catch(e){console.error(e)}
   for(const T of PTV())if(!isHuman(T.id))aiAcademy(T)}
 // A team's core: its best 5 players by OVR, needing one Duelist, Initiator, Controller and Sentinel (the fifth can be any role, Flex included).
 // Each required role that is missing costs 4 points, an empty slot counts as a 60. A 6th man and beyond don't count.
@@ -3546,6 +3556,9 @@ function closeFW0(){const F=S.fw;if(!F||F.done)return;F.done=true;F.rc=1;F.bids=
 // team pays the T2 org the rest of the player's contract as a fee, then signs him at his tier 1 asking price; a player
 // always takes the step up. Each AI team makes at most one a call, only for a real upgrade (3+ to its top 5), and only with
 // the money for both the fee and the salary. Runs when free agency closes and after every event.
+// Tier 2 standouts (Belle, Dec 30: tier 2 dynasties never broke up): a player 23 or younger, or one rating 1.10+ over
+// 10+ qualifier or tier 1 maps this season, is worth a buyout for a smaller upgrade (1.5 to the top 5 instead of 3).
+function t2Star(p){if(p.age<=23)return true;for(const st of [p.qs,p.st])if(st&&st.m>=10){const x=pstat({...p,st});if(x&&x.rt!=null&&x.rt>=1.1)return true}return false}
 function aiBuyouts(){if(!S||MODE!=='solo')return 0;let n=0;const pool=[];
   for(const C of T2B()){if(chalLock(C))continue;for(const id of C.players){const p=S.players[id];if(p&&!p.trial&&!p.ret&&!isLocked(p))pool.push([p,C])}}
   if(!pool.length)return 0;
@@ -3553,7 +3566,7 @@ function aiBuyouts(){if(!S||MODE!=='solo')return 0;let n=0;const pool=[];
     const drop=T.players.length>=ROSTERMAX?cutFor(T):null,dsal=drop&&!S.locked?((S.players[drop.id].con||{}).sal||0):0;
     for(const [p,C] of pool){if(p.team!==C.id)continue;const im=isImport(p,T);if(im&&importsOf(T)>=impCap(T))continue;
       const ask=salFor(eovr(p)),fee=p.con&&p.con.yrs>0?(p.con.sal||0)*p.con.yrs:0;if(capRoom(T)+dsal<ask||moneyRoom(T)+dsal<ask+fee)continue;
-      const g=coreBest((drop?core.filter(x=>x.id!==drop.id):core).concat({o:ovr(p)-(im?2:0),r:p.role,ag:p.ag})).v-base;if(g<3)continue;
+      const g=coreBest((drop?core.filter(x=>x.id!==drop.id):core).concat({o:ovr(p)-(im?2:0),r:p.role,ag:p.ag})).v-base;if(g<(t2Star(p)?1.5:3))continue;
       const v=g-(ask+fee)/200000;if(!best||v>best.v)best={p,C,ask,fee,v}}
     if(!best)continue;const {p,C,fee}=best;
     // Your T2 org (Belle, Dec 30): the team sends you a buyout offer instead, and you accept or decline it on the Trades page.
