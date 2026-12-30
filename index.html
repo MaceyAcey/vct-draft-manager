@@ -1451,7 +1451,7 @@ function careerStints(p){const cur=p.team&&S.teams[p.team]?p.team:null,nowY=SYEA
     for(const c of car)if(c.y===y&&!L.includes(c.t))L.unshift(c.t);if(cur&&y===nowY&&!L.includes(cur))L.push(cur);
     for(const t of L){const o=out[out.length-1];if(o&&o.t===t&&o.b>=y-1){o.b=y;continue}out.push({t,a:y,b:y})}}
   const o=out[out.length-1];if(o&&o.t===cur)o.now=true;return out}
-const phLbl=()=>S&&PH[S.phase]?(S.phase===0&&!(S.order||[]).length?'Preseason':PH[S.phase].n):'Preseason';
+const phLbl=()=>S&&PH[S.phase]?(S.phase===0&&(!(S.order||[]).length||!S.locked||(S.fw&&S.fw.k==='pre'&&!S.fw.done))?'Preseason':PH[S.phase].n):'Preseason';
 // New signings and trade arrivals must stay for one full stage: signed in the offseason or preseason, they stay through Kickoff;
 // signed during the season, they stay through the next regional event (Kickoff, Stage 1 Cup or Stage 2 Cup) that is still to be played.
 function lockNew(p){if(!p||!S)return;if(S.off||S.over){p.lk={y:SYEAR()+1,ph:0};return}let i=S.phase+((S.order||[]).length&&phaseDone()?1:0);while(i<PH.length&&PH[i].kind!=='reg')i++;p.lk=i<PH.length?{y:SYEAR(),ph:i}:{y:SYEAR()+1,ph:0}}
