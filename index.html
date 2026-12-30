@@ -863,6 +863,8 @@ function orgTrim(){for(const r of RK)for(const path in (ORGQ[r]||{})){const L=or
 // T2 orgs bid in offseason free agency like tier 1 teams, with their own bank. A player takes a tier 2 offer only when it
 // beats tier 1 offers by about this many points of interest (about 6% more pay).
 const T2PEN=6;
+// Max contracts (Belle, Dec 29): no offer goes above MAXSAL, and a T2 org can't offer more than T2MAX a year to one player.
+const T2MAX=450000,offerCap=T=>T&&T.chal?T2MAX:MAXSAL;
 // Stars want the big stage (Belle, Dec 29): above 78 OVR each point adds 3 more to the tier 2 discount, so an 86 needs about
 // 30% more pay from a tier 2 org than from a partner team, and a 90 about 42%.
 const t2Pen=o=>T2PEN+Math.max(0,dovN(o)-78)*3;
@@ -1756,9 +1758,10 @@ function aiRichAcad(){for(const T of PTV()){if(isHuman(T.id))continue;const A=ac
   // Rich teams also build a performance center.
   if((T.fac||0)<2&&wealth(T)>.6+.3*(T.fac||0)&&Math.random()<.35)T.fac=(T.fac||0)+1}}
 // Yearly allowance every team receives at the end of a season (the first season starts at CAP).
-// Income by results (Belle, Dec 29): a 1M base, plus sponsor money set by the season's regional standing (250k for 1st,
+// Raised to 1.25M with the star premium (Belle, Dec 29), so a partner team can keep a superstar and a solid lineup around him.
+// Income by results (Belle, Dec 29): a 1.25M base, plus sponsor money set by the season's regional standing (250k for 1st,
 // falling evenly to 0 for last), plus prize money at 40%, so an average team about breaks even and winning pays.
-let ALLOW=1000000;const SPON=250000;
+let ALLOW=1250000;const SPON=250000;
 const sponOf=T=>Math.round(SPON*(1-regRank(T))/5000)*5000;
 function rollBudgets(){const sp={};for(const T of PTV())sp[T.id]=sponOf(T);for(const T of PTV()){const left=budget(T)-spentOf(T);T.lastSaved=left;T.lastPrize=T.prizeY||0;T.lastSpon=sp[T.id];T.prizeY=0;T.bank=Math.max(ALLOW*.5,left+ALLOW+sp[T.id]);T.spent=null}S.locked=false;if(S.mkt)delete S.mkt}
 function faMeta(f){if(f.pro){const p=S.players[f.pro];return{age:p.age,pot:p.pot,ask:salFor(eovr(p)),o:ovr(p)}}const sp=S&&S.players[faId(f.vid)];if(sp){initMeta(sp);return{age:sp.age,pot:sp.pot,ask:salFor(eovr(sp)),o:ovr(sp)}}
@@ -3213,7 +3216,7 @@ function fwMyBids(){const F=S.fw||{},m={};for(const [k,o] of Object.entries(F.of
 function fwBidWhy(T,c,sal){if(!c)return'Already signed';{const st=fwSt(c.key);if(fwShut(st)&&!st.teams.includes(T.id))return FWPH[st.ph]+': '+st.teams.map(t=>S.teams[t].short).join(' vs ')}const mine=fwMyBids().filter(([k,b])=>k!==c.key&&!b.ac);
   if(T.players.length+mine.length>=ROSTERMAX)return'Roster full';if(fwImp(T,c)&&importsOf(T)+mine.filter(([k])=>{const x=fwCand(k);return x&&fwImp(T,x)}).length>=MAXIMP)return'Import limit';
   if(capRoom(T)-mine.reduce((x,[,b])=>x+b.sal,0)<sal)return'Over budget';return''}
-function fwBid(key,mult,yrs,amt){const T=S.teams[S.user],c=fwCand(key);if(!fwOpen()||!c)return false;const sal=amt?Math.round(amt/5000)*5000:Math.round(c.ask*mult/5000)*5000;if(sal<c.ask)return false;if(fwBidWhy(T,c,sal))return false;
+function fwBid(key,mult,yrs,amt){const T=S.teams[S.user],c=fwCand(key);if(!fwOpen()||!c)return false;const sal=Math.min(MAXSAL,amt?Math.round(amt/5000)*5000:Math.round(c.ask*mult/5000)*5000);if(sal<c.ask)return false;if(fwBidWhy(T,c,sal))return false;
   S.fw.bids[key]={t:S.user,sal,yrs:clamp(+yrs||2,1,3)};return true}
 // Academy offers are bids too: they cost nothing extra (the slot is already paid for) but a player always prefers any main roster offer.
 function fwAcWhy(T,c){if(!c||(!c.vid&&!c.pid))return'Not available';if(c.pid&&!proAcOk(S.players[c.pid]))return'Only 23 or younger and 74 OVR or lower';const A=acadOf(T);if(!A.lvl)return'No academy';
@@ -3253,7 +3256,7 @@ function aiBids(){const pool=fwCands();const out=[],cnt={};const F=S.fw||{};
     opts.sort((a,b)=>b.v-a.v);const n=short?Math.min(opts.length,5-T.players.length+1):T.chal?Math.min(opts.length,2):opts.length&&opts[0].v>0&&opts[0].g>=1.5-Math.min(.75,wealth(T))?1:0;
     const pick=[];for(const o of opts){if(pick.length>=n)break;const st=fwSt(o.c.key),q=cnt[o.c.key]||0;
       if(st?o.g<2:q+Object.keys((F.off||{})[o.c.key]||{}).length>=6)continue;pick.push(o)}
-    for(const o of pick){if(o.cut&&!cutW)continue;const rm=room+(o.cut?cutSal:0);const keep=Math.max(0,5-T.players.length-out.filter(b=>b.t===T.id).length-1)*MINSAL;const sal=Math.min(rm-keep,Math.round(o.c.ask*(1+clamp(o.g*.025+rnd(0,.08)+(rk>=.5?.04:0)+wealth(T)*.12+(T.chal?.08:0),0,.4))/5000)*5000);if(sal<o.c.ask)continue;
+    for(const o of pick){if(o.cut&&!cutW)continue;const rm=room+(o.cut?cutSal:0);const keep=Math.max(0,5-T.players.length-out.filter(b=>b.t===T.id).length-1)*MINSAL;const sal=Math.min(rm-keep,offerCap(T),Math.round(o.c.ask*(1+clamp(o.g*.025+rnd(0,.08)+(rk>=.5?.04:0)+wealth(T)*.12+(T.chal?.08:0),0,.4))/5000)*5000);if(sal<o.c.ask)continue;
       {const ap=candAP(o.c);out.push({key:o.c.key,t:T.id,sal,yrs:conYrs(ap.age,ap.gap)})}cnt[o.c.key]=(cnt[o.c.key]||0)+1;room=rm-sal;if(o.cut)cutW=null}
     const A=T.chal?{lvl:0,ids:[]}:acadOf(T);if(A.lvl&&A.ids.length<ACSZ){const want=ACSZ-A.ids.length;const mainK=new Set(out.filter(b=>b.t===T.id).map(b=>b.key));
       const ps=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&!mainK.has('f:'+f.vid)).map(f=>[f,faMeta(f)]).sort((a,b)=>(b[1].pot-Math.max(0,b[1].age-21)*3)-(a[1].pot-Math.max(0,a[1].age-21)*3)).slice(0,want*3);
@@ -3290,7 +3293,7 @@ function aiRaises(){const F=S.fw,out=[];for(const [key,st] of Object.entries(F.s
     if(sc[0][0]===t&&!fwShut(st))continue;const id=identOf(T),x=identMod(T);
     if(Math.random()>(.55+(id==='buy'?.2:0)+(x==='allin'?.2:0)))continue;
     const g=fwGain(T,c),cap=c.ask*(1.3+Math.min(.2,g*.03)+(id==='buy'?.1:0)+(x==='allin'?.15:0)+(id==='sell'?-.15:0));
-    const sal=Math.round(Math.min(cap,capRoom(T)+(fwValid(T,c,b)&&fwValid(T,c,b).drop?((S.players[fwValid(T,c,b).drop.id].con||{}).sal||0):0),b.sal+(lead-mine+rnd(1,4))/100*c.ask)/5000)*5000;
+    const sal=Math.round(Math.min(cap,offerCap(T),capRoom(T)+(fwValid(T,c,b)&&fwValid(T,c,b).drop?((S.players[fwValid(T,c,b).drop.id].con||{}).sal||0):0),b.sal+(lead-mine+rnd(1,4))/100*c.ask)/5000)*5000;
     if(sal>b.sal&&sal>=c.ask)out.push({key,t,sal,yrs:b.yrs})}}return out}
 const bidsOn=key=>fwOpen()?fwOffers(key).filter(b=>b.t!==S.user):[];
 const bidMini=key=>{const L=fwOpen()?fwOffers(key).map(b=>b.t===S.user?{...b,me:1}:b):[];
@@ -3448,7 +3451,7 @@ function lateSign(){let n=0;for(const p of proFAs().sort((a,b)=>dov(b)-dov(a))){
   for(const T of PTV().concat(MODE==='solo'?T2B():[])){if(isHuman(T.id))continue;if(T.chal&&T.players.length>=6)continue;const imp=isImport(p,T);if(imp&&importsOf(T)>=MAXIMP)continue;
     const core=coreOf(T),base=coreBest(core).v;let room=capRoom(T),drop=T.players.length>=ROSTERMAX||room<sal0*.6?cutFor(T):null;
     if((T.players.length>=ROSTERMAX||room<sal0*.6)&&!drop)continue;if(drop&&o-(imp?2:0)-drop.o<3)continue;if(drop)room+=((S.players[drop.id].con||{}).sal||0);
-    const sal=Math.min(sal0,Math.floor(room/5000)*5000);if(sal<MINSAL)continue;
+    const sal=Math.min(sal0,offerCap(T),Math.floor(room/5000)*5000);if(sal<MINSAL)continue;
     const g=coreBest((drop?core.filter(x=>x.id!==drop.id):core).concat({o:o-(imp?2:0),r:p.role,ag:p.ag})).v-base;if(g<=0)continue;
     const v=g-(T.chal?1.5+Math.max(0,dovN(o)-78)*.5:0);if(!best||v>best.v)best={T,g,v,drop,sal}}
   if(!best)continue;if(best.drop){const w=S.players[best.drop.id];releaseAny(best.T.id,w.id);logMove(best.T.id,'rel',w.name,null,null,w.id)}
