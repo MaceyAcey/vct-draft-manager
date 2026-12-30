@@ -3171,11 +3171,11 @@ function buyOffer(P,U,ux){const st=U.starters.map(id=>S.players[id]).filter(Bool
   const mu=Math.ceil((ev.need||0)/5000)*5000;if(!mu||mu>Math.max(0,capRoom(U))||(ux==='bargain'&&mu>75000))return null;if(!tradeEval(U.id,P.id,[w.id],[q.id],mu,0,true).ok)return null;return{give:[q.id],get:[w.id],m:0,mu}}
 // AI teams make offers for players they would start, paying with a player and money.
 // Now and then (about 1 offer in 14) a team goes big: it chases one of your best players and overpays by 10-30%, sometimes with two players.
-function aiOffers(){if(MODE!=='solo'||!S||!S.user)return;const U=S.teams[S.user];S.offers=[];const ui=identOf(U),ux=identMod(U),guard=ui==='cont'||ui==='dev';let bigTry=Math.random()<.1;
+function aiOffers(){if(MODE!=='solo'||!S||!S.user)return;const U=S.teams[S.user];S.offers=(S.offers||[]).filter(o=>o.bo);const ui=identOf(U),ux=identMod(U),guard=ui==='cont'||ui==='dev';let bigTry=Math.random()<.1;
   const want=Math.random()<(ui==='sell'?.9:ui==='cont'?.6:.75)?(Math.random()<(ui==='sell'?.65:.45)?2:1):0;let g=0;
   const ai=PTV().filter(T=>!isHuman(T.id));
-  const OW={buy:3,rebuild:1.5,retool:.8,sell:.4,cont:.6,dev:.6};const ow=T=>(OW[identOf(T)]??1)*(identMod(T)==='allin'?2:1);const tw=ai.reduce((x,T)=>x+ow(T),0);
-  while(S.offers.length<want&&g++<40){let q=Math.random()*tw,P=ai[ai.length-1];for(const T of ai){q-=ow(T);if(q<=0){P=T;break}}if(S.offers.some(o=>o.from===P.id))continue;
+  const OW={buy:3,rebuild:1.5,retool:.8,sell:.4,cont:.6,dev:.6};const ow=T=>(OW[identOf(T)]??1)*(identMod(T)==='allin'?2:1);const tw=ai.reduce((x,T)=>x+ow(T),0);const nb=S.offers.length;
+  while(S.offers.length-nb<want&&g++<40){let q=Math.random()*tw,P=ai[ai.length-1];for(const T of ai){q-=ow(T);if(q<=0){P=T;break}}if(S.offers.some(o=>o.from===P.id))continue;
     const pst=P.starters.map(id=>ovr(S.players[id])).sort((a,b)=>a-b);
     // A buying manager also gets offers to buy: a team offers a better player for one of yours plus some of your budget.
     if(ui==='buy'&&Math.random()<(ux==='allin'?.8:.5)){const so=buyOffer(P,U,ux);if(so&&!S.offers.some(o=>o.get.includes(so.get[0])||o.give.includes(so.give[0]))){S.offers.push({id:'o'+Date.now().toString(36)+g,from:P.id,...so});continue}}
@@ -3199,7 +3199,7 @@ function aiOffers(){if(MODE!=='solo'||!S||!S.user)return;const U=S.teams[S.user]
     if(!o){if(!tgN.length)continue;o=build(tgN[Math.floor(Math.random()*tgN.length)],false)}if(!o)continue;const {give,p,m}=o;
     S.offers.push({id:'o'+Date.now().toString(36)+g,from:P.id,give,get:[p.id],m})}}
 // Drop AI offers that stopped working since they were made (a team's budget or roster changed), so you never see an offer that would put them over budget.
-function pruneOffers(){if(MODE!=='solo'||!S||!S.user||!S.offers||!S.offers.length)return;S.offers=S.offers.filter(o=>S.teams[o.from]&&tradeEval(o.from,S.user,o.give,o.get,o.m,o.mu||0,false).ok)}
+function pruneOffers(){if(MODE!=='solo'||!S||!S.user||!S.offers||!S.offers.length)return;S.offers=S.offers.filter(o=>S.teams[o.from]&&(o.bo?boEval(o).ok:tradeEval(o.from,S.user,o.give,o.get,o.m,o.mu||0,false).ok))}
 let TRV=null,TRMSG='';
 function trVal(ids){return ids.reduce((x,id)=>x+tval(S.players[id]),0)}
 function trSide(T,sel,key,other){const ids=T.players.slice().sort((a,b)=>eovr(S.players[b])-eovr(S.players[a])).concat(T.acad?T.acad.ids.filter(id=>S.players[id]).sort((a,b)=>eovr(S.players[b])-eovr(S.players[a])):[]);
@@ -3208,7 +3208,11 @@ function trSide(T,sel,key,other){const ids=T.players.slice().sort((a,b)=>eovr(S.
     return `<tr class="${on?'':'bench'}"><td class="stc">${ut.has(id)&&!on?`<span class="utl" title="${esc(untouchWhy(T,id))}" aria-label="Untouchable">🔒</span>`:`<button class="sel ${on?'on':''}" data-trg="${key}:${esc(id)}" aria-label="${on?'Remove':'Add'} ${esc(p.name)}">${on?'✓':''}</button>`}</td><td class="pc">${pLink(id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}${inAcad(T,id)?'<small class="sub acs">Academy</small>':T.starters.includes(id)?'':'<small class="sub">Sub</small>'}</td><td>${esc(p.role)}</td><td class="n"><span class="cb hp" style="${heat(dov(p),60,92)}">${dov(p)}</span></td><td class="n">${p.age??'–'}</td><td class="n">${p.pot==null?'–':potG(p)}</td><td class="n">${inAcad(T,id)?`<span title="Rookie deal they would sign">${money(rookieSal(eovr(p)))}</span>`:c.sal?money(c.sal):'–'}</td><td class="n">${inAcad(T,id)?2:c.yrs??'–'}</td><td class="n"><b>${money(tval(p))}</b></td></tr>`}).join('')}</tbody></table></div></div>`}
 // How many players you would have after accepting an offer.
 const uLeft=o=>{const U=S.teams[S.user];return U.players.length-o.get.filter(id=>!inAcad(U,id)).length+o.give.length};
-function offerCard(o,kind){const F=S.teams[o.from],U=S.teams[S.user];if(!F)return'';const ev=tradeEval(o.from,S.user,o.give,o.get,o.m||0,o.mu||0,false);
+function offerCard(o,kind){const F=S.teams[o.from],U=S.teams[S.user];if(!F)return'';
+  if(o.bo){const ev=boEval(o),p=S.players[o.get[0]];if(!p)return'';return `<div class="panel trc"><div class="trh">${mini(o.from)}<b>${esc(F.name)}</b><small>Buyout offer</small></div>
+  <div class="trg"><div><span class="mlbl">You get</span><div class="tri"><b>${money(o.m)}</b><small>buyout fee</small></div></div><div><span class="mlbl">You give</span><div class="tri">${pfl(p)}${pLink(p.id,`<b>${esc(p.name)}</b>`)}<small>${dov(p)} OVR · ${p.age} yrs · ${p.con?money(p.con.sal):''}</small></div></div></div>
+  <p class="note">${ev.ok?`${esc(F.short)} wants him on their main roster, at about ${money(o.ask||0)} a year.${U.players.length-1<5?` Accepting leaves you with ${U.players.length-1} players. Sign ${6-U.players.length} before your next match.`:''}`:esc(ev.why)}</p>
+  <div class="actions"><button class="pri" data-tacc="${esc(o.id)}" ${ev.ok?'':'disabled'}>Accept</button><button data-trej="${esc(o.id)}">Decline</button></div></div>`}const ev=tradeEval(o.from,S.user,o.give,o.get,o.m||0,o.mu||0,false);
   const list=(ids,m)=>ids.map(id=>{const p=S.players[id];return p?`<div class="tri">${pfl(p)}${pLink(id,`<b>${esc(p.name)}</b>`)}<small>${dov(p)} OVR · ${p.age} yrs · ${p.con?money(p.con.sal):''}</small></div>`:''}).join('')+(m?`<div class="tri"><b>${money(m)}</b><small>budget</small></div>`:'')||'<span class="note">Nothing</span>';
   return `<div class="panel trc"><div class="trh">${mini(o.from)}<b>${esc(F.name)}</b><small>${kind==='h'?'Offer from another manager':'Offer'}</small></div>
   <div class="trg"><div><span class="mlbl">You get</span>${list(o.give,o.m)}</div><div><span class="mlbl">You give</span>${list(o.get,o.mu)}</div></div>
@@ -3515,7 +3519,7 @@ function closeFW0(){const F=S.fw;if(!F||F.done)return;F.done=true;F.rc=1;F.bids=
 // always takes the step up. Each AI team makes at most one a call, only for a real upgrade (3+ to its top 5), and only with
 // the money for both the fee and the salary. Runs when free agency closes and after every event.
 function aiBuyouts(){if(!S||MODE!=='solo')return 0;let n=0;const pool=[];
-  for(const C of T2B()){if(chalLock(C)||isHuman(C.id))continue;for(const id of C.players){const p=S.players[id];if(p&&!p.trial&&!p.ret&&!isLocked(p))pool.push([p,C])}}
+  for(const C of T2B()){if(chalLock(C))continue;for(const id of C.players){const p=S.players[id];if(p&&!p.trial&&!p.ret&&!isLocked(p))pool.push([p,C])}}
   if(!pool.length)return 0;
   for(const T of PTV().filter(t=>!isHuman(t.id)).sort(()=>Math.random()-.5)){if(T.players.length<5)continue;const core=coreOf(T),base=coreBest(core).v;let best=null;
     const drop=T.players.length>=ROSTERMAX?cutFor(T):null,dsal=drop&&!S.locked?((S.players[drop.id].con||{}).sal||0):0;
@@ -3524,13 +3528,22 @@ function aiBuyouts(){if(!S||MODE!=='solo')return 0;let n=0;const pool=[];
       const g=coreBest((drop?core.filter(x=>x.id!==drop.id):core).concat({o:ovr(p)-(im?2:0),r:p.role,ag:p.ag})).v-base;if(g<3)continue;
       const v=g-(ask+fee)/200000;if(!best||v>best.v)best={p,C,ask,fee,v}}
     if(!best)continue;const {p,C,fee}=best;
-    if(drop){const w=S.players[drop.id];releaseAny(T.id,w.id);logMove(T.id,'rel',w.name,null,null,w.id)}
-    chalDetach(p.id);const oc=p.con;p.team=null;p.con=null;
-    if(!signPro(T.id,p.id,1+Math.floor(Math.random()*3))){p.team=C.id;p.con=oc;C.players.push(p.id);if(C.starters.length<5)C.starters.push(p.id);continue}
-    if(fee){T.bank=budget(T)-fee;C.bank=budget(C)+fee}p.t1=true;logMove(T.id,'pro',p.name,null,null,p.id);
-    T.starters=bestFive(T);T.chem=clamp(T.chem*(1-.07*(1-.45*cbl(T,'vm'))),0,chCap(T));n++;
-    if(FA.length&&C.players.length<5&&!isHuman(C.id))chalFill(C,C.chal.p,Math.random)}
+    // Your T2 org (Belle, Dec 30): the team sends you a buyout offer instead, and you accept or decline it on the Trades page.
+    if(isHuman(C.id)){const m=r5k(Math.max(fee,best.ask*.5,(p.con&&p.con.sal)||MINSAL));if(!(S.offers=S.offers||[]).some(o=>o.bo&&(o.get[0]===p.id||o.from===T.id))&&moneyRoom(T)+dsal>=best.ask+m)S.offers.push({id:'b'+Date.now().toString(36)+n+T.id,from:T.id,give:[],get:[p.id],m,bo:1,ask:best.ask});continue}
+    if(t2Buy(T,p,C,fee,drop))n++}
   return n}
+function t2Buy(T,p,C,fee,drop){if(drop){const w=S.players[drop.id];releaseAny(T.id,w.id);logMove(T.id,'rel',w.name,null,null,w.id)}
+    chalDetach(p.id);const oc=p.con;p.team=null;p.con=null;
+    if(!signPro(T.id,p.id,1+Math.floor(Math.random()*3))){p.team=C.id;p.con=oc;C.players.push(p.id);if(C.starters.length<5)C.starters.push(p.id);return false}
+    if(fee){T.bank=budget(T)-fee;C.bank=budget(C)+fee}p.t1=true;logMove(T.id,'pro',p.name,null,null,p.id);
+    T.starters=bestFive(T);T.chem=clamp(T.chem*(1-.07*(1-.45*cbl(T,'vm'))),0,chCap(T));
+    if(FA.length&&C.players.length<5&&!isHuman(C.id))chalFill(C,C.chal.p,Math.random);return true}
+// A buyout offer for one of your T2 org's players: still valid while he is yours and the team can pay the fee and his salary.
+function boEval(o){const T=S.teams[o.from],U=S.teams[S.user],p=S.players[o.get[0]];if(!T||!U||!p||p.team!==U.id)return{ok:false,why:'He is no longer on your roster.'};if(chalLock(U))return{ok:false,why:'Your roster is locked while you play in an event.'};
+  const drop=T.players.length>=ROSTERMAX?cutFor(T):null,dsal=drop&&!S.locked?((S.players[drop.id].con||{}).sal||0):0;if(moneyRoom(T)+dsal<(o.ask||0)+o.m)return{ok:false,why:`${T.short} can't afford the deal anymore.`};
+  if(isImport(p,T)&&importsOf(T)>=impCap(T))return{ok:false,why:`${T.short} has no import slot left.`};return{ok:true,drop}}
+function boAccept(o){const ev=boEval(o);if(!ev.ok)return ev.why;const T=S.teams[o.from],U=S.teams[S.user],p=S.players[o.get[0]],nm=p.name;
+  if(!t2Buy(T,p,U,0,ev.drop))return `${T.short} couldn't sign him.`;T.bank=budget(T)-o.m;U.bank=budget(U)+o.m;S.offers=(S.offers||[]).filter(x=>x.get[0]!==p.id);return `${esc(nm)} joins ${esc(T.name)}. You received ${money(o.m)}.`}
 function finishFW(){let g=0;while(fwOpen()&&g++<10)resolveWeek()}
 // When offseason free agency opens, expired contracts end: AI teams re-sign who they can afford, everyone else
 // (including your own players you didn't re-sign) goes to free agency, off the payroll.
@@ -5731,7 +5744,7 @@ app.addEventListener('click',e=>{
   if(d.facl!=null&&d.facl!==''&&S&&S.user){setFac(S.user,+d.facl);save();render();return}
   if(d.trg&&S&&S.user&&TRV){const [k,...r]=d.trg.split(':');const id=r.join(':');const L=k==='g'?TRV.give:TRV.get;const i=L.indexOf(id);if(i>=0)L.splice(i,1);else L.push(id);TRMSG='';render();return}
   if(d.stp&&TRV){const [k,s]=d.stp.split(':');if(k==='ma'||k==='mb'){TRV[k]=Math.max(0,(TRV[k]||0)+(+s)*1000);TRMSG='';render()}return}
-  if(d.tacc&&S&&S.user){if(MODE==='solo'){const o=(S.offers||[]).find(x=>x.id===d.tacc);if(o){const ev=tradeEval(o.from,S.user,o.give,o.get,o.m,o.mu||0,false);if(ev.ok){applyTrade(o.from,S.user,o.give,o.get,o.m,o.mu||0);S.offers=S.offers.filter(x=>x!==o);TRMSG=`Trade done with ${esc(S.teams[o.from].name)}.`}else TRMSG=esc(ev.why)}save()}else{S.tacc=(S.tacc||[]).filter(x=>x!==d.tacc).concat(d.tacc).slice(-12);TRMSG='Accepted. The trade goes through when the league advances.'}render();return}
+  if(d.tacc&&S&&S.user){if(MODE==='solo'){const o=(S.offers||[]).find(x=>x.id===d.tacc);if(o&&o.bo){TRMSG=boAccept(o);save();render();return}if(o){const ev=tradeEval(o.from,S.user,o.give,o.get,o.m,o.mu||0,false);if(ev.ok){applyTrade(o.from,S.user,o.give,o.get,o.m,o.mu||0);S.offers=S.offers.filter(x=>x!==o);TRMSG=`Trade done with ${esc(S.teams[o.from].name)}.`}else TRMSG=esc(ev.why)}save()}else{S.tacc=(S.tacc||[]).filter(x=>x!==d.tacc).concat(d.tacc).slice(-12);TRMSG='Accepted. The trade goes through when the league advances.'}render();return}
   if(d.trej&&S&&S.user){if(MODE==='solo'){S.offers=(S.offers||[]).filter(x=>x.id!==d.trej);save()}else S.trej=(S.trej||[]).filter(x=>x!==d.trej).concat(d.trej).slice(-12);render();return}
   if(d.tcan&&S&&S.user){S.tq=(S.tq||[]).filter(x=>x.id!==d.tcan);render();return}
   if(d.acsign&&S&&S.user){signAcad(S.user,d.acsign);save();render();return}
