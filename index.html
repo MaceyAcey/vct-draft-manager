@@ -2073,7 +2073,7 @@ function build(ev,seeds){
   }else if(ev.f==='fin'){mk(ev,'gf','Final',s[0],s[1],5);
   }else if(ev.f==='lcq3'){
     // Last Chance: three runners-up play a Bo3 round robin, the top two meet in a Bo5 final.
-    mk(ev,'r1','Round robin',s[0],s[1],3,{g:'L'});mk(ev,'r2','Round robin',s[0],s[2],3,{g:'L'});mk(ev,'r3','Round robin',s[1],s[2],3,{g:'L'});mk(ev,'gf','Final',R('L',1),R('L',2),5);
+    mk(ev,'r1','Round robin',s[0],s[1],3,{g:'L',round:1});mk(ev,'r2','Round robin',s[0],s[2],3,{g:'L',round:2});mk(ev,'r3','Round robin',s[1],s[2],3,{g:'L',round:3});mk(ev,'gf','Final',R('L',1),R('L',2),5);
   }else if(ev.f==='de8'){
     mk(ev,'q1','Upper quarterfinals',s[0],s[7]);mk(ev,'q2','Upper quarterfinals',s[3],s[4]);mk(ev,'q3','Upper quarterfinals',s[1],s[6]);mk(ev,'q4','Upper quarterfinals',s[2],s[5]);
     mk(ev,'u1','Upper semifinals',W('q1'),W('q2'));mk(ev,'u2','Upper semifinals',W('q3'),W('q4'));
@@ -4836,7 +4836,7 @@ function viewEvent(){
   <h2>${esc(ev.name)}</h2><p class="note" style="margin-top:-6px">${esc(ev.where||'')}</p>
   ${ev.done?`<div class="champ" style="--tc:${tglow(ev.place[0])}">${chip(S.teams[ev.place[0]],'lg')}<div><small>Champion</small><b>${esc(S.teams[ev.place[0]].name)}</b></div></div>`:''}
   ${groups?`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-bottom:20px">${groups}</div>`:''}
-  ${(()=>{const bh=bracketHtml(ev);return bh?`<div class="bwrap">${swissHtml(ev)}${gslHtml(ev)}${bh}</div>`:`<div class="bracket">${stages.map(s=>`<div class="bcol"><h4>${esc(s.n)}${s.ms[0].bo===5?' · Bo5':''}</h4>${s.ms.map(m=>mcard(ev,m)).join('')}</div>`).join('')}</div>`})()}
+  ${(()=>{const bh=bracketHtml(ev);return bh?`<div class="bwrap">${ev.f==='lcq3'?lcqRR(ev):''}${swissHtml(ev)}${gslHtml(ev)}${bh}</div>`:`<div class="bracket">${stages.map(s=>`<div class="bcol"><h4>${esc(s.n)}${s.ms[0].bo===5?' · Bo5':''}</h4>${s.ms.map(m=>mcard(ev,m)).join('')}</div>`).join('')}</div>`})()}
   ${oqHtml(ev)}
   ${ev.done?`<div class="bwrap plw"><div class="bsec"><h3>Final placings</h3><ol class="plg">${ev.place.map((id,i)=>`<li class="bm ${id===S.user?'mine':''}"><div class="bt ${i===0?'won':''} ${i>0&&i<3?'pod':''} ${id===S.user?'me':''}">${mini(id)}<span class="nm2">${tLink(id,esc(S.teams[id].name))}</span><span class="prz">${prizeAt(ev,i)?money(prizeAt(ev,i)):''}</span><span class="sc ${placeRange(ev,i)[0]!==placeRange(ev,i)[1]?'tie':''}">${placeLabel(ev,i)}</span></div></li>`).join('')}</ol></div></div>`:''}`;
 }
@@ -4844,8 +4844,9 @@ function viewEvent(){
 const OQX=new Set();
 // A qualifier path drawn like the event brackets (double elimination, the LATAM final, the Last Chance round robin).
 // Saves from before double elimination keep the old list of games.
+function lcqRR(E){const st=standing(E,'L');return `<div class="bsec"><h3>Round robin · Bo3</h3><div class="oqrr"><table class="mtab"><thead><tr><th class="pc">Team</th><th class="n">W–L</th><th class="n">Maps</th><th class="n">Rounds</th></tr></thead><tbody>${st.rows.map((o,i)=>`<tr class="${i<2?'oqup':''}"><td class="pc">${tLink(o.id,`<span class="mpn">${mini(o.id)}<b>${esc(S.teams[o.id].name)}</b></span>`)}</td><td class="n">${o.w}–${o.l}</td><td class="n">${o.mw}–${o.ml}</td><td class="n">${o.rd>0?'+':''}${o.rd}</td></tr>`).join('')}</tbody></table><div class="oqrrm">${['r1','r2','r3'].map(k=>`<div class="sl">${bmatch(E,E.m[k])}</div>`).join('')}</div></div></div>`}
 function oqBracket(x){const E=x.ev&&S.events[x.ev];if(!E||E.f==='oq'||!E.m.gf)return null;let rr='';
-  if(E.f==='lcq3'){const st=standing(E,'L');rr=`<div class="bsec"><h3>Round robin · Bo3</h3><div class="oqrr"><table class="mtab"><thead><tr><th class="pc">Team</th><th class="n">W–L</th><th class="n">Maps</th><th class="n">Rounds</th></tr></thead><tbody>${st.rows.map((o,i)=>`<tr class="${i<2?'oqup':''}"><td class="pc">${tLink(o.id,`<span class="mpn">${mini(o.id)}<b>${esc(S.teams[o.id].name)}</b></span>`)}</td><td class="n">${o.w}–${o.l}</td><td class="n">${o.mw}–${o.ml}</td><td class="n">${o.rd>0?'+':''}${o.rd}</td></tr>`).join('')}</tbody></table><div class="oqrrm">${['r1','r2','r3'].map(k=>`<div class="sl">${bmatch(E,E.m[k])}</div>`).join('')}</div></div></div>`}
+  if(E.f==='lcq3')rr=lcqRR(E);
   return `<div class="bwrap">${rr}${bracketHtml(E)||''}</div>`}
 // data-match attributes for a qualifier game that has a box score (games from older saves don't).
 const oqLink=(x,mk)=>{const E=x&&x.ev&&S.events[x.ev],M=E&&mk&&E.m[mk];return M&&M.res?` data-match="${esc(x.ev)}|${esc(mk)}" role="button" tabindex="0" title="Open the match"`:''};
