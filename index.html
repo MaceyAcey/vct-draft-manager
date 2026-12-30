@@ -2832,7 +2832,7 @@ function aiFillShort0(){if(!S||MODE!=='solo')return;for(const T of PTV()){if(isH
     const pv=p=>ovr(p)-(isImport(p,T)?2:0),pro=proFAs().filter(p=>salFor(eovr(p))<=room&&!(isImport(p,T)&&importsOf(T)>=MAXIMP)).sort((a,b)=>pv(b)-pv(a))[0];if(pro)c.push({k:'pro',id:pro.id,o:pv(pro),nm:pro.name});
     const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>fo(b)-fo(a))[0];if(fa)c.push({k:'fa',id:fa.vid,o:fo(fa),nm:fa.name});
     c.sort((a,b)=>b.o-a.o);let ok=false;
-    for(const x of c){if(x.k==='promote')ok=promoteProspect(T.id,x.id);else if(x.k==='pro')ok=signPro(T.id,x.id,1+Math.floor(Math.random()*3));else ok=signFA(T.id,x.id);
+    for(const x of c){if(x.k==='promote')ok=promoteProspect(T.id,x.id);else if(x.k==='pro')ok=signPro(T.id,x.id,FILLOK?1:1+Math.floor(Math.random()*3));else ok=signFA(T.id,x.id);
       if(ok){logMove(T.id,x.k,x.nm,null,null,x.k==='fa'?faId(x.id):x.id);break}}
     if(!ok)addTrial(T.id)}
   T.starters=bestFive(T)}}
@@ -3200,7 +3200,7 @@ function aiFreeAgency(){
     while(T.players.length<5&&g++<8){const room=FILLOK?Math.max(capRoom(T),MINSAL):capRoom(T);
       const pro=proFAs().filter(p=>salFor(eovr(p))<=room&&(importsOf(T)<MAXIMP||!isImport(p,T))).sort((a,b)=>(ovr(b)+(b.lastReg===T.reg?2:0))-(ovr(a)+(a.lastReg===T.reg?2:0)))[0];
       const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>fo(b)-fo(a))[0];
-      if(pro&&(!fa||ovr(pro)>=fa.ovr)){if(!signPro(T.id,pro.id,1+Math.floor(Math.random()*3)))break;logMove(T.id,'pro',pro.name,null,null,pro.id)}else if(fa){if(!signFA(T.id,fa.vid))break;logMove(T.id,'fa',fa.name,null,null,faId(fa.vid))}else break}
+      if(pro&&(!fa||ovr(pro)>=fa.ovr)){if(!signPro(T.id,pro.id,FILLOK?1:1+Math.floor(Math.random()*3)))break;logMove(T.id,'pro',pro.name,null,null,pro.id)}else if(fa){if(!signFA(T.id,fa.vid))break;logMove(T.id,'fa',fa.name,null,null,faId(fa.vid))}else break}
     while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id)}
   aiTrades(10+Math.floor(Math.random()*6));aiOffers();
 }
@@ -3426,7 +3426,7 @@ function closeFW0(){const F=S.fw;if(!F||F.done)return;F.done=true;F.rc=1;F.bids=
     while(T.players.length<5&&g++<8){const room=FILLOK?Math.max(capRoom(T),MINSAL):capRoom(T);
       const pro=proFAs().filter(p=>salFor(eovr(p))<=room&&(importsOf(T)<MAXIMP||!isImport(p,T))).sort((a,b)=>ovr(b)-ovr(a))[0];
       const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>fo(b)-fo(a))[0];
-      if(pro&&(!fa||ovr(pro)>=fa.ovr)){if(!signPro(T.id,pro.id,1+Math.floor(Math.random()*3)))break;logMove(T.id,'pro',pro.name,null,null,pro.id)}else if(fa){if(!signFA(T.id,fa.vid))break;logMove(T.id,'fa',fa.name,null,null,faId(fa.vid))}else break}
+      if(pro&&(!fa||ovr(pro)>=fa.ovr)){if(!signPro(T.id,pro.id,FILLOK?1:1+Math.floor(Math.random()*3)))break;logMove(T.id,'pro',pro.name,null,null,pro.id)}else if(fa){if(!signFA(T.id,fa.vid))break;logMove(T.id,'fa',fa.name,null,null,faId(fa.vid))}else break}
     while(T.players.length<5)addTrial(T.id);T.starters=bestFive(T);fillAcad(T.id)}
   try{aiBuyouts()}catch(e){console.error(e)}aiTrimAll();if(F.k==='pre')lockBudgets()}
 // Buyouts (Belle, Dec 29): tier 1 teams go after the best players on tier 2 rosters, stars a T2 org signed included. The
