@@ -963,7 +963,7 @@ function chalNeeds(T){const want={Duelist:1,Initiator:1,Controller:1,Sentinel:1}
   let open=Object.values(want).reduce((x,v)=>x+v,0)-flex;return{want,flex,open}}
 const chalPick=(T,L,r)=>{let ok=L.filter(f=>chalCan(T,f));if(!ok.length)return null;
   // v2: home subregion first; another subregion's player only when nobody from home fits.
-  if(EV2()&&T.chal){const home=ok.filter(f=>!outSub(f,T)&&!fImp(f,T));if(home.length>=3)ok=home}if(T.chal.org){const room=chalRoom(T),slots=Math.max(1,5-T.players.length),fit=ok.filter(f=>chalSal(f)<=room-(slots-1)*MINSAL);ok=fit.length?fit:ok.filter(f=>chalSal(f)<=MINSAL)}if(!ok.length)return null;const N=chalNeeds(T);
+  if(EV2()&&T.chal&&T.reg!=='CN'){const home=ok.filter(f=>!outSub(f,T)&&!fImp(f,T));if(home.length>=3)ok=home}if(T.chal.org){const room=chalRoom(T),slots=Math.max(1,5-T.players.length),fit=ok.filter(f=>chalSal(f)<=room-(slots-1)*MINSAL);ok=fit.length?fit:ok.filter(f=>chalSal(f)<=MINSAL)}if(!ok.length)return null;const N=chalNeeds(T);
   const best=fo(ok[0]),fit=ok.filter(f=>(f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0)&&fo(f)>=best-6);const nd=T.players.filter(id=>(S.players[id]||{}).role==='Duelist').length,ok2=ok.filter(f=>!(f.role==='Duelist'&&nd>=2)),pool=fit.length?fit:ok2.length?ok2:ok;
   const f=pool[Math.floor(r()*r()*Math.min(pool.length,4))];L.splice(L.indexOf(f),1);return f};
 // Qualifier teams sign from their own sub-region, plus up to CHOUT players from elsewhere in the region (Belle, Dec 22):
@@ -1434,7 +1434,9 @@ const homeOf=f=>{const r=faRz(f);return r.includes(f.reg)?f.reg:r[0]||f.reg};
 // Work visas (Belle, Dec 29, v2): a T2 org can't bring in an import unless it qualifies for tier 1 events consistently (3+
 // qualifications over this season and last), and even then only one. Tier 1 teams keep the MAXIMP limit.
 const t2Visa=T=>((T.chal.qn||0)+(T.chal.lqn||0))>=3;
-const impCap=T=>T&&T.chal&&EV2()?(t2Visa(T)?1:0):MAXIMP;
+// China is the exception (Belle, Dec 29): it got the game later, so its scene leans on imports. A Chinese org can always
+// have one import, and two once it qualifies consistently.
+const impCap=T=>T&&T.chal&&EV2()?(t2Visa(T)?1:0)+(T.reg==='CN'?1:0):MAXIMP;
 const importsOf=T=>T.players.filter(id=>isImport(S.players[id],T)).length;
 // Free agent rows whose name matches a pro already in the save (a default roster player the vlr pool still lists) count as signed.
 let PRONM=null,PRONK=null;const proNames=()=>{const k=S?SYEAR()+':'+(S.phase||0):0;if(PRONM&&PRONK===S&&PRONM.k===k)return PRONM;PRONM=new Set();PRONM.k=k;PRONK=S;for(const p of Object.values(S.players||{}))if(!p.fa&&!p.rookie&&p.name)PRONM.add(p.name.toLowerCase());return PRONM};
@@ -3308,7 +3310,7 @@ function aiBids(){const pool=fwCands();let pool0=[];const out=[],cnt={};const F=
     // Clearing cap for a star: a team can cut its weakest player to fit someone at least 5 OVR better (once a week).
     let cutW=bench||fpOnly?null:cutFor(T),cutSal=cutW?((S.players[cutW.id].con||{}).sal||0):0;
     const ev2=EV2();if(fpOnly)pool0=pool.filter(c=>dovN(c.o)>=85);let cash=moneyRoom(T)+(bench?((S.players[bench.id].con||{}).sal||0):0);
-    const opts=[];for(const c of (fpOnly?pool0:pool)){const st=fwSt(c.key);if(st&&(fwShut(st)||st.teams.includes(T.id)))continue;if(T.chal&&c.vid&&chalOwn(c.vid))continue;if(T.chal&&EV2()){const ob=c.pid?S.players[c.pid]:FAMAP.get(String(c.vid));if(ob&&outSub(ob,T)&&(outsOf(T)>=outCap(T)||seeded('os'+c.key+T.id+SYEAR())()<.8))continue}const imp=fwImp(T,c);if(imp&&importsOf(T)>=impCap(T))continue;if(T.chal&&EV2()&&imp&&seeded('vi'+c.key+T.id+SYEAR())()<.8)continue;const ap=candAP(c),yr=conYrs(ap.age,ap.gap),cs=bidSal(c,yr);let cut=null;if(cs>room){if(!cutW||c.o-(imp?2:0)-cutW.o<5||cs>room+cutSal)continue;cut=cutW}
+    const opts=[];for(const c of (fpOnly?pool0:pool)){const st=fwSt(c.key);if(st&&(fwShut(st)||st.teams.includes(T.id)))continue;if(T.chal&&c.vid&&chalOwn(c.vid))continue;if(T.chal&&EV2()){const ob=c.pid?S.players[c.pid]:FAMAP.get(String(c.vid));if(ob&&outSub(ob,T)&&(outsOf(T)>=outCap(T)||seeded('os'+c.key+T.id+SYEAR())()<.8))continue}const imp=fwImp(T,c);if(imp&&importsOf(T)>=impCap(T))continue;if(T.chal&&EV2()&&imp&&seeded('vi'+c.key+T.id+SYEAR())()<(T.reg==='CN'?.3:.8))continue;const ap=candAP(c),yr=conYrs(ap.age,ap.gap),cs=bidSal(c,yr);let cut=null;if(cs>room){if(!cutW||c.o-(imp?2:0)-cutW.o<5||cs>room+cutSal)continue;cut=cutW}
       const g=coreBest((cut?core.filter(x=>x.id!==cut.id):core).concat({o:c.o-(imp?2:0),r:c.r,ag:c.ag})).v-base;if(g<(short?.01:T.chal?.5:1-Math.min(.5,wealth(T)*.4)))continue;const fee=c.vid?chalFee({vid:c.vid}):0;if(fee&&moneyRoom(T)-c.ask<fee)continue;const gb=T.chal?g:g+idBonus(T,c);opts.push({c,g:gb,cut,yr,cs,fee,v:gb-(cs+fee)/(T.chal?250000*(1+tr):ppt(T))})}
     opts.sort((a,b)=>b.v-a.v);const n=short?Math.min(opts.length,5-T.players.length+1):T.chal?Math.min(opts.length,2+Math.round(tr*2)):opts.length&&opts[0].v>0&&opts[0].g>=1.5-Math.min(.75,wealth(T))?1:0;
     const pick=[];for(const o of opts){if(pick.length>=n)break;const st=fwSt(o.c.key),q=cnt[o.c.key]||0;
