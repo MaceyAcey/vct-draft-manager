@@ -948,7 +948,9 @@ function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)c
 // Challenger signing rule: at most MAXIMP imports, like partner teams. Players on an org's real roster (imported from vlr
 // or the 2027 qualifiers) are exempt. Challengers only build rosters once free agency is over (open qualifiers run when
 // the split starts), so partner teams get first pick of every free agent.
-const chalCan=(T,f)=>!(fImp(f,T)&&importsOf(T)>=MAXIMP)&&!(outSub(f,T)&&outsOf(T)>=CHOUT);
+// v2 (Belle, Dec 29): an unsigned 80+ player doesn't drop into a qualifier roster for free. T2 orgs have to win him in free
+// agency with a bid, like everyone else (real 2027 rosters set in Admin still apply).
+const chalCan=(T,f)=>!(fImp(f,T)&&importsOf(T)>=MAXIMP)&&!(outSub(f,T)&&outsOf(T)>=CHOUT)&&!(EV2()&&dovN(fo(f))>=80);
 // A team that qualified for the event now being played keeps its roster until that event ends: nobody can sign its players.
 const chalLock=T=>!!(T&&T.chal&&T.chal.q&&S.order&&curEvents().some(e=>!e.done&&e.teams.includes(T.id)));
 // Role-aware picks (Belle, Dec 22): a qualifier team builds toward one of each role plus a fifth in the role the current
