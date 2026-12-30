@@ -4341,19 +4341,28 @@ function canReach(ev,s,tid,depth=0){if(!s||depth>40)return false;if(s.t==='team'
   const m=ev.m[s.m];if(!m)return false;if(m.res)return(s.t==='w'?m.res.w:m.res.l)===tid;return canReach(ev,m.a,tid,depth+1)||canReach(ev,m.b,tid,depth+1)}
 // The season schedule for your team: every event, your matches in it, and what comes next.
 function scheduleHtml(){SCHC.y!==SYEAR()&&(Object.keys(SCHC).forEach(k=>delete SCHC[k]),SCHC.y=SYEAR());const U=S.user;if(!U||!S.teams[U])return'';const nm=nextUserMatch();
-  const blocks=PH.map((P,i)=>{const evs=S.order.map(id=>S.events[id]).filter(ev=>ev&&ev.ph===i);const ev=evs.find(e=>e.teams.includes(U));
-    const started=evs.length>0,cur=i===S.phase&&!S.over;
-    if(!started)return{P,ev:null,st:'soon',rows:'',sub:P.when};
-    if(!ev&&cur&&S.oqHold&&S.oqHold.i===i)return{P,ev:null,st:'oqn',rows:'',sub:'Your open qualifier starts on the first match day'};
-    if(!ev)return{P,ev:null,st:'dnq',rows:'',sub:P.when};
-    const rows=[];let alive=false;
-    for(const id of ev.ord){const m=ev.m[id];const a=m.res?m.ta:src(ev,m.a),b=m.res?m.tb:src(ev,m.b);
-      if(m.res){if(a!==U&&b!==U)continue;const meA=a===U,opp=meA?b:a,won=m.res.w===U;
-        rows.push(`<button type="button" class="schr" data-match="${esc(ev.id)}|${esc(id)}"><span class="schk ${won?'w':'l'}">${won?'W':'L'}</span><span class="scho">${mini(opp)}<b>${esc(S.teams[opp].short)}</b><small>${esc(m.stage)}</small></span><span class="schs">${m.res.sc[meA?0:1]}–${m.res.sc[meA?1:0]}</span></button>`)}
-      else if(a===U||b===U){alive=true;if(a&&b){const opp=a===U?b:a,isN=nm&&nm.m===m;
-        rows.push(`<button type="button" class="schr pend ${isN?'nx':''}" data-match="${esc(ev.id)}|${esc(id)}"><span class="schk">${isN?'Next':'·'}</span><span class="scho">${mini(opp)}<b>${esc(S.teams[opp].short)}</b><small>${esc(m.stage)}</small></span><span class="schs">Bo${m.bo}</span></button>`)}}
-      else if(canReach(ev,m.a,U)||canReach(ev,m.b,U))alive=true}
+  // Your rows in one event: played matches, the next one, and whether you can still reach another.
+  const rowsOf=(ev,pre)=>{const rows=[];let alive=false;
+    for(const id of ev.ord){const m=ev.m[id];const a=m.res?m.ta:src(ev,m.a),b=m.res?m.tb:src(ev,m.b);const stg=esc((pre?pre+' · ':'')+m.stage);
+      if(m.res){if(a!==U&&b!==U)continue;const meA=a===U,opp=meA?b:a,won=m.res.w===U;if(!S.teams[opp])continue;
+        rows.push(`<button type="button" class="schr" data-match="${esc(ev.id)}|${esc(id)}"><span class="schk ${won?'w':'l'}">${won?'W':'L'}</span><span class="scho">${mini(opp)}<b>${esc(S.teams[opp].short)}</b><small>${stg}</small></span><span class="schs">${m.res.sc[meA?0:1]}–${m.res.sc[meA?1:0]}</span></button>`)}
+      else if(!ev.done&&(a===U||b===U)){alive=true;if(a&&b){const opp=a===U?b:a,isN=nm&&nm.m===m;
+        rows.push(`<button type="button" class="schr pend ${isN?'nx':''}" data-match="${esc(ev.id)}|${esc(id)}"><span class="schk">${isN?'Next':'·'}</span><span class="scho">${mini(opp)}<b>${esc(S.teams[opp].short)}</b><small>${stg}</small></span><span class="schs">Bo${m.bo}</span></button>`)}}
+      else if(!ev.done&&(canReach(ev,m.a,U)||canReach(ev,m.b,U)))alive=true}
     if(!ev.done&&alive&&!rows.some(r=>r.includes('schr pend')))rows.push(`<div class="schr pend"><span class="schk">·</span><span class="scho"><b class="note">Opponent to be decided</b></span><span class="schs"></span></div>`);
+    return{rows,alive}};
+  // A T2 org's open qualifier matches for the phase (Belle, Dec 30), played live or simmed, shown before the event itself.
+  const qPre=e=>String(e.name).replace(new RegExp('^'+(REG[e.reg]||'')+'\\s*'),'');
+  const qEvs=i=>(S.oqOrd||[]).map(id=>S.events[id]).filter(e=>e&&e.oqp&&e.ph===i&&e.id.startsWith('oq_'+SYEAR()+'_')&&e.teams.includes(U));
+  const blocks=PH.map((P,i)=>{const evs=S.order.map(id=>S.events[id]).filter(ev=>ev&&ev.ph===i);const ev=evs.find(e=>e.teams.includes(U)&&!e.oqp);
+    const started=evs.length>0,cur=i===S.phase&&!S.over;
+    const Q=qEvs(i).map(e=>({e,...rowsOf(e,qPre(e))})),qRows=Q.flatMap(x=>x.rows),qLive=Q.some(x=>!x.e.done&&x.alive);
+    if(!started&&!Q.length)return{P,ev:null,st:'soon',rows:'',sub:P.when};
+    if(!ev){if(qLive)return{P,ev:null,st:'live',rows:qRows.join(''),sub:'Open qualifier'};
+      if(cur&&S.oqHold&&S.oqHold.i===i&&!S.oqHold.pend)return{P,ev:null,st:'oqn',rows:qRows.join(''),sub:Q.length?'Open qualifier':'Your open qualifier starts on the first match day'};
+      if(cur&&S.oqHold&&S.oqHold.i===i)return{P,ev:null,st:Q.length?'out':'live',rows:qRows.join(''),sub:Q.length?'Eliminated in the open qualifier':'Open qualifier'};
+      return{P,ev:null,st:'dnq',rows:qRows.join(''),sub:Q.length?'Missed out in the open qualifier':P.when}}
+    const R0=rowsOf(ev),rows=qRows.concat(R0.rows),alive=R0.alive;
     const place=ev.done&&ev.place?ev.place.indexOf(U):-1;
     const st=ev.done?'done':cur?(alive?'live':'out'):'done';
     const sub=ev.done?(place>=0?`Finished ${placeLabel(ev,place)}`:'Finished'):alive?P.when:'Eliminated';
