@@ -824,6 +824,14 @@ const OQP={AM:[['NA','North America Qualifier',1],['BR','Brazil Qualifier',1],['
 const SUBFL={BR:['br'],LATAMN:'mx co ve ec gt cr do pa hn sv ni pr cu bz'.split(' '),LATAMS:'ar cl pe uy py bo'.split(' '),MENA:'sa ae eg ma dz tn jo kw qa lb iq bh om ps sy ly ye'.split(' '),TR:['tr'],KR:['kr'],JP:['jp']};
 const OQDEF={AM:'NA',EM:'EU',PA:'SEA'};
 const subOfFlag=(reg,flag)=>{if(reg==='CN')return null;for(const [k] of OQP[reg]){const L=SUBFL[k];if(L&&L.includes(flag))return k}return OQDEF[reg]};
+// Subregion filter (Belle, Dec 30): a region's subregions, as [key, name]. China has none (its two paths take any Chinese team),
+// and the LATAM Final and Last Chance are stages, not subregions. A player's subregion is subOfFlag(region, his flag), the same
+// rule tier 2 orgs use for their one-outsider limit.
+const subList=reg=>reg&&reg!=='CN'&&OQP[reg]?OQP[reg].filter(([k])=>k!=='LATAM'&&k!=='LCQ').map(([k,n])=>[k,n.replace(/ Qualifier$/,'')]):[];
+const mySub=reg=>{const U=typeof userChal==='function'?userChal():null;return U&&U.reg===reg&&subList(reg).some(([k])=>k===U.chal.p)?U.chal.p:null};
+// The subregion select: All plus each subregion with its count; yours is marked.
+function subSel(id,reg,cur,cnt,cls){const L=subList(reg);if(!L.length)return'';const me=mySub(reg);
+  return `<select id="${id}"${cls?` class="${cls}"`:''} title="A player's subregion comes from his country. Tier 2 orgs play the qualifier of their own subregion."><option value="all" ${cur==='all'?'selected':''}>All subregions</option>${L.map(([k,n])=>`<option value="${k}" ${k===cur?'selected':''}>${esc(n)}${k===me?' (yours)':''} (${cnt[k]||0})</option>`).join('')}</select>`}
 // The challenger org pool (real 2027 open qualifier teams from vlr.gg): [name, tag, colour, path, 0 for an unsigned mix].
 const CHAL0={"AM":[["Cloud9","C9","#24a4d8","NA"],["ENVY","NV","#1d1d22","NA"],["Shopify Rebellion Black","SR","#1d1d22","NA"],["YFP","YFP","#0f2fd8","NA"],["Oafs","OAF","#1d1d22","NA"],["counterfeit","COU","#725627","NA"],["Wildcard","WIL","#1c95d8","NA"],["QoR","QOR","#179bd8","NA"],["SÓ TEM VELHO","STV","#c56139","BR"],["2Game Esports","2G","#6940d8","BR"],["Team Solid","TS","#1d1d22","BR"],["Fluxo W7M","FX","#7000bb","BR"],["Next","NEX","#b0c539","BR"],["ELEVATE","ELV","#d72027","BR"],["BRASIL2002","BRA","#c5397d","BR"],["Mafiosos","MAF","#96c539","BR"],["LEONES","LEO","#915737","LATAMN"],["FUEGO","FUE","#d8592a","LATAMN"],["Chivas Esports","CHI","#314972","LATAMN"],["Contra","CON","#d89100","LATAMN"],["EL LEGADO","EL","#a939c5","LATAMS"],["University War","UW","#b20221","LATAMS",0],["ARG.MIX","AM","#397ac5","LATAMS",0],["9z Globant","9Z","#1d1d22","LATAMS"]],"EM":[["Eintracht Frankfurt","SGE","#d8242b","EU"],["Natus Vincere Junior","NAVI","#d8cb00","EU"],["Barça eSports","BAR","#cfab02","EU"],["CGN Esports","CGN","#1d1d22","EU"],["UCAM Esports Club","UCA","#03447a","EU"],["MIR","MIR","#1d1d22","EU"],["F9 EICAR","FE","#1d1d22","EU"],["Mandatory","MDY","#d81b32","EU"],["No Org No Problem","NONP","#39c57a","MENA",0],["Stallions Esports","STA","#d87d42","MENA"],["Mix My Miks","MMM","#7d1015","MENA",0],["Gamax Esports","GAM","#add82b","MENA"],["Eternal Fire","EF","#9a834d","TR"],["PCIFIC Esports","PCI","#26a7c2","TR"],["Fire Flux Esports","FF","#67b1d8","TR"],["Beşiktaş Esports","BJK","#d83331","TR"],["Trigon Titans","TT","#1d1d22","TR"],["Misa Esports","MIS","#1d1d22","TR"],["Galatasaray","GS","#d88f1e","TR"],["team apanthe","TEA","#1d1d22","TR",0]],"PA":[["Nongshim RedForce","NS","#cd1e25","KR"],["KIWOOM DRX","DRX","#1d1d22","KR"],["VARREL","VL","#bb985d","KR"],["ToBe Gaming","TOB","#d8b501","KR"],["30 Attack","3A","#a439c5","KR"],["Not Outdone Anywhere","NOA","#d8a436","KR"],["For You","FY","#d8a94b","KR"],["Dplus Esports","DK","#1d1d22","KR"],["DetonatioN FocusMe","DFM","#215dd8","JP"],["QT DIG∞","QT","#d80010","JP"],["REJECT","RC","#1d1d22","JP"],["FENNEL","FEN","#1d1d22","JP"],["Murash Gaming","MUR","#1d1d22","JP"],["LFT","LFT","#c5397f","JP"],["SCARZ","SZ","#d50e0a","JP"],["amenochihare","AME","#d87d6c","JP"],["Team Secret x BOOM","TS","#1d1d22","SEA"],["Sharper Esports","SHP","#072672","SEA"],["M&M","MM","#3963c5","SEA"],["Oasis Gaming","OAS","#1babc9","SEA"],["Jade Lions","JL","#1d1d22","SEA"],["Xipto Esports","XP","#ad0000","SEA"],["GODX","GOD","#c539b7","SEA"],["Fancy United Esports","FU","#d8b520","SEA"],["Da Nang GrandStand","DNG","#257ba7","SEA"],["Học Viện 96","HV9","#a9c539","SEA"],["Saigon Phantom","SP","#d5ac64","SEA"],["Shang","SHA","#c10210","SEA"],["AX ESPORTS","AXE","#b2c539","SEA"],["Original Gaming","ORI","#d49736","SEA"],["Chiiwa Gang","CG","#1d1d22","SEA"],["Fourdaboy","FOU","#2aa0cc","SEA"],["MF TEAM","MFT","#6cd8a1","SEA"],["theodore","THE","#78c539","SEA"],["OverPowered Youths","OY","#1d1d22","SEA"],["Salamander","SAL","#9439c5","SEA"],["Young","YOU","#c539c5","SEA"],["ATC team","ATC","#3b39c5","SEA"],["bONF1RE","BON","#c53968","SEA"],["VALO 5 WAKTU","V5W","#42c539","SEA"],["SENTINEL DOGS","SD","#c55c39","SEA"],["GEKKOU ESPORTS","GEK","#b2c539","SEA"],["Seventh Letter Gaming","SL","#ce2365","SEA"],["NEVERLAND713","NEV","#944e29","SEA"],["MeatZn","MEA","#84361b","SEA"],["TROOPERS","TRO","#9bc539","SEA"],["Finishers","FIN","#447590","SEA"],["Bonkers","BON","#d88c11","SEA"],["GodLike Esports","GOD","#1d1d22","SEA"],["Revenant XSpark","RX","#c9a250","SEA"],["Kryon Esports","KRY","#d83135","SEA"],["ZEXAR ESPORTS","ZEX","#915ed8","SEA"],["GOC Esports","GOC","#13bfd8","SEA"],["SIGN Esports","SIG","#d85f1d","SEA"],["RANKERS","RAN","#c58839","SEA"],["Trigger Point Esports","TP","#c70000","SEA"]],"CN":[["Dragon Ranger Gaming","DRG","#2752d8","TH"],["Nova Esports","NOVA","#1d1d22","TH"],["Any Questions Gaming","AQG","#1d1d22","VCNT"],["A Team","AT","#1d1d22","VCNT"],["Victory No Limits Gaming","VLG","#1d1d22","TH"],["KeepBest Gaming","KBG","#1d1d22","VCNT"],["Rare Atom","RA","#1d1d22","TH"],["Octagonal Disposition Gaming","ODG","#1d1d22","VCNT"],["FunPlus Phoenix","FPX","#1d1d22","TH"],["World Sports Invictus Gaming","WSIG","#1d1d22","VCNT"],["Titan Esports Club","TEC","#1d1d22","TH"],["Young Gaming","YG","#1d1d22","VCNT"],["Second E-Sport Club","SEC","#1d1d22","TH"],["Unsettled Resentment","UR","#1d1d22","VCNT"]]};
 // The real 2027 Kickoff qualifiers and their rosters (vlr.gg player ids), used for the first Kickoff of a new 2027 save.
@@ -4726,7 +4734,7 @@ function viewFAProf(vid){
 }
 let TVW={reg:'all',sort:'ovr'};
 // League-wide roster list: every player on a partner team's main roster and in its academy.
-let RVW={show:'all',reg:'all',sort:'ovr',dir:1,role:'all',ctry:'all',q:''};
+let RVW={show:'all',reg:'all',sort:'ovr',dir:1,role:'all',ctry:'all',sub:'all',q:''};
 const RVSORTS=[['ovr','Sort by OVR'],['pot','Sort by potential'],['age','Youngest first'],['sal','Sort by salary'],['rt','Sort by rating'],['acs','Sort by ACS'],['maps','Sort by maps'],['name','Sort by name'],['team','Sort by team'],['role','Sort by role'],['rz','Sort by residency'],...ATTRS.map(([k,n])=>[k,'Sort by '+n])];
 const rvHead=txt=>`<div class="head" style="margin-bottom:14px"><div><h2 style="margin:0">Roster</h2><p class="note" style="margin:4px 0 0">${txt}</p></div>
   <div class="row" style="flex-wrap:wrap;gap:10px"><div class="pills">${[['all','All players'],['main','Main roster'],['acad','Academy'],['coach','Coaches']].map(([k,n])=>`<button data-rvshow="${k}" class="${RVW.show===k?'on':''}">${n}</button>`).join('')}</div>
@@ -4742,11 +4750,13 @@ function viewRosters(){
     if(RVW.show!=='main')for(const id of ((T.acad||{}).ids||[])){const p=S.players[id];if(p)rows.push({p,T,st:'Academy'})}}
   // Same filters as the free agents list: role, country, search, sort.
   const q=RVW.q.trim().toLowerCase();let fr=rows.filter(x=>(RVW.role==='all'||x.p.role===RVW.role)&&(!q||x.p.name.toLowerCase().includes(q)||x.T.short.toLowerCase().includes(q)||x.T.name.toLowerCase().includes(q)||CTRY(x.p.flag||'un').toLowerCase().includes(q)));
+  if(!RVW.sub||!subList(RVW.reg).some(([k])=>k===RVW.sub))RVW.sub='all';
+  const rsc={};if(subList(RVW.reg).length){for(const x of fr){const k=subOfFlag(RVW.reg,x.p.flag||'un');rsc[k]=(rsc[k]||0)+1}if(RVW.sub!=='all')fr=fr.filter(x=>subOfFlag(RVW.reg,x.p.flag||'un')===RVW.sub)}
   const cc={};for(const x of fr)cc[x.p.flag||'un']=(cc[x.p.flag||'un']||0)+1;if(RVW.ctry!=='all'&&!cc[RVW.ctry])cc[RVW.ctry]=0;
   const ctryOpts=Object.keys(cc).sort((a,b)=>CTRY(a).localeCompare(CTRY(b))).map(c=>[c,esc(CTRY(c))+' ('+cc[c]+')']);
   if(RVW.ctry!=='all')fr=fr.filter(x=>(x.p.flag||'un')===RVW.ctry);rows.length=0;rows.push(...fr);
   const rsel=(id,cur,opts)=>`<select id="${id}" class="dd">${opts.map(([v,n])=>`<option value="${v}" ${v===cur?'selected':''}>${n}</option>`).join('')}</select>`;
-  const filt=`<div class="row" style="flex-wrap:wrap;gap:10px;margin:0 0 12px">${rsel('rvrole',RVW.role,[['all','All roles'],...ROLES.map(r=>[r,r])])}${rsel('rvctry',RVW.ctry,[['all','All countries'],...ctryOpts])}${rsel('rvsortd',RVW.sort,RVSORTS)}
+  const filt=`<div class="row" style="flex-wrap:wrap;gap:10px;margin:0 0 12px">${rsel('rvrole',RVW.role,[['all','All roles'],...ROLES.map(r=>[r,r])])}${subSel('rvsub',RVW.reg,RVW.sub,rsc,'dd')}${rsel('rvctry',RVW.ctry,[['all','All countries'],...ctryOpts])}${rsel('rvsortd',RVW.sort,RVSORTS)}
   <input id="rvq" type="search" placeholder="Search player or team" value="${esc(RVW.q)}" autocomplete="off" style="max-width:220px;height:38px;min-height:38px;font-size:13px"></div>`;
   const SK={rt:x=>{const t=pstat(x.p);return t.m?t.rt:-9},acs:x=>{const t=pstat(x.p);return t.m?t.acs:-9},maps:x=>pstat(x.p).m||0,...Object.fromEntries(ATTRS.map(([k])=>[k,x=>x.p[k]??0])),ovr:x=>eovr(x.p),pot:x=>pgIdx(x.p),age:x=>-(x.p.age??0),sal:x=>x.st==='Academy'?(demCon(x.p)?x.p.con.sal:0):(x.p.con?x.p.con.sal:0),team:x=>x.T.short,name:x=>x.p.name.toLowerCase(),role:x=>x.p.role,rz:x=>(isImport(x.p,x.T)?'0':'1')+rzTxt(resOf(x.p))};
   const f=SK[RVW.sort]||SK.ovr,str=['team','name','role','rz'].includes(RVW.sort);
@@ -5093,7 +5103,7 @@ function faLastTeam(f){const p=S.players[f.pro||faId(f.vid)],h=p&&(p.hist||[]).s
 // the same pool every other qualifier player comes from. It's picked from his id, so it never changes between visits.
 const OQTAGS={};function oqTagFor(f){const r=homeOf(f);if(!OQTAGS[r]){const t1=new Set(TEAMS.map(t=>t[2]));OQTAGS[r]=[...new Set(FA.filter(x=>x.reg===r&&x.tag&&x.tag!=='FA'&&!x.cu&&!t1.has(x.tag)).map(x=>x.tag))].sort()}const L=OQTAGS[r];return L.length?L[hash(String(f.vid))%L.length]:''}
 function viewFA(){
-  const T=S.teams[S.user];if(!FAV||FAV.team!==T.id)FAV={team:T.id,reg:T.reg,role:'all',ctry:'all',q:'',sort:'ovr',page:0};if(!FAV.ctry)FAV.ctry='all';
+  const T=S.teams[S.user];if(!FAV||FAV.team!==T.id)FAV={team:T.id,reg:T.reg,role:'all',ctry:'all',sub:mySub(T.reg)||'all',q:'',sort:'ovr',page:0};if(!FAV.ctry)FAV.ctry='all';if(!FAV.sub||!subList(FAV.reg).some(([k])=>k===FAV.sub))FAV.sub='all';
   if(!FA.length)return `<h2>Free agents</h2><p class="note">${FAREADY?'The free agent list could not be loaded. Reload the page to try again.':'Loading free agents…'}</p>`;
   const q=FAV.q.trim().toLowerCase();
   let list=FA.filter(f=>!((S.players[faId(f.vid)]||{}).t1&&!faTeam(f.vid)||faTeam(f.vid)==='pro')&&(FAV.reg==='all'||homeOf(f)===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q)));
@@ -5103,6 +5113,7 @@ function viewFA(){
   // Released pros sit in the same list as everyone else.
   const proE=proFAs().map(p=>{const lt=p.lastTeam&&S.teams[p.lastTeam],sx=proStats(p);return{pro:p.id,rz:resOf(p),vid:'pro-'+p.id,name:p.name,flag:p.flag,tag:lt?lt.short:'',reg:p.lastReg||(lt?lt.reg:p.from)||T.reg,role:p.role,ag:(p.ag||[]).slice(0,3),maps:sx.m,rt:sx.rt,acs:sx.acs,kd:sx.kd,src:sx.src,ovr:ovr(p),...Object.fromEntries(ATTRS.map(([k])=>[k,p[k]]))}});
   list=list.concat(proE.filter(f=>(FAV.reg==='all'||homeOf(f)===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q))));
+  const fsc={};if(subList(FAV.reg).length){for(const f of list){const k=subOfFlag(FAV.reg,f.flag||'un');fsc[k]=(fsc[k]||0)+1}if(FAV.sub!=='all')list=list.filter(f=>subOfFlag(FAV.reg,f.flag||'un')===FAV.sub)}
   const cc={};for(const f of list)cc[f.flag||'un']=(cc[f.flag||'un']||0)+1;if(FAV.ctry!=='all'&&!cc[FAV.ctry])cc[FAV.ctry]=0;
   const ctryOpts=Object.keys(cc).sort((a,b)=>CTRY(a).localeCompare(CTRY(b))).map(c=>[c,esc(CTRY(c))+' ('+cc[c]+')']);
   if(FAV.ctry!=='all')list=list.filter(f=>(f.flag||'un')===FAV.ctry);
@@ -5125,7 +5136,7 @@ function viewFA(){
   <div class="ptiles">${ftiles}</div>${fwShow()?fwPanel('fa'):''}
   <details class="fainfo"><summary>How free agent ratings work</summary><p class="note" style="margin:8px 0 0">Players from the 2027 open and closed qualifiers and qualifier playoffs, with their stats from vlr.gg, plus 2026 VCT players who are not on a partner team. Anyone who played tier 1 VCT in 2026 is rated from their VCT stats blended with any qualifier stats and placed in the 72 to 80 range, and is tagged VCT 2026. OVR blends seven attributes built from those stats: aim (kills per round, K:D, ACS), headshot (headshot %), entry (first kills), firepower (damage per round, ACS), utility (assists, KAST), clutch (clutch %) and game sense (rating, KAST, K:D), on a curve: players with few maps are pulled toward a lower rating, and the curve is set per region from how many maps that region's qualifier players usually play. Then a regional multiplier applies by qualifier: tier 1 (North America, Europe, Türkiye) 1.0x, tier 2 (Brazil, Korea, Japan, Southeast Asia, China) 0.975x, tier 3 (everyone else) 0.95x. Regions are also scaled so free agents rank Americas, Pacific, EMEA, then China. Players from another region's qualifier are imports, and each team can have ${MAXIMP}. ${T.players.length<5?`You have ${5-T.players.length} open slot${5-T.players.length>1?'s':''}.`:'Release a player from your roster to make room, up to 7 players.'}</p></details>
   <div class="row" style="flex-wrap:wrap;gap:10px;margin:12px 0"><div class="pills">${[['all','All'],...RK.map(r=>[r,REG[r]])].map(([k,n])=>`<button data-fareg="${k}" class="${FAV.reg===k?'on':''}">${n}</button>`).join('')}</div>
-  ${sel('farole',FAV.role,[['all','All roles'],...ROLES.map(r=>[r,r])])}${sel('factry',FAV.ctry,[['all','All countries'],...ctryOpts])}${sel('fasort',FAV.sort,[['ovr','Sort by OVR'],['rt','Sort by rating'],['acs','Sort by ACS'],['kd','Sort by K:D'],['maps','Sort by maps'],['age','Sort by age'],['pot','Sort by potential'],['ask','Sort by asking salary'],...ATTRS.map(([k,n])=>[k,'Sort by '+n])])}
+  ${sel('farole',FAV.role,[['all','All roles'],...ROLES.map(r=>[r,r])])}${subSel('fasub',FAV.reg,FAV.sub,fsc)}${sel('factry',FAV.ctry,[['all','All countries'],...ctryOpts])}${sel('fasort',FAV.sort,[['ovr','Sort by OVR'],['rt','Sort by rating'],['acs','Sort by ACS'],['kd','Sort by K:D'],['maps','Sort by maps'],['age','Sort by age'],['pot','Sort by potential'],['ask','Sort by asking salary'],...ATTRS.map(([k,n])=>[k,'Sort by '+n])])}
   <input id="faq" type="search" placeholder="Search player or team" value="${esc(FAV.q)}" autocomplete="off" style="max-width:220px"></div>
   <p class="note">${list.length.toLocaleString('en-US')} players${pages>1?` · page ${FAV.page+1} of ${pages}`:''}</p>
   ${pager('t')}<div class="mteam"><div class="scroll"><table class="mtab rtab fat"><thead><tr><th class="pc">Player</th><th>Role</th><th>Agents</th>${[['maps','Maps','Maps played'],['rt','R','Rating'],['acs','ACS','Average combat score'],['kd','K:D','Kills per death'],['ovr','OVR','Overall'],['age','Age','Age'],['pot','POT','Potential'],['ask','Asks','Asking salary'],...ATTRS.map(([k,n,a])=>[k,a,n])].map(([k,n,t])=>{const on=FAV.us&&FAV.sort===k;return `<th class="n${k==='maps'||k==='kd'?' fhx':''}"><button class="sth ${on?'on':''}" data-fasort="${k}" title="Sort by ${t}">${n}${on?`<span class="sar">${FAV.dir<0?'▲':'▼'}</span>`:''}</button></th>`}).join('')}<th></th></tr></thead><tbody>${rows||'<tr><td colspan="10" class="note">No players match.</td></tr>'}</tbody></table></div></div>
@@ -5899,7 +5910,7 @@ app.addEventListener('click',e=>{
   if(d.sttab){STV.tab=d.sttab;render();return}
   if(d.asort){STV.asort=d.asort;render();return}
   if(d.ssort){if(STV.sort===d.ssort)STV.dir*=-1;else{STV.sort=d.ssort;STV.dir=-1}render();return}
-  if(d.fareg){FAV.reg=d.fareg;FAV.page=0;render();return}
+  if(d.fareg){FAV.reg=d.fareg;FAV.sub=mySub(d.fareg)||'all';FAV.page=0;render();return}
   if(d.fapage){FAV.page=+d.fapage;render();window.scrollTo(0,0);return}
   if(d.sign&&S&&S.user){const T=S.teams[S.user];if(signFA(S.user,d.sign,T.starters.length<5)){const q=S.players[faId(d.sign)];if(q)logMove(S.user,'fa',q.name,null,null,q.id);T.chem=clamp(T.chem*.9,0,chCap(T));S.signQ=(S.signQ||[]).filter(v=>v!==d.sign).concat(d.sign);S.relQ=(S.relQ||[]).filter(x=>x!==faId(d.sign))}render();return}
   if(d.rel&&S&&S.user){const p=S.players[d.rel];if(releaseP(S.user,d.rel)){if(p.fa){S.signQ=(S.signQ||[]).filter(v=>v!==p.vid)}S.relQ=(S.relQ||[]).filter(x=>x!==d.rel).concat(d.rel)}render();return}
@@ -5912,7 +5923,7 @@ app.addEventListener('click',e=>{
   if(d.txr){TXV.reg=d.txr;render();return}
   if(d.fasort&&FAV){if(!FAV.us||FAV.sort!==d.fasort){FAV.sort=d.fasort;FAV.dir=1;FAV.us=true}else if(FAV.dir>0)FAV.dir=-1;else{FAV.sort='ovr';FAV.dir=1;FAV.us=false}FAV.page=0;render();return}
   if(d.tvreg){TVW.reg=d.tvreg;render();return}
-  if(d.rvshow){RVW.show=d.rvshow;render();return}if(d.rvreg){RVW.reg=d.rvreg;render();return}if(d.rvsort){RVW.dir=RVW.sort===d.rvsort?-RVW.dir:1;RVW.sort=d.rvsort;render();return}
+  if(d.rvshow){RVW.show=d.rvshow;render();return}if(d.rvreg){RVW.reg=d.rvreg;RVW.sub=mySub(d.rvreg)||'all';render();return}if(d.rvsort){RVW.dir=RVW.sort===d.rvsort?-RVW.dir:1;RVW.sort=d.rvsort;render();return}
   if(d.tvsort){TVW.sort=d.tvsort;render();return}
   if(d.tac){S.tactic=d.tac;render();return}
   if(d.foc){S.focus=d.foc;render();return}
@@ -6080,7 +6091,8 @@ app.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.core!
   if(t.id==='streg'){STV.reg=t.value==='all'||RK.includes(t.value)?t.value:'all';render();return}
   if(t.id==='starole'){STV.arole=t.value;render();return}if(t.id==='stev'){STV.ev=S&&S.events[t.value]?t.value:'all';if(STV.ev!=='all'&&STV.min>3){STV.min=1;STV.minE=false}render();return}
   if(t.id==='rvrole'){RVW.role=ROLES.includes(t.value)?t.value:'all';render();return}
-  if(t.id==='rvctry'){RVW.ctry=/^[a-z]{2,3}$/.test(t.value)?t.value:'all';render();return}
+  if(t.id==='rvsub'){RVW.sub=subList(RVW.reg).some(([k])=>k===t.value)?t.value:'all';render();return}
+   if(t.id==='rvctry'){RVW.ctry=/^[a-z]{2,3}$/.test(t.value)?t.value:'all';render();return}
   if(t.id==='rvsortd'){RVW.sort=RVSORTS.some(o=>o[0]===t.value)?t.value:'ovr';RVW.dir=1;render();return}
   if(t.id==='farole'&&FAV){FAV.role=ROLES.includes(t.value)?t.value:'all';FAV.page=0;render();return}
   if(t.id==='afrole'){AFV.role=ROLES.includes(t.value)?t.value:'all';AFV.page=0;render();return}
@@ -6088,7 +6100,8 @@ app.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.core!
   if(t.id==='afsort'){AFV.sort=t.value;AFV.page=0;render();return}
   if(t.id==='afpg'){AFV.page=+t.value||0;render();window.scrollTo(0,0);return}
   if(t.id==='areteam'){ARTEAM=TEAMS.some(x=>x[0]===t.value)?t.value:ARTEAM;render();return}
-  if(t.id==='factry'&&FAV){FAV.ctry=/^[a-z]{2,3}$/.test(t.value)?t.value:'all';FAV.page=0;render();return}
+  if(t.id==='fasub'&&FAV){FAV.sub=subList(FAV.reg).some(([k])=>k===t.value)?t.value:'all';FAV.page=0;render();return}
+   if(t.id==='factry'&&FAV){FAV.ctry=/^[a-z]{2,3}$/.test(t.value)?t.value:'all';FAV.page=0;render();return}
   if(t.id==='fasort'&&FAV){FAV.sort=['ovr','rt','acs','kd','maps','age','pot','ask',...ATTRS.map(a=>a[0])].includes(t.value)?t.value:'ovr';FAV.dir=1;FAV.us=FAV.sort!=='ovr';FAV.page=0;render();return}
   if(t.dataset.fapg&&FAV){FAV.page=+t.value||0;render();window.scrollTo(0,0);return}
   if(t.id==='faav'&&FAV){FAV.avail=t.checked;FAV.page=0;render();return}
