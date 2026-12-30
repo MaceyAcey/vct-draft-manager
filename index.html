@@ -835,6 +835,8 @@ const chalOk=x=>Array.isArray(x)&&typeof x[0]==='string'&&x[0].trim();
 const chalPool=reg=>{const B=BASEROS&&BASEROS.chal;return((B&&Array.isArray(B[reg]))?B[reg]:CHAL0[reg]||[]).filter(chalOk)};
 // Partner teams only. Challenger teams live in S.teams too (so matches, stats and links work) but stay out of the partner economy.
 const PTV=()=>Object.values(S.teams).filter(t=>!t.chal);
+// Playable T2 orgs (Belle, Dec 29): the user's own challenger org, if they picked one.
+const userChal=()=>{const T=S&&S.user&&S.teams&&S.teams[S.user];return T&&T.chal?T:null};
 // Partners plus the challenger teams that qualified for the current split: the teams shown on the Teams and Rosters pages.
 const CHQ=()=>Object.values(S.teams).filter(t=>t.chal&&t.chal.q&&t.players.length);
 const PTVQ=()=>PTV().concat(CHQ());
@@ -859,7 +861,7 @@ const orgOpen=(reg,path,T)=>orgsOn(reg,path).filter(U=>U!==T).length<((ORGQ[reg]
 // over its cap for a while; once its grace runs out it has to be better than the weakest org there to stay.
 const orgSafe=T=>!!(T.chal.q||(T.chal.nw!=null&&T.chal.nw>=SYEAR()-1));
 function orgTrim(){for(const r of RK)for(const path in (ORGQ[r]||{})){const L=orgsOn(r,path).sort((a,b)=>(orgSafe(b)?1:0)-(orgSafe(a)?1:0)||chalStr(b)-chalStr(a)||budget(b)-budget(a));
-  for(const T of L.slice(ORGQ[r][path]))if(!orgSafe(T)){chalRelease(T);T.chal.org=false;T.chal.gone=true;T.chal.q=false}}}
+  for(const T of L.slice(ORGQ[r][path]))if(!orgSafe(T)&&!isHuman(T.id)){chalRelease(T);T.chal.org=false;T.chal.gone=true;T.chal.q=false}}}
 // T2 orgs bid in offseason free agency like tier 1 teams, with their own bank. A player takes a tier 2 offer only when it
 // beats tier 1 offers by about this many points of interest (about 6% more pay).
 const T2PEN=6;
@@ -895,18 +897,18 @@ function chalSweep(s0){const s=s0||S;if(!s||!s.teams||!s.players)return;const se
       if(imp.length>MAXIMP)imp.filter(free).sort((a,b)=>ovr(s.players[a])-ovr(s.players[b])).slice(0,imp.length-MAXIMP).forEach(id=>drop.add(id));
       for(const id of drop){const p=s.players[id];p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}
       if(drop.size){T.players=T.players.filter(id=>!drop.has(id));T.starters=T.starters.filter(id=>!drop.has(id))}}
-    for(const id of T.players)seen.add(id);if(T.players.length<n&&T.players.length<5&&!T.chal.gone)short.push(T)}
+    for(const id of T.players)seen.add(id);if(T.players.length<n&&T.players.length<5&&!T.chal.gone&&!isHuman(T.id))short.push(T)}
   if(s===S&&FA.length)for(const T of short){chalFill(T,T.chal.p,Math.random);while(T.starters.length<5&&T.starters.length<T.players.length){const x=T.players.find(id=>!T.starters.includes(id));if(!x)break;T.starters.push(x)}}}
 // Saves made before the real 2027 qualifier rosters were added: while the 2027 Kickoff is still to finish, the qualified
 // teams get their real lineups back and teams that missed the Kickoff break up.
 function oq27Fix(){if(S.oq27r||SYEAR()!==2027||!S.oqr||!S.oqr['2027:kick'])return;const kev=Object.values(S.events||{}).filter(e=>e.oq==='2027:kick');if(kev.length&&kev.every(e=>e.done)){S.oq27r=1;return}
   for(const [reg,tm] of Object.entries(OQ27)){const res=S.oqr['2027:kick'][reg];if(!res)continue;
-    for(const [nm,vids] of Object.entries(tm)){const T=Object.values(S.teams).find(U=>U.chal&&U.name===nm);if(!T)continue;T.chal.pv=vids.map(String);
+    for(const [nm,vids] of Object.entries(tm)){const T=Object.values(S.teams).find(U=>U.chal&&U.name===nm);if(!T||isHuman(T.id))continue;T.chal.pv=vids.map(String);
       for(const id of T.players.slice()){const p=S.players[id];if(p&&!p.trial&&T.chal.pv.includes(String(p.vid)))continue;T.players=T.players.filter(x=>x!==id);T.starters=T.starters.filter(x=>x!==id);if(!p)continue;if(p.trial){delete S.players[id];continue}p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null)p.hist.pop()}
       for(const v of vids){if(T.players.length>=5)break;const f=FAMAP.get(String(v));if(!f||T.players.includes(faId(v)))continue;const own=S.players[faId(v)];const ot=own&&own.team&&S.teams[own.team];
         if(ot&&ot.chal&&ot.id!==T.id&&!res.q.includes(ot.id)){chalDetach(own.id)}if(faTeam(f.vid)||chalOwn(f.vid))continue;chalSign(T,f)}
       chalFill(T,T.chal.p,Math.random);T.starters=T.players.slice(0,5)}
-    for(const T of CHV(reg))if(!res.q.includes(T.id)&&T.players.length)chalRelease(T)}
+    for(const T of CHV(reg))if(!res.q.includes(T.id)&&T.players.length&&!isHuman(T.id))chalRelease(T)}
   S.oq27r=1}
 // Saves from before the 2027 pickup rule: a qualified mix gets signed by an org from the pool before Kickoff starts.
 function oq27Pick(){if(S.oq27p||SYEAR()!==2027||!S.oqr||!S.oqr['2027:kick'])return;const kev=Object.values(S.events||{}).filter(e=>e.oq==='2027:kick');S.oq27p=1;if(kev.some(e=>e.done||e.day>0))return;
@@ -917,7 +919,7 @@ function oq27Pick(){if(S.oq27p||SYEAR()!==2027||!S.oqr||!S.oqr['2027:kick'])retu
 // An org signs a qualified mix. If the org already has a team in this save (one that formed before and has no players now),
 // the roster moves onto that team, so an org never appears twice; the mix itself disbands. Otherwise the mix takes the org's
 // name. Returns the id of the team that now holds the roster.
-function chalPickup(T,o){const nm=String(o[0]).slice(0,32);const U=Object.values(S.teams).find(x=>x.chal&&x.id!==T.id&&x.name.toLowerCase()===nm.toLowerCase()&&!x.players.length);
+function chalPickup(T,o){const nm=String(o[0]).slice(0,32);const U=Object.values(S.teams).find(x=>x.chal&&x.id!==T.id&&!isHuman(x.id)&&x.name.toLowerCase()===nm.toLowerCase()&&!x.players.length);
   // No team for that org yet: it's created, so the mix keeps its own name in the qualifier results.
   const V=U||chalMake(T.reg,T.chal.p,o,true);if(!U){V.chal.since=SYEAR()}V.chal.nw=SYEAR();
   return chalMoveTo(T,V)}
@@ -942,7 +944,7 @@ function chalSeasonEnd(){try{orgTrim()}catch(e){console.error(e)}for(const T of 
   const left=chalLeft(T);T.chal.lastPrize=T.prizeY||0;T.prizeY=0;
   // v2: no yearly allowance. Sponsors pay T2SPB plus T2SPQ for each tier 1 event the org qualified for this season.
   if(EV2()){const sp=T2SPB+T2SPQ*Math.min(3,T.chal.qn||0);T.chal.lastSpon=sp;T.chal.lqn=T.chal.qn||0;T.chal.qn=0;T.bank=Math.max(0,left)+sp}else T.bank=Math.max(T2ALLOW*.5,left+T2ALLOW);
-  for(const id of T.players.slice()){const p=S.players[id];if(!p)continue;if(!(p.con&&p.con.yrs>0))chalLeave(id)}}}
+  if(isHuman(T.id))continue;for(const id of T.players.slice()){const p=S.players[id];if(!p)continue;if(!(p.con&&p.con.yrs>0))chalLeave(id)}}}
 function chalResign(T,r){const ex=T.chal.ex||[];T.chal.ex=[];if(SYEAR()<=2027)return;for(const id of ex){if(T.players.length>=5)break;const p=S.players[id];if(!p||p.team||p.ret||r()<.5)continue;const f=FAMAP.get(String(p.vid||''));if(f&&(faTeam(f.vid)||chalOwn(f.vid)))continue;if(f&&chalSal(p)<=chalRoom(T)){chalSign(T,f);continue}}}
 function chalRelease(T){for(const id of T.players){const p=S.players[id];if(!p)continue;if(p.trial){delete S.players[id];continue}p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}T.players=[];T.starters=[]}
 // Challenger signing rule: at most MAXIMP imports, like partner teams. Players on an org's real roster (imported from vlr
@@ -1022,13 +1024,16 @@ const LATS=new Set(['EL LEGADO','University War','ARG.MIX','9z Globant']);const 
 function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.includes(id));for(const T of CHV(reg))if(T.chal.p==='LATAM')T.chal.p=latOf(T.name);
   const pool=chalPool(reg).filter(o=>(o[3]==='LATAM'?latOf(o[0]):o[3])===k||(reg==='CN'&&!o[3]));
   // A salaried org always enters its path's qualifier, even if its roster emptied out (contracts ended): it signs a new one.
-  const act=CHV(reg).filter(T=>T.chal.p===k&&(T.players.length||T.chal.org)&&!F.includes(T.id)&&!T.chal.fz);
-  for(const T of act){chalResign(T,r);chalUpgrade(T,k,r);chalFill(T,k,r)}
+  // Your own org enters with whoever it has, topped up with trialists; an empty org skips the 2027 Kickoff qualifier
+  // (it runs as the save starts), so you can build a roster in preseason free agency first.
+  const hum0=T=>isHuman(T.id)&&key===SYEAR()+':kick'&&SYEAR()===2027&&T.players.filter(id=>S.players[id]&&!S.players[id].trial).length<5;
+  const act=CHV(reg).filter(T=>T.chal.p===k&&(T.players.length||T.chal.org)&&!F.includes(T.id)&&!T.chal.fz&&!hum0(T));
+  for(const T of act){if(isHuman(T.id)){T.chal.gone=false;while(T.players.length<5)addTrial(T.id);continue}chalResign(T,r);chalUpgrade(T,k,r);chalFill(T,k,r)}
   // A pool team that broke up earlier (no players now) can come back; only teams with a roster are taken.
   const used=new Set(Object.values(S.teams).filter(T=>T.players.length||!T.chal).map(T=>T.name.toLowerCase()));
   while(act.length+F.length+RU.length<8){const free=pool.filter(o=>!used.has(o[0].toLowerCase()));let T;
     // Pool teams (Admin > Challenger orgs) enter first; random mixes only fill what the pool can't.
-    const fr=orgOpen(reg,k)?free:free.filter(o=>o[4]===0);if(fr.length){const o=fr[Math.floor(r()*fr.length)];T=Object.values(S.teams).find(U=>U.chal&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0;chalResign(T,r);if(SYEAR()<=2027)chalPref(T,o)}
+    const fr=orgOpen(reg,k)?free:free.filter(o=>o[4]===0);if(fr.length){const o=fr[Math.floor(r()*fr.length)];T=Object.values(S.teams).find(U=>U.chal&&!isHuman(U.id)&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0;chalResign(T,r);if(SYEAR()<=2027)chalPref(T,o)}
     else{const L=faAvail(reg,k);const c=L[Math.floor(r()*Math.min(L.length,10))],cn=c?c.name:'Mix';let nm=MIXN[Math.floor(r()*MIXN.length)].replace('{c}',cn);if(used.has(nm.toLowerCase()))nm='Team '+cn+' '+(act.length+1);T=chalMake(reg,k,[nm,cn.slice(0,4)],false);T._mx=1}
     chalFill(T,k,r);
     // A mix is named after its best player once the roster is set (the name is picked before anyone signs).
@@ -1042,11 +1047,11 @@ function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.in
 function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr[key]&&S.oqr[key][reg])return S.oqr[key][reg].q;
   const r=seeded('oq'+key+reg+(S.seed||(S.seed=String(Math.floor(Math.random()*1e9)))));
   // Mixes that missed the last event break up. An org that misses three splits running may drop its roster.
-  for(const T of CHV(reg)){if(T.chal.q)continue;if(!T.chal.org){chalRelease(T);T.chal.gone=true}else if(++T.chal.miss>=3&&r()<.5){chalRelease(T);T.chal.miss=0;T.chal.gone=true}}
+  for(const T of CHV(reg)){if(T.chal.q||isHuman(T.id))continue;if(!T.chal.org){chalRelease(T);T.chal.gone=true}else if(++T.chal.miss>=3&&r()<.5){chalRelease(T);T.chal.miss=0;T.chal.gone=true}}
   if(splitK!=='kick')chalChurn(reg,r);
   for(const T of CHV(reg))T.chal.q=false;
   const force={},ruf={};if(SYEAR()===2027&&splitK==='kick'&&OQ27[reg]){for(const [nm,vids] of Object.entries(OQ27[reg])){const p=OQ27P[nm],home=p==='LCQ'?(OQ27RU[nm]||(reg==='AM'?'NA':'SEA')):p;const o=chalPool(reg).find(x=>x[0]===nm)||CHAL0[reg].find(x=>x[0]===nm)||[nm,'',chalCol(nm),home];
-    let T=Object.values(S.teams).find(U=>U.chal&&U.name===nm);if(!T)T=chalMake(reg,home,o,o[4]!==0);T.chal.p=home;T.chal.gone=false;
+    let T=Object.values(S.teams).find(U=>U.chal&&U.name===nm);if(T&&isHuman(T.id))continue;if(!T)T=chalMake(reg,home,o,o[4]!==0);T.chal.p=home;T.chal.gone=false;
     for(const v of vids){const f=FAMAP.get(String(v));(T.chal.pv=T.chal.pv||[]).includes(String(v))||T.chal.pv.push(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid)&&T.players.length<5)chalSign(T,f)}chalFill(T,home,r);if(p==='LCQ')(ruf[home]=ruf[home]||[]).push(T.id);if(p==='LATAMN'||p==='LATAMS')(force.LATAM=force.LATAM||[]).push(T.id);(force[p]=force[p]||[]).push(T.id)}}
   for(const ids of Object.values(force))for(const id of ids)S.teams[id].chal.fz=1;
   const res=[],q=[],ru=[];
@@ -1067,10 +1072,10 @@ function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr
   const pick=[];for(const id of q){const T=S.teams[id];T.chal.q=true;T.chal.miss=0;if(T.chal.org)continue;const used=new Set(Object.values(S.teams).filter(U=>U.players.length).map(U=>U.name.toLowerCase()));let free=chalPool(reg).filter(o=>o[4]!==0&&!used.has(o[0].toLowerCase()));
     // Every salaried org already has a roster (orgs keep theirs on contracts now): an org that didn't qualify buys the
     // qualified roster instead and releases its own, the way orgs swap rosters in real life. Weakest org first.
-    if(!free.length){const B=CHV(reg).filter(U=>U.chal.org&&U.chal.p===T.chal.p&&U.players.length&&!q.includes(U.id)&&!U.chal.q).sort((a,b)=>chalStr(a)-chalStr(b))[0];const o=B&&(chalPool(reg).find(x=>x[0].toLowerCase()===B.name.toLowerCase()));if(o){chalRelease(B);free=[o]}}
+    if(!free.length){const B=CHV(reg).filter(U=>U.chal.org&&!isHuman(U.id)&&U.chal.p===T.chal.p&&U.players.length&&!q.includes(U.id)&&!U.chal.q).sort((a,b)=>chalStr(a)-chalStr(b))[0];const o=B&&(chalPool(reg).find(x=>x[0].toLowerCase()===B.name.toLowerCase()));if(o){chalRelease(B);free=[o]}}
     if(!free.length)continue;
     const o=free[Math.floor(r()*free.length)],old=T.name,nid=chalPickup(T,o);if(nid!==id)q[q.indexOf(id)]=nid;pick.push([nid,old])}
-  if(Object.keys(force).length)for(const T of CHV(reg))if(!T.chal.q&&T.players.length)chalRelease(T);
+  if(Object.keys(force).length)for(const T of CHV(reg))if(!T.chal.q&&T.players.length&&!isHuman(T.id))chalRelease(T);
   // Mixes that didn't qualify break up as soon as the qualifier is over (Belle, Dec 29), so only orgs stay around.
   for(const T of CHV(reg))if(!T.chal.org&&!T.chal.q){chalRelease(T);T.chal.gone=true}
   // v2: qualifying for a tier 1 event pays the org QUALR, its main source of money.
@@ -1440,7 +1445,7 @@ const impCap=T=>T&&T.chal&&EV2()?(t2Visa(T)?1:0)+(T.reg==='CN'?1:0):MAXIMP;
 const importsOf=T=>T.players.filter(id=>isImport(S.players[id],T)).length;
 // Free agent rows whose name matches a pro already in the save (a default roster player the vlr pool still lists) count as signed.
 let PRONM=null,PRONK=null;const proNames=()=>{const k=S?SYEAR()+':'+(S.phase||0):0;if(PRONM&&PRONK===S&&PRONM.k===k)return PRONM;PRONM=new Set();PRONM.k=k;PRONK=S;for(const p of Object.values(S.players||{}))if(!p.fa&&!p.rookie&&p.name)PRONM.add(p.name.toLowerCase());return PRONM};
-const faTeam=v=>{if(S&&S.rkUsed&&S.rkUsed[v])return'pro';const p=S.players[faId(v)];if(!p){const f=FAMAP.get(String(v));if(f&&proNames().has(f.name.toLowerCase()))return'pro'}return p?(p.ret?'pro':(p.team&&S.teams[p.team]&&S.teams[p.team].chal?(chalLock(S.teams[p.team])?p.team:null):p.team)||p.acad||(p.t1?'pro':null)):null};
+const faTeam=v=>{if(S&&S.rkUsed&&S.rkUsed[v])return'pro';const p=S.players[faId(v)];if(!p){const f=FAMAP.get(String(v));if(f&&proNames().has(f.name.toLowerCase()))return'pro'}return p?(p.ret?'pro':(p.team&&S.teams[p.team]&&S.teams[p.team].chal?(chalLock(S.teams[p.team])||isHuman(p.team)?p.team:null):p.team)||p.acad||(p.t1?'pro':null)):null};
 // A player still under contract with a qualifier org costs a buyout: the signing team pays the org the rest of his deal.
 const chalFee=f=>{const p=S.players[faId(f.vid)],CT=p&&p.team&&S.teams[p.team];return CT&&CT.chal&&CT.chal.org&&p.con&&p.con.yrs>0?(p.con.sal||0)*p.con.yrs:0};
 function signFA(tid,v,starter=true){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid)||T.players.length>=ROSTERMAX)return false;if(fImp(f,T)&&importsOf(T)>=impCap(T))return false;const fm=faMeta(f);if(capRoom(T)<fm.ask&&!(FILLOK&&fm.ask<=MINSAL))return false;const fee=chalFee(f);if(fee&&moneyRoom(T)-fm.ask<fee)return false;
@@ -1874,7 +1879,7 @@ const idbDo=(mode,fn)=>idb().then(db=>new Promise((ok,no)=>{const t=db.transacti
 const slotPut=(id,str)=>idbDo('readwrite',st=>st.put(str,id)).then(()=>{svWarn(SVSTALE?'':null)}).catch(()=>{try{localStorage.setItem(KEY+':'+id,str)}catch(e){svWarn('Your game could not be saved. Browser storage is full or blocked (private windows can block it). Free some space or use a normal window before you close this tab.')}});
 const slotGet=id=>idbDo('readonly',st=>st.get(id)).then(v=>v??localStorage.getItem(KEY+':'+id)).catch(()=>localStorage.getItem(KEY+':'+id));
 const slotDel=id=>{try{localStorage.removeItem(KEY+':'+id)}catch(e){}return idbDo('readwrite',st=>st.delete(id)).catch(()=>{})};
-const svMeta=()=>({team:S.user,season:SYEAR(),stage:S.off?'Offseason':S.over?'Season over':phLbl(),t:Date.now()});
+const svMeta=()=>({team:S.user,tn:(S.teams[S.user]&&S.teams[S.user].chal)?S.teams[S.user].name:undefined,season:SYEAR(),stage:S.off?'Offseason':S.over?'Season over':phLbl(),t:Date.now()});
 function svWriteIdx(){try{localStorage.setItem(SVIDX,JSON.stringify(SAVES));if(CUR)localStorage.setItem(SVCUR,CUR);else localStorage.removeItem(SVCUR)}catch(e){}}
 let svT=null;
 function slotSync(now){if(MODE!=='solo'||!S||!S.user||!S.teams[S.user]||SVBLOCK||SVSTALE)return Promise.resolve();
@@ -1893,7 +1898,7 @@ function renderSaves(){
   <div class="sidefoot">${profBtn()}<p class="note" style="margin:0 6px">Saves stay in this browser on this device.</p></div>`;
   const L=SAVES.slice().sort((a,b)=>(b.t||0)-(a.t||0));
   const when=t=>{if(!t)return '';const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
-  const card=x=>{const T=TEAMS.find(t=>t[0]===x.team);const nm=T?T[1]:x.team;const on=x.id===CUR;
+  const card=x=>{const T=TEAMS.find(t=>t[0]===x.team);const nm=T?T[1]:x.tn||x.team;const on=x.id===CUR;
     return `<div class="svc${on?' on':''}" style="--tc:${tglow(x.team)}"><div class="svt">${T?chip({id:T[0],short:T[2]},'lg'):''}<div><b>${esc(nm)}</b><small>Save ${x.n||''}${on?' · playing now':''}</small></div></div>
     <div class="svm"><span>${x.season||2027} · ${esc(x.stage||'')}</span><small>Last played ${esc(when(x.t))}</small></div>
     <div class="svb">${SVDEL===x.id?`<span class="note">Delete this save for good?</span><button class="pri" data-svdelok="${x.id}">Delete</button><button data-act="svdelno">Keep</button>`:
@@ -1995,7 +2000,7 @@ function mkPro(id,base,i,n){
       P={id:pid,team:id,name:nm,flag:PFLAG[nm]||'un',trial,aim:ps?ps[0]:clamp(Math.round(b+(r()-.5)*10),55,97),util:ps?ps[1]:clamp(Math.round(b+(r()-.5)*10),55,97),iq:ps?ps[2]:clamp(Math.round(b+(r()-.5)*10),55,97),st:{m:0,k:0,d:0,a:0}};if(ps&&ps.length>=11)Object.assign(P,{hsr:ps[7],ent:ps[8],dmg:ps[9],clu:ps[10]});fillAttrs(P);bakeP(P,CVB);rosFA(P);
       if(ps)P.vct={maps:ps[3],rt:ps[4],acs:ps[5],kd:ps[6]};giveAgents(P,i);{const pr=!trial&&PROLE[nm];if(pr&&ROLES.includes(pr[0])&&pr[1].length){P.role=pr[0];P.ag=pr[1].filter(a=>ALLAG.includes(a))}}
       return P}
-function newGame(uid){
+function newGame(uid,pre){
   const teams={},players={};
   for(const [id,name,short,reg,base,st,pl,style] of TEAMS){
     const ids=[];const names=pl.slice();
@@ -2007,11 +2012,12 @@ function newGame(uid){
     teams[id]={id,name,short,reg,status:st,style,players:ids,starters:ids.slice(0,5),form:0,chem:1,base};giveMaps(teams[id]);
   }
   poolSet(MAP0);
-  S={ev:2,agw:AGW0(),agwv:0,pool:MAP0.slice(),lastPatch:MAPLAST0,cvv:2,gwp:1,v:2,rfix:4,capv:1,agev:7,practice:MAPS[0],agentPicks:{},mapPlays:{},logBy:{},lastBy:{},veto:null,user:uid,teams,players,phase:0,events:{},order:[],pts:{},tactic:'adapt',focus:'aim',last:null,tab:'home',evSel:null,ptsReg:uid?teams[uid].reg:'AM',log:[],over:false,season:2027};
+  S={ev:2,agw:AGW0(),agwv:0,pool:MAP0.slice(),lastPatch:MAPLAST0,cvv:2,gwp:1,v:2,rfix:4,capv:1,agev:7,practice:MAPS[0],agentPicks:{},mapPlays:{},logBy:{},lastBy:{},veto:null,user:uid,teams,players,phase:0,events:{},order:[],pts:{},tactic:'adapt',focus:'aim',last:null,tab:'home',evSel:null,ptsReg:uid&&teams[uid]?teams[uid].reg:'AM',log:[],over:false,season:2027};
   setEcon(S);for(const id in teams)S.pts[id]=0;
   // Drop any rookie classes left in the free agent pool by a previous save.
   injectRookies(S);
   applyBase(S);{const R=DELS();if(R.size)for(const p of Object.values(S.players)){if(p.fa||p.trial||!R.has('n:'+p.name))continue;for(const T of Object.values(S.teams)){T.players=T.players.filter(x=>x!==p.id);T.starters=T.starters.filter(x=>x!==p.id)}delete S.players[p.id]}}
+  if(pre)pre(S);
   // Unfinished rosters: the game signs open-qualifier players for every team except yours, which keeps its open slots for you to fill.
   S.cv=buildCurve(S)||CV0;S.pcv=buildCurve(S,p=>p.pot??ovr(p))||PCV0;
   for(const p of Object.values(players))initMeta(p);
@@ -3069,7 +3075,7 @@ function applyTrade(a,b,give,get,mA,mB){const A=S.teams[a],B=S.teams[b];mA=Math.
   const lostAc=[A,B].filter(T=>(T===A?give:get).some(id=>inAcad(T,id)));
   give.forEach(id=>mv(id,A,B));get.forEach(id=>mv(id,B,A));
   for(const T of lostAc)if(!isHuman(T.id))fillAcad(T.id);
-  for(const T of [A,B])if(T.chal&&T.players.length<5)chalFill(T,T.chal.p,Math.random);
+  for(const T of [A,B])if(T.chal&&!isHuman(T.id)&&T.players.length<5)chalFill(T,T.chal.p,Math.random);
   for(const T of [A,B]){for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id);T.chem=clamp(T.chem*(1-.1*(1-.45*cbl(T,'vm'))),0,chCap(T))}
   const nm=ids=>ids.map(id=>S.players[id].name);const desc={a,b,ga:nm(give),gb:nm(get),ia:give.slice(),ib:get.slice(),ma:mA,mb:mB};
   logMove(a,'trade',null,null,desc);logMove(b,'trade',null,null,desc)}
@@ -3492,7 +3498,7 @@ function aiBuyouts(){if(!S||MODE!=='solo')return 0;let n=0;const pool=[];
     if(!signPro(T.id,p.id,1+Math.floor(Math.random()*3))){p.team=C.id;p.con=oc;C.players.push(p.id);if(C.starters.length<5)C.starters.push(p.id);continue}
     if(fee){T.bank=budget(T)-fee;C.bank=budget(C)+fee}p.t1=true;logMove(T.id,'pro',p.name,null,null,p.id);
     T.starters=bestFive(T);T.chem=clamp(T.chem*(1-.07*(1-.45*cbl(T,'vm'))),0,chCap(T));n++;
-    if(FA.length&&C.players.length<5)chalFill(C,C.chal.p,Math.random)}
+    if(FA.length&&C.players.length<5&&!isHuman(C.id))chalFill(C,C.chal.p,Math.random)}
   return n}
 function finishFW(){let g=0;while(fwOpen()&&g++<10)resolveWeek()}
 // When offseason free agency opens, expired contracts end: AI teams re-sign who they can afford, everyone else
@@ -3502,7 +3508,7 @@ function finishFW(){let g=0;while(fwOpen()&&g++<10)resolveWeek()}
 function aiKeepCore(T){if(!EV2()||isHuman(T.id)||!cbl(T,'lo'))return;const ex=expiring(T).map(id=>S.players[id]).filter(p=>p&&isCore(T,p)&&!wantsOut(p)).sort((a,b)=>dov(b)-dov(a));let n=0;
   for(const p of ex){let need=()=>payroll(T)+askRe(p)-Math.min(budget(T),CAP)*.97;while(need()>0&&n<2){const core=new Set(coreOf3(T));const L=T.players.map(id=>S.players[id]).filter(q=>q&&!core.has(q.id)&&!isLocked(q)&&q.con&&q.con.yrs>0).sort((a,b)=>dov(a)/(a.con.sal||1)-dov(b)/(b.con.sal||1));const q=L[0];if(!q)break;
       if(!aiSell(T,q)){releaseAny(T.id,q.id);logMove(T.id,'rel',q.name,null,null,q.id)}n++}}}
-function endExpired(){for(const T of PTV())try{aiKeepCore(T)}catch(e){console.error(e)}for(const T of PTV())for(const id of expiring(T).sort((a,b)=>(isCore(T,S.players[b])?1:0)-(isCore(T,S.players[a])?1:0))){const ra=EV2()?askRe(S.players[id]):salFor(eovr(S.players[id]));if(!isHuman(T.id)&&payroll(T)+ra<=Math.min(budget(T),CAP)*.97&&salOK(T,ra,((S.players[id].con)||{}).sal||0)&&keepW(T,S.players[id])&&resign(T.id,id,conYrs(S.players[id].age,dpot(S.players[id])-dov(S.players[id]))))continue;releaseAny(T.id,id);logMove(T.id,'rel',S.players[id].name,null,null,id)}}
+function endExpired(){for(const T of PTV())try{aiKeepCore(T)}catch(e){console.error(e)}for(const T of PTV().concat(userChal()?[userChal()]:[]))for(const id of expiring(T).sort((a,b)=>(isCore(T,S.players[b])?1:0)-(isCore(T,S.players[a])?1:0))){const ra=EV2()?askRe(S.players[id]):salFor(eovr(S.players[id]));if(!isHuman(T.id)&&payroll(T)+ra<=Math.min(budget(T),CAP)*.97&&salOK(T,ra,((S.players[id].con)||{}).sal||0)&&keepW(T,S.players[id])&&resign(T.id,id,conYrs(S.players[id].age,dpot(S.players[id])-dov(S.players[id]))))continue;releaseAny(T.id,id);logMove(T.id,'rel',S.players[id].name,null,null,id)}}
 // Offseason: before bidding opens, an AI team promotes an academy player when he helps the top 5 at least as much, for the
 // money, as the best free agent it could bid on (a promotion costs only a rookie deal).
 // Academies are for young players. In the offseason AI teams move on from prospects who've aged out (ACAGE, 25, or 24 with
@@ -3865,15 +3871,31 @@ let pickReg='all';
 let PREVOVR=null,PREVFA=-1,AGTP=null;
 const teamOvr=T=>{const ids=T.starters.length?T.starters:T.players.slice(0,5);return ids.length?Math.round(ids.reduce((x,id)=>x+ovr(S.players[id]),0)/ids.length):0};
 function previewOvr(){if(PREVOVR&&PREVFA===FA.length)return PREVOVR;const keep=S;try{newGame(null);PREVOVR=Object.fromEntries(PTV().map(t=>[t.id,dTeam(t)]))}catch(e){PREVOVR={}}S=keep;PREVFA=FA.length;return PREVOVR}
+// A new solo save as a T2 org: the org exists from day 1 with its linked roster (Admin > Challenger orgs) if those
+// players are free, or empty, and the T2 starting bank. It enters its path's open qualifiers like every salaried org.
+const chalSlug=nm=>'c_'+(String(nm).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'').slice(0,14)||'team');
+const chalOrgs=()=>RK.flatMap(r=>chalPool(r).filter(o=>o[4]!==0).map(o=>({r,o})));
+function newChalGame(reg,name){const o=chalPool(reg).find(x=>x[0]===name);if(!o)return false;const id=chalSlug(o[0]);
+  newGame(id,S0=>{const path=o[3]==='LATAM'?latOf(o[0]):o[3]||(OQP[reg]||[[null]])[0][0];const T=chalMake(reg,path,o,true);S0.ptsReg=reg;T.chal.since=2027;T.chal.hum=1;T.bank=T2BANK0;
+    for(const v of(Array.isArray(o[6])?o[6]:[])){if(T.players.length>=ROSTERMAX)break;(T.chal.pv=T.chal.pv||[]).includes(String(v))||T.chal.pv.push(String(v));const f=FAMAP.get(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid))chalSign(T,f)}
+    for(const pid of T.players){const p=S.players[pid];if(p&&p.con)p.con.yrs=Math.max(p.con.yrs||1,1+Math.floor(Math.random()*2))}});
+  return S.user===id&&!!S.teams[id]}
+function pickChal(){const L=chalOrgs();if(!L.length)return '<div class="panel"><p class="note" style="margin:0">No salaried challenger orgs yet. Admins add them under Admin, Challenger orgs.</p></div>';
+  const pn=(r,k)=>((OQP[r]||[]).find(x=>x[0]===k)||[k,k])[1];
+  return `<p class="note" style="margin:0 0 12px">Start as a tier 2 org: ${money(400000)} in the bank, no stipend, and your org plays the open qualifiers for a spot at Kickoff and the Cups. Free agents prefer tier 1 offers, and you only get an import slot once you have qualified for 3 events. Orgs start with their linked roster, minus anyone a partner team already signed, or empty.</p>
+  <div class="tgrid pickg">${L.map(({r,o})=>{const vs=(Array.isArray(o[6])?o[6]:[]).map(v=>FAMAP.get(String(v))).filter(Boolean),os=vs.map(f=>dovN(f.ovr)).filter(x=>x>0),av=os.length?Math.round(os.reduce((a,b)=>a+b,0)/os.length):null;
+    return `<button class="pcard" data-pick="ch|${r}|${esc(o[0])}" style="--tc:${esc(o[2]||'#2340d8')}"><span class="ph"><span class="lgw"><span class="aclg">${acLogo(o)}</span></span><span><span class="nm fit" style="--nlmax:${Math.max(15,[...o[0]].length)}">${esc(o[0])}</span><span class="code">${esc(chalTag(o))}</span><span class="reg">${REG[r]} · ${esc(pn(r,o[3]==='LATAM'?'LATAM':o[3]))}</span></span><span class="tovr"><small>OVR</small><b>${av||'–'}</b></span></span>
+    <span class="ros">${vs.length?rosLine(vs.slice(0,5).map(f=>f.name)):'<em>No linked roster: you sign everyone</em>'}${vs.length&&vs.length<5?` <i>·</i> <em>${5-vs.length} open</em>`:''}</span>
+    <span class="tags"><span class="tag">Tier 2</span></span></button>`}).join('')}</div>`}
 function renderPick(){
   const ts=TEAMS.filter(t=>pickReg==='all'||t[3]===pickReg).sort((a,b)=>RK.indexOf(a[3])-RK.indexOf(b[3]));
   const side=`${BRAND('Season 2027')}<nav class="navs"><h4>Play</h4>${NB('','Solo career','solo',true,'noop')}${SAVES.length?NB('','Your saves','plus',false,'saves'):''}${NB('','Shared league','league',false,'league')}</nav>
   <div class="sidefoot">${profBtn()}<p class="note" style="margin:0 6px">Your saves stay on this device and autosave as you play.</p></div>`;
   const PO=previewOvr();const main=`<div class="head"><div><h1>Choose your team</h1><p>Take over one of the 32 partner teams and run them through the real 2027 calendar: Kickoff, two Masters events, two Cups and Champions.</p></div>
-  <div class="pills">${[['all','All'],...RK.map(r=>[r,REG[r]])].map(([k,n])=>`<button data-reg="${k}" class="${pickReg===k?'on':''}">${n}</button>`).join('')}</div></div>
-  <div class="tgrid pickg">${ts.map(t=>{const n=t[6];return `<button class="pcard" data-pick="${t[0]}" style="--tc:${tglow(t[0])}"><span class="ph"><span class="lgw">${chip({id:t[0],short:t[2]},'lg')}</span><span><span class="nm fit" style="--nlmax:${Math.max(15,[...t[1]].length)}">${esc(t[1])}</span><span class="code">${esc(t[2])}</span><span class="reg">${REG[t[3]]}</span></span><span class="tovr"><small>OVR</small><b>${PO[t[0]]||'–'}</b></span></span>
+  <div class="pills">${[['all','All'],...RK.map(r=>[r,REG[r]]),['chal','Challengers']].map(([k,n])=>`<button data-reg="${k}" class="${pickReg===k?'on':''}">${n}</button>`).join('')}</div></div>
+  ${pickReg==='chal'?pickChal():`<div class="tgrid pickg">${ts.map(t=>{const n=t[6];return `<button class="pcard" data-pick="${t[0]}" style="--tc:${tglow(t[0])}"><span class="ph"><span class="lgw">${chip({id:t[0],short:t[2]},'lg')}</span><span><span class="nm fit" style="--nlmax:${Math.max(15,[...t[1]].length)}">${esc(t[1])}</span><span class="code">${esc(t[2])}</span><span class="reg">${REG[t[3]]}</span></span><span class="tovr"><small>OVR</small><b>${PO[t[0]]||'–'}</b></span></span>
    <span class="ros">${rosLine(n.slice(0,5).map(x=>typeof x==='object'?x.trial:x))}${n.length>5?` <i>+${n.length-5}</i>`:''}${n.length<5?` <i>·</i> <em>${5-n.length} open</em>`:''}</span>
-   <span class="tags"><span class="tag ${t[5]}">${STATUS[t[5]]}</span><span class="tag">${STYLE[t[7]]}</span></span></button>`}).join('')}</div>
+   <span class="tags"><span class="tag ${t[5]}">${STATUS[t[5]]}</span><span class="tag">${STYLE[t[7]]}</span></span></button>`}).join('')}</div>`}
   <p class="note" style="margin-top:16px">${FA.length?`Teams with open slots sign players from the 2027 open qualifiers. Pick one of them and you choose who to sign from ${FA.length.toLocaleString('en-US')} free agents.`:FAREADY?'The free agent list did not load, so open slots are filled with fictional trialists.':'Loading free agents…'}</p>`;
   shell(side,main);
 }
@@ -4053,9 +4075,9 @@ function renderGame(){
   <div class="sidefoot">${L?NB('','Leave league','exit',false,'reset'):`${NB('','Shared league','league',false,'league')}${NB('','Solo league','plus',false,'saves')}`}${profBtn()}</div>`;
   let top='';
   if(T&&S.tab==='home'&&!VIEWP){const [w,l]=record();const rank=regionTeams(T.reg).sort((a,b)=>S.pts[b.id]-S.pts[a.id]).findIndex(t=>t.id===S.user)+1;
-    top=`<div class="pcard hero" style="--tc:${tglow(T.id)}"><div class="ph"><span class="lgw">${chip(T,'xl')}</span><span><span class="nm">${esc(T.name)}</span><span class="code">${esc(T.short)} · ${L?'Shared league · ':''}${S.over?'Season complete':esc(P.n)}</span><span class="reg">${REG[T.reg]}</span></span>${avatar(PROF,'','You')}</div>
+    top=`<div class="pcard hero" style="--tc:${tglow(T.id)}"><div class="ph"><span class="lgw">${chip(T,'xl')}</span><span><span class="nm">${esc(T.name)}</span><span class="code">${esc(T.short)} · ${L?'Shared league · ':''}${S.over?'Season complete':esc(P.n)}</span><span class="reg">${REG[T.reg]}${T.chal?' · Tier 2 · '+esc(((OQP[T.reg]||[]).find(x=>x[0]===T.chal.p)||[0,T.chal.p])[1]):''}</span></span>${avatar(PROF,'','You')}</div>
     <div class="ros">${T.starters.map(id=>pLink(id,esc(S.players[id].name))).join(' <i>·</i> ')}</div>
-    <div class="hstats"><div><b>${w}–${l}</b><span>Series record</span></div><div><b>${S.pts[S.user]}</b><span>Championship points</span></div><div><b>${ordinal(rank)}</b><span>In ${REG[T.reg]}</span></div></div></div>`}
+    ${T.chal?`<div class="hstats"><div><b>${w}–${l}</b><span>Series record</span></div><div><b>${(T.chal.qn||0)}</b><span>Events qualified this season</span></div><div><b>${t2Visa(T)?'Yes':((T.chal.qn||0)+(T.chal.lqn||0))+'/3'}</b><span>Import visa</span></div><div><b>${money(budget(T))}</b><span>Bank</span></div></div>`:`<div class="hstats"><div><b>${w}–${l}</b><span>Series record</span></div><div><b>${S.pts[S.user]}</b><span>Championship points</span></div><div><b>${ordinal(rank)}</b><span>In ${REG[T.reg]}</span></div></div>`}</div>`}
   else if(!T)top=`<div class="head"><div><h1>Shared league</h1><p>${S.over?'Season complete':esc(P.n)}. Claim a team in the League page to manage it.</p></div></div>`;
   shell(side,top+body);
 }
@@ -5668,7 +5690,7 @@ app.addEventListener('click',e=>{
   if(d.reg){pickReg=d.reg;renderPick();return}
   if(d.claim){claim(d.claim);return}
   if(d.unclaim){unclaim(d.unclaim);return}
-  if(d.pick){if(!FAREADY)return;newGame(d.pick);S.tab='home';render();window.scrollTo(0,0);return}
+  if(d.pick){if(!FAREADY)return;if(d.pick.startsWith('ch|')){const [,r,...nm]=d.pick.split('|');if(!newChalGame(r,nm.join('|')))return;S.tab='home';render();window.scrollTo(0,0);return}newGame(d.pick);S.tab='home';render();window.scrollTo(0,0);return}
   if(d.tab){if(!S)return;if(d.tab==='news')NWV.oq=null;S.tab=d.tab;MSEL=null;MRET=null;VIEWP=null;PSTACK=[];render();window.scrollTo(0,0);return}
   if(d.mtab){MTAB=+d.mtab||0;render();return}
   if(d.offstep&&S&&S.off){OFFMSG="";offStep(+d.offstep);save();render();return}
