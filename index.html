@@ -1452,11 +1452,14 @@ const lockTxt=p=>{if(!isLocked(p))return'';const P=PH[p.lk.ph];return `New arriv
 const canRelease=p=>!!p&&!isLocked(p);
 // ---------- ages, potential, contracts and the salary cap ----------
 // Ages come from real birth dates where known (AGEB); otherwise they are this game's own seeded estimates. Potential is this game's own estimate from age and match rating.
-const CAP=1500000,MINSAL=20000,MAXSAL=400000;
+const CAP=1500000,MINSAL=20000,MAXSAL=750000;
+// Star premium (Belle, Dec 29): above 82 OVR pay climbs faster (1.8k times the square of the points above 82), so a 90 asks
+// about 465k and a 95 about 700k. A team can afford one superstar plus a solid lineup, not two superstars and fill-ins.
+const STARP=1800,starPrem=o=>{const v=dO(o)-82;return v>0?STARP*v*v:0};
 // Pay rises with overall on a power curve: about $45k at 70, $100k at 75, $180k at 80, $305k at 85, and the $400k max from 88.
 // Pay follows where a player ranks, not the number: on the 68-bottom scale an overall is priced as its old 65-bottom equivalent.
 const T2K_OLD=[[0,94.4],[.0133,89.5],[.0555,84.5],[.1399,79.5],[.3643,74.5],[.7665,69.5],[.9932,64.5],[1,62]];
-const salFor=o=>{let d=dO(o);if(typeof S==='undefined'||!S||S.cvv===2)d=cvBack(d);else if(S.t2kv===3)d=cvMap(T2K,T2K_OLD,d);return clamp(Math.round((d>=63?60000+(d-63)*11000:60000-(63-d)*5000)/5000)*5000,MINSAL,MAXSAL)};
+const salFor=o=>{let d=dO(o);if(typeof S==='undefined'||!S||S.cvv===2)d=cvBack(d);else if(S.t2kv===3)d=cvMap(T2K,T2K_OLD,d);return clamp(Math.round((Math.min(400000,d>=63?60000+(d-63)*11000:60000-(63-d)*5000)+starPrem(o))/5000)*5000,MINSAL,MAXSAL)};
 // Academy: a youth side that costs a fixed chunk of the cap and develops prospects every stage.
 const ACPP=40000,ACSZ=5;
 // Elite academy (Dec 29): the same 5 slots at twice the cost, 40% faster growth and a growth cap 1 higher.
@@ -2106,9 +2109,14 @@ function regionTeams(r){return PTV().filter(t=>t.reg===r)}
 // Parity (Belle, Dec 29): PAR2 turns on split momentum (a team clicks or doesn't for a whole split), bigger swings from
 // results, and fallout when a team badly misses expectations at an event.
 let PAR2=true;
+// Weak links (Belle, Dec 29): opponents target a player far below his teammates. Every point a starter sits more than WLG
+// below the lineup's average costs the team WLK in strength, so two superstars with two fill-ins play below a balanced five
+// with the same average. Roster building values lineups the same way (coreScore).
+const WLG=3,WLK=.25;
+const wlPen=os=>{if(!os.length)return 0;const a=os.reduce((x,o)=>x+o,0)/os.length;return WLK*os.reduce((x,o)=>x+Math.max(0,a-o-WLG),0)};
 function strength(t,user){
-  const st=t.starters.map(p=>S.players[p]);const avg=st.reduce((s,p)=>s+ovr(p)+(p.sf||0)*.4,0)/st.length;
-  return avg+t.form+t.chem+cbStr(t)+(PAR2?(t.sm||0):0);
+  const st=t.starters.map(p=>S.players[p]).filter(Boolean);const avg=st.reduce((s,p)=>s+ovr(p)+(p.sf||0)*.4,0)/st.length;
+  return avg-wlPen(st.map(p=>ovr(p)))+t.form+t.chem+cbStr(t)+(PAR2?(t.sm||0):0);
 }
 // Split momentum: rolled at the start of each split (Kickoff, Stage 1, Stage 2) and kept through that split and the
 // international event after it. Most teams land within ±3; about 1 in 6 is 3+ hot or cold. A team that badly missed
@@ -3183,7 +3191,7 @@ function rolesCovered(c){const sets=c.map(roleSet);let best=0;const used=new Arr
   const go=(ri,n)=>{if(n+(ROLE4.length-ri)<=best)return;if(ri===ROLE4.length){best=Math.max(best,n);return}let any=false;
     for(let i=0;i<c.length;i++)if(!used[i]&&sets[i].has(ROLE4[ri])){any=true;used[i]=true;go(ri+1,n+1);used[i]=false;if(best===ROLE4.length)return}
     go(ri+1,n)};go(0,0);return best}
-function coreScore(c){let s=0;for(const x of c)s+=x.o;return s-4*(ROLE4.length-rolesCovered(c))}
+function coreScore(c){let s=0;for(const x of c)s+=x.o;return s-4*(ROLE4.length-rolesCovered(c))-c.length*wlPen(c.map(x=>x.o))}
 function coreBest(list){const L=list.slice();while(L.length<5)L.push({o:60,r:'-'});if(L.length===5)return{v:coreScore(L),pick:L};
   const S5=C5[Math.min(L.length,9)];const LL=L.length>9?L.slice().sort((a,b)=>b.o-a.o).slice(0,9):L;let best=null;
   for(const ix of S5){const c=ix.map(i=>LL[i]);const v=coreScore(c);if(!best||v>best.v)best={v,pick:c}}return best}
