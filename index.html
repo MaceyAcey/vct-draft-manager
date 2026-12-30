@@ -2267,7 +2267,9 @@ function startPhase0(i){rzAll();chalSweep();if(i===0||i===2||i===4)try{rollMomen
     const q={};S.chq={};
     for(const r of RK){
       const cup=S.events['cup2_'+r].place;
-      const byPts=regionTeams(r).map(t=>t.id).sort((a,b)=>S.pts[b]-S.pts[a]||cup.indexOf(a)-cup.indexOf(b));
+      // Tier 2 orgs that earned points in tier 1 events count too, the same list the points table shows.
+      const t2p=[...new Set(Object.values(S.events).filter(e=>e.teams&&!e.oqp).flatMap(e=>e.teams))].filter(id=>{const t=S.teams[id];return t&&t.chal&&t.reg===r});
+      const byPts=[...new Set([...regionTeams(r).map(t=>t.id),...t2p])].sort((a,b)=>(S.pts[b]||0)-(S.pts[a]||0)||((x=>x<0?99:x)(cup.indexOf(a)))-((x=>x<0?99:x)(cup.indexOf(b))));
       // Seed 1: Stage 2 Cup winner. Seed 2: Stage 2 Cup runner-up. Seeds 3 and 4: the next two on championship points.
       const fin=cup.slice(0,2);const rest=byPts.filter(id=>!fin.includes(id)).slice(0,2);
       q[r]=fin.concat(rest);S.chq[fin[0]]='cup1';S.chq[fin[1]]='cup2';rest.forEach(id=>S.chq[id]='points');
