@@ -2413,7 +2413,9 @@ function viewHistory(){backfillHist();const H=S.hist.slice();
   ${H.length||(S.past||[]).length?cab+pills+sec:'<div class="panel"><p class="note" style="margin:0">No events finished yet. Winners and MVPs show up here as soon as the first event ends.</p></div>'}`}
 const ordinal=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
 function phaseDone(){return curEvents().every(e=>e.done)}
-function advanceDay(){chalSweep();
+// Lineup repair: drops starters who are no longer on the roster and moves the best bench players up until there are 5.
+function stFill(T){if(!T)return;T.starters=T.starters.filter(x=>T.players.includes(x)&&S.players[x]);while(T.starters.length<5){const bn=T.players.filter(x=>!T.starters.includes(x)&&S.players[x]).sort((x,y)=>ovr(S.players[y])-ovr(S.players[x]));if(!bn.length)break;T.starters.push(bn[0])}}
+function advanceDay(){chalSweep();for(const T of Object.values(S.teams))if(T.chal&&!isHuman(T.id))stFill(T);
   if(fwOpen())finishFW();aiFillShort();let userPlayed=false;lockBudgets();let fresh=null;try{const H=S.oqHold;if(H&&!H.started){oqHoldStart();fresh=new Set(S.order)}}catch(e){console.error(e)}
   for(const ev of curEvents()){
     if(ev.done)continue;
@@ -2423,6 +2425,8 @@ function advanceDay(){chalSweep();
     let rd=ready(ev);
     while(!rd.length&&!ev.done){ev.day++;rd=ready(ev);if(ev.day>99)break}
     for(const [m,a,b] of rd){
+      // A team never plays short: if a starter left without being replaced in the lineup, the best bench player steps in.
+      for(const id of [a,b])stFill(S.teams[id]);
       const isU=a===S.user||b===S.user,hum=isHuman(a)||isHuman(b);
       let V=null;if(isU&&S.veto&&S.veto.key===ev.id+'|'+m.id&&S.veto.done)V=S.veto.v;
       if(ev.live){const T2=[S.teams[a],S.teams[b]];for(const T of T2)while(T.starters.length<5&&T.players.length>T.starters.length){const x=T.players.find(id=>!T.starters.includes(id));T.starters.push(x)}for(const T of T2)while(T.players.length<5){addTrial(T.id)}
