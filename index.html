@@ -1116,12 +1116,64 @@ function oqTail2(reg,splitK,key,r,res,q,ru,fw,force,ruf){
   // v2: qualifying for a tier 1 event pays the org QUALR, its main source of money.
   if(EV2())for(const id of q.slice(0,4)){const T=S.teams[id];if(T&&T.chal&&T.chal.org){chalPrize(id,QUALR,null);T.chal.qn=(T.chal.qn||0)+1}}
   try{orgTrim()}catch(e){console.error(e)}
-  const out=S.oqr[key]=S.oqr[key]||{};out[reg]={paths:res,q:q.slice(0,4),pick};try{nwQual(reg,out[reg],splitK)}catch(e){}return q.slice(0,4)}
+  const out=S.oqr[key]=S.oqr[key]||{};out[reg]={paths:res,q:q.slice(0,4),pick};try{nwQual(reg,out[reg],splitK)}catch(e){}try{nwQualStories(reg,out[reg],splitK)}catch(e){console.error(e)}return q.slice(0,4)}
 function nwQual(reg,R,splitK){const ev=PH[{kick:0,cup1:2,cup2:4}[splitK]];if(!ev)return;const T=id=>nwT(id);
   // Only the paths that hand out a Kickoff/Stage spot (not the LATAM North/South feeders into the LATAM final).
   const lines=R.paths.filter(x=>(OQP[reg].find(P=>P[0]===x.k)||[])[2]!==0).map(x=>`${esc(x.n)}: ${x.q.map(T).join(' and ')}`).join('<br>');
   newsAdd({k:'chal',reg,t:R.q,w:4,oq:SYEAR()+':'+splitK+'|'+reg,h:`${esc(REG[reg])} open qualifiers: ${R.q.length} challengers join the ${esc(ev.n)}`,b:lines});
   for(const [id,old] of R.pick)newsAdd({k:'move',reg,t:[id],w:4,h:`${T(id)} pick up the ${esc(old)} roster`,b:`The unsigned ${esc(old)} squad qualified for ${esc(ev.n)} and now plays under ${T(id)}.`})}
+// Qualifier stories (Belle, Dec 30: the Challengers news wasn't fun). Each team that qualifies gets a story built from what
+// actually happened: its first ever spot, a streak, an unsigned mix or a brand new org getting through, a lower bracket run,
+// beating a stronger team in the final, plus the run's best player. A favourite that misses out gets its own story. The
+// two best stories per region are published, so the feed isn't flooded.
+// Qualification history by team name, rebuilt from the save's past qualifiers the first time it's needed.
+function oqHist(){const H={},SI={kick:0,cup1:1,cup2:2};const ks=Object.keys(S.oqr||{}).map(k=>{const [y,sp]=k.split(':');return [k,+y*3+(SI[sp]||0)]}).sort((a,b)=>a[1]-b[1]);
+  for(const [k,si] of ks)for(const r in S.oqr[k])for(const id of (S.oqr[k][r].q||[])){const t=S.teams[id];if(!t)continue;const n=t.name.toLowerCase(),h=H[n]||{n:0,run:0,last:-9};H[n]={n:h.n+1,run:h.last===si-1?h.run+1:1,last:si}}return H}
+function nwQualStories(reg,R,splitK){const E0=PH[{kick:0,cup1:2,cup2:4}[splitK]];if(!E0)return;const N=S.nws=S.nws||{ev:{},tx:null,cm:null,aw:{}},y=SYEAR();if(!N.oqh)N.oqh=oqHist();
+  const si=y*3+({kick:0,cup1:1,cup2:2}[splitK]||0),H=N.oqh=N.oqh||{},E=esc(E0.n),RG=esc(REG[reg]||reg);
+  const disp=oid=>{const t=S.teams[oid];if(!t)return oid;for(const [nid,old] of R.pick||[])if(nid===oid||t.name===old)return nid;return oid};
+  const st=[];const runOf=id=>{const L=[];const x=R.paths.find(P=>P.teams&&P.teams.includes(id));return x};
+  for(const x of R.paths){if((OQP[reg].find(P=>P[0]===x.k)||[])[2]===0)continue;const ev=x.ev&&S.events[x.ev];if(!ev||!ev.m||!ev.m.gf||!ev.m.gf.res)continue;
+    const ms=ev.ord.map(k=>ev.m[k]).filter(m=>m&&m.res),gf=ev.m.gf,g=gf.res,N2=esc(x.n);
+    // Strength from the lineups that actually played (a mix's roster is gone once it breaks up).
+    const LS={};for(const m of ms)for(const mp of m.res.maps||[])for(const [L0,t] of [[mp.la,m.ta],[mp.lb,m.tb]])if(L0&&t&&!LS[t])LS[t]=L0.map(z=>S.players[z[0]]).filter(Boolean);
+    const str=id=>{const L0=LS[id];if(L0&&L0.length>=4)return L0.reduce((a,p)=>a+dov(p),0)/L0.length;return S.teams[id]&&S.teams[id].players.length?chalStr(S.teams[id]):0},fav=ev.teams.slice().sort((a,b)=>str(b)-str(a))[0];
+    const fin=/final/i.test(x.n)?`the ${N2}`:`the ${N2} final`;
+    for(const oid of x.q){const qid=disp(oid),Tm=S.teams[qid];if(!Tm)continue;const key=(Tm.name||'').toLowerCase(),h0=H[key]||{n:0,run:0,last:-9};
+      const run=h0.last===si-1?h0.run+1:1,won=g.w===oid,opp=won?g.l:g.w,sc=(g.sc||[]).slice().sort((p,q)=>q-p);
+      const lbr=ms.some(m=>/^Lower/.test(m.stage||'')&&m.res.w===oid),gap=str(opp)&&str(oid)?str(opp)-str(oid):0,pk=(R.pick||[]).find(([nid])=>nid===qid),mix=!!pk,MX=pk?`<b>${esc(pk[1])}</b>`:'',newOrg=!mix&&Tm.chal&&Tm.chal.org&&(Tm.chal.since===y||Tm.chal.nw0===y)&&h0.n===0;
+      const maps=[];for(const m of ms){const sd=m.ta===oid?'a':m.tb===oid?'b':null;if(sd)for(const mp of m.res.maps||[])maps.push([mp,sd])}
+      const P={};for(const [mp,sd] of maps){const L=sd==='a'?mp.la:mp.lb;if(!L)continue;const RR=mp.a+mp.b;for(const z of L){const o=P[z[0]]=P[z[0]]||{id:z[0],k:0,d:0,acs:0,rt:0,n:0};o.k+=z[1];o.d+=z[2];o.acs+=z[3];o.rt+=lineRating(z[1],z[2],z[6],z[7],RR)||0;o.n++}}
+      const mvp=Object.values(P).map(o=>({...o,acs:Math.round(o.acs/o.n),rt:o.rt/o.n})).sort((a,b)=>b.rt-a.rt)[0];
+      const T=nwT(qid),O=nwT(opp),MV=mvp&&S.players[mvp.id]?nwP(mvp.id):'',sw=sc[1]===0,cl=sc[0]>=2&&sc[1]===sc[0]-1;
+      let score=1,ctx=null;
+      const C=[
+        mix&&[3.2,'q_mix',[`No org, no problem: unsigned mix ${MX} books a ${E} spot`,`${MX} goes from pickup group to ${E}, signs with ${T}`,`The ${RG} mix that could: ${MX} qualifies for ${E}`,`${MX} qualifies without an org. Now it plays as ${T}`]],
+        h0.n===0&&!mix&&si>2027*3&&[3,'q_deb',[`${T} qualifies for a tier 1 event for the first time`,`First time on the big stage: ${T} reaches ${E}`,`${T} punches its first ever ticket to ${E}`,`History for ${T}: a first ${E} spot`]],
+        newOrg&&[2.8,'q_new',[`Brand new ${T} qualifies in its first season`,`${T}'s new project pays off right away: ${E} bound`,`Year one, tier 1 event one: ${T} is in`]],
+        run>=3&&[2.4,'q_str',[`${T} qualifies for the ${NWORD[run]||run+'th'} straight split`,`Can anyone stop ${T}? ${run} qualifiers in a row`,`${T} makes it look routine again: ${run} straight qualifiers`,`The ${RG} qualifier gatekeeper: ${T} is through again`]],
+        gap>=3&&[2.4,'q_dog',[`Underdog ${T} beats ${O} to reach ${E}`,`${T} topples favourite ${O} in ${fin}`,`${T} was not supposed to win this one, and did`,`${T} stuns ${O} to steal a ${E} spot`]],
+        lbr&&[2,'q_lb',[`${T} survives the lower bracket to qualify for ${E}`,`Back from the brink: ${T} fights through the lower bracket`,`${T} takes the long road through the ${N2}`,`One loss from elimination, ${T} goes all the way`]],
+        h0.n>0&&h0.last<si-3&&[2.2,'q_back',[`${T} is back on the big stage`,`After a long wait, ${T} returns to tier 1`,`${T} ends its drought with a ${E} spot`]],
+        won&&sw&&[1.5,'q_sw',[`${T} sweeps ${O} to win the ${N2}`,`Flawless: ${T} blanks ${O} ${sc[0]}–0 in ${fin}`,`${T} cruises through the ${N2}`]],
+        won&&cl&&[1.6,'q_cl',[`${T} edges ${O} ${sc[0]}–${sc[1]} in a ${N2} thriller`,`Down to the last map: ${T} outlasts ${O}`,`${T} holds its nerve in ${fin}`]],
+        MV&&mvp.rt>=1.25&&mvp.n>=6&&[1.4,'q_mvp',[`${MV} carries ${T} through the ${N2}`,`${MV} is the story of the ${N2}`,`${MV} puts ${T} on his back`,`Watch out, tier 1: ${MV} is coming`]]
+      ].filter(Boolean);
+      if(C.length){C.sort((a,b)=>b[0]-a[0]);ctx=C[0];score=ctx[0]}
+      const hd=ctx?nwPick(ctx[1],ctx[2]):nwPick('q_gen',[`${T} qualifies for ${E}`,`${T} wins the ${N2}`,`${T} books its ${E} ticket`,`${T} is ${E} bound`]);
+      const bits=[];bits.push(won?`${mix?MX:nwT(qid)} beat ${O} ${sc[0]}–${sc[1]} in ${fin}.`:`${mix?MX:nwT(qid)} lost ${fin} to ${O}, but the spot was already theirs.`);
+      if(lbr)bits.push('They dropped a series early and came back through the lower bracket.');
+      if(gap>=3)bits.push(`On paper ${esc(S.teams[opp]?S.teams[opp].short:'')} were about ${Math.round(gap)} points stronger.`);
+      if(mix)bits.push(`The ${MX} squad got through without an org, and ${T} signed the whole roster.`);else if(run>=2)bits.push(`That's ${run} qualifiers in a row.`);else if(h0.n===0&&si>2027*3)bits.push('It is their first tier 1 event.');else if(h0.n===0){}else bits.push(`It is their ${NWORD[h0.n+1]||(h0.n+1)+'th'} tier 1 qualification.`);
+      if(MV)bits.push(`${MV} was their best player in the qualifier (${nwLine(mvp)} over ${mvp.n} maps).`);
+      st.push({score:score+Math.random()*.3,o:{k:'chal',reg,t:[qid,opp].filter(id=>S.teams[id]),w:3+Math.min(2,score/1.5),h:hd,b:bits.join(' '),...(ev.m.gf?{mt:ev.id+'|gf'}:{})}});
+      H[key]={n:h0.n+1,run,last:si}}
+    // The favourite of the path missed out.
+    if(fav&&!x.q.includes(fav)&&S.teams[fav]){const F=S.teams[fav],lost=ms.filter(m=>m.res.l===fav).pop(),by=lost?lost.res.w:null;
+      if(by){const sc=(lost.res.sc||[]).slice().sort((p,q)=>q-p),T=nwT(fav),B=nwT(disp(by));
+        st.push({score:1.8+Math.random()*.3,o:{k:'chal',reg,t:[fav,disp(by)].filter(id=>S.teams[id]),w:3,h:nwPick('q_fav',[`Favourite ${T} misses out on ${E}`,`${T} crashes out of the ${N2}`,`Shock in the ${N2}: ${T} is out`,`${B} sends ${T} home from the ${N2}`,`No ${E} for ${T}`]),
+          b:`${T} came in as the strongest team in the ${N2} but lost ${sc[0]}–${sc[1]} to ${B}${lost.stage?` in the ${esc(lost.stage.toLowerCase())}`:''}.`,mt:ev.id+'|'+lost.id}})}}}
+  st.sort((a,b)=>b.score-a.score);for(const x of st.slice(0,2))newsAdd(x.o)}
 
 const MAPS=['Abyss','Bind','Corrode','Haven','Lotus','Summit','Sunset'];
 // Backup maps: in the data with their own meta comps (editable in Admin > Maps & comps) but not in the map pool yet.
@@ -4048,8 +4100,18 @@ function nwEvent(ev){if(!ev.place||!ev.place.length)return;const intl=!ev.reg,W=
       sweep&&['r_sw',[`${T} sweeps ${O} to seal ${E}`,`${T} makes light work of ${O} in ${E} final`,`Flawless final: ${T} beats ${O} ${a}–0 for ${E}`,`${T} cruises past ${O} to win ${E}`]],
       close&&['r_cl',[`${T} edges ${O} in a ${a}–${b} thriller to win ${E}`,`Down to the wire: ${T} outlasts ${O} for ${E}`,a+b===5&&`${T} survives ${O} in five-map epic to lift ${E}`,`${T} holds its nerve to win ${E}`]]
     ],[`${T} wins ${E}`,`${T} defeats ${O} ${a}–${b} to win ${E}`,C&&`${T} triumphs in ${C} to claim ${E}`,`${T} lifts the ${E} trophy`,`${T} crowned ${E} champion`,`${T} takes down ${O} to claim ${E}`,C&&`${T} conquers ${C}`,`${T} gets the better of ${O} to win ${E}`,C&&`${T} stands tall in ${C}, wins ${E}`]);
-    newsAdd({k:'result',mt:ev.id+'|'+gf.id,reg:ev.reg||null,t:[W,L],w:ev.f==='ch'||ev.id==='ch'?10:intl?9:6,h,
+    // A tier 2 team winning a tier 1 event is the story, whatever else happened.
+    let h2=h;if(S.teams[W]&&S.teams[W].chal)h2=nwPick('r_t2',[`Cinderella story: open qualifier team ${T} wins ${E}`,`From the open qualifiers to the trophy: ${T} wins ${E}`,`Tier 2 ${T} beats the partner teams to win ${E}`,`${T} came through the qualifiers. Now it holds the ${E} trophy`,`Nobody gave ${T} a chance. ${T} won ${E}`,champ?`${T}, an open qualifier team, are world champions`:'']);
+    newsAdd({k:'result',mt:ev.id+'|'+gf.id,reg:ev.reg||null,t:[W,L],w:(ev.f==='ch'||ev.id==='ch'?10:intl?9:6)+(S.teams[W]&&S.teams[W].chal?1:0),h:h2,
       b:`${nwT(W)} beat ${nwT(L)} ${sc[0]}–${sc[1]} in the ${esc((gf.stage||'final').toLowerCase())}.${mv?` ${nwP(mv.id)} led the way (${nwLine(mv)})${s2?`, with ${nwP(s2.id)} adding ${s2.k}/${s2.d}`:''}.`:''}${lb?` ${nwP(lb.id)} was the best player for ${esc(S.teams[L]?S.teams[L].short:'')} in defeat (${nwLine(lb)}).`:''}`})}
+  // Deep runs by tier 2 teams (Belle, Dec 30): reaching a regional final, or the top 4 of an international event.
+  {const deep=ev.place.slice(0,intl?4:2).map((id,i)=>[id,i]).filter(([id])=>id!==W&&S.teams[id]&&S.teams[id].chal)[0];
+    if(deep){const [id,i]=deep,T=nwT(id),pl=i===1?'runner-up':NWORD[i+1]+' place',out=ms.filter(m=>m.res.l===id).pop(),by=out?nwT(out.res.w):'';
+      const bm=ms.filter(m=>m.ta===id||m.tb===id).flatMap(m=>{const sd=m.ta===id?'a':'b';return (m.res.maps||[]).map(mp=>[mp,sd])});
+      const P={};for(const [mp,sd] of bm){const Lx=sd==='a'?mp.la:mp.lb;if(!Lx)continue;const RR=mp.a+mp.b;for(const z of Lx){const o=P[z[0]]=P[z[0]]||{id:z[0],k:0,d:0,acs:0,rt:0,n:0};o.k+=z[1];o.d+=z[2];o.acs+=z[3];o.rt+=lineRating(z[1],z[2],z[6],z[7],RR)||0;o.n++}}
+      const mv=Object.values(P).map(o=>({...o,acs:Math.round(o.acs/o.n),rt:o.rt/o.n})).sort((a,b)=>b.rt-a.rt)[0],wins=ms.filter(m=>m.res.w===id).length;
+      newsAdd({k:'result',reg:ev.reg||null,t:[id],w:intl?7:5,h:nwPick('t2run',[`${T}'s Cinderella run ends at ${E}`,`Open qualifier team ${T} finishes ${pl} at ${E}`,`${T} came through the qualifiers and nearly won ${E}`,`${T} crashes the party at ${E}`,i===1?`So close: ${T} falls in the ${E} final`:`${T} goes deep at ${E}`]),
+        b:`${T} reached ${E} through the open qualifiers and won ${wins} series there${by?` before ${by} stopped them`:''}.${mv&&S.players[mv.id]?` ${nwP(mv.id)} led the run (${nwLine(mv)} over ${mv.n} maps).`:''}`})}}
   // Biggest upset of the event: the winner's lineup rated well below the loser's.
   let up=null;for(const m of ms){const w=m.res.w,l=m.res.l;if(!S.teams[w]||!S.teams[l])continue;const g=teamOvr(S.teams[l])-teamOvr(S.teams[w]);if(g>=4&&(!up||g>up.g))up={m,g,w,l}}
   if(up&&!(gf&&up.m===gf)){const m=up.m,sw=m.ta===up.w?'a':'b',b=nwLines(m.res.maps,sw)[0],sc=(m.res.sc||[]).slice().sort((p,q)=>q-p);
@@ -4114,7 +4176,7 @@ function nwAwards(){const y=SYEAR(),AW=seasonAwards()||{};
     const rest=AWK.slice(1).filter(([k])=>A[k]).map(([k,n])=>`${n}: ${k==='coy'?esc(A[k].n):nwP(A[k].pid)||esc(A[k].n)}`).join(' · ');
     newsAdd({k:'award',reg,t:[w.t].filter(Boolean),w:8,h:nwPick('aw_poy',[`${P} named ${L} Player of the Year`,`${L} Player of the Year: ${P}`,`${P} takes ${L} Player of the Year for ${y}`]),
       b:`${r2(w.rt)} rating and ${w.acs} ACS over ${w.m} maps${w.t?` for ${nwT(w.t)}`:''}. The rest of the ${L} awards: ${rest}.`})}}
-function newsScan(){if(!S||!S.teams)return;const N=S.nws=S.nws||{ev:{},tx:null,cm:null,aw:{}};
+function newsScan(){if(!S||!S.teams)return;const N=S.nws=S.nws||{ev:{},tx:null,cm:null,aw:{}};N.ev=N.ev||{};N.aw=N.aw||{};
   if(N.tx==null){const t=S.tx||[];let i=t.length;while(i>0&&t[i-1].y===SYEAR())i--;N.tx=i;N.cm=(S.cmv||[]).length}
   const y=SYEAR();
   for(const id of S.order||[]){const ev=S.events[id];if(!ev||!ev.done||!ev.place)continue;const key=y+':'+id;if(N.ev[key])continue;N.ev[key]=1;try{nwEvent(ev)}catch(e){console.error(e)}}
