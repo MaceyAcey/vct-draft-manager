@@ -4264,6 +4264,8 @@ function viewOffseason(){
   return `<div class="panel"><h2>Offseason · ${SYEAR()} to ${SYEAR()+1}</h2><div class="offsteps">${steps}</div>${OFFMSG?`<div class="banner" style="margin:0 0 10px">${esc(OFFMSG)}</div>`:''}${body}</div>`;
 }
 function viewHome(){
+  // Saves from before the qualifier opened early: open a waiting qualifier now, so your first match shows.
+  try{if(S.oqHold&&!S.oqHold.started&&S.oqHold.i===S.phase&&!fwOpen()&&!S.over&&!S.off){oqHoldStart();save()}}catch(e){console.error(e)}
   const T=S.teams[S.user];let main='';
   if(S.over){
     const ch=S.events.ch;const champ=S.teams[ch.place[0]];
@@ -4391,7 +4393,7 @@ function miniBracket(ev){const U=S.user,has=m=>{const a=m.res?m.ta:src(ev,m.a),b
   const left=F.length?`<div class="rnd">${F.every(m=>m.stage===F[0].stage)?head(F[0]):`<h4>Previous round<span></span></h4>`}<div class="rb"><div class="pr out ${F.length===2?'two':'one'}">${F.map(m=>`<div class="sl">${bmatch(ev,m)}</div>`).join('')}</div></div></div>`:'';
   return `<div class="mbk"><div class="brk">${left}<div class="rnd">${head(R)}<div class="rb"><div class="pr"><div class="sl">${bmatch(ev,R)}</div></div></div></div></div></div>`}
 function sideEvent(){
-  const ev=curEvents().find(e=>e.teams.includes(S.user))||curEvents()[0];if(!ev)return'';
+  const U0=S.teams[S.user];const ev=curEvents().find(e=>e.teams.includes(S.user))||(U0&&curEvents().find(e=>e.reg===U0.reg))||curEvents()[0];if(!ev)return'';
   let inner='';
   if(ev.groups){const g=ev.groups.find(g=>standing(ev,g).rows.some(r=>r.id===S.user))||ev.groups[0];inner=standTable(ev,g)}
   else inner=`${miniBracket(ev)}<p class="note" style="margin:6px 0 0">A slice of the bracket around your team. Open the Event tab for the full bracket.</p>`;
