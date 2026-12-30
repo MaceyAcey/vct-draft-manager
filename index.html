@@ -2782,18 +2782,23 @@ function rr2kMap(proj){const st=rr2kPool(proj);if(st.length<40)return null;
 // by at most 2 a year, so any drift is worked off over a few seasons without ever turning into long-term inflation. And a
 // player coming off a good season for his rating (at or above his expected rating) or a boom year is never moved down:
 // his growth stands, so a Demon1-style breakout shows in full. The very first pass on a save (soft=false) is a full one.
+let UNSG=.15;
 function leagueRerate(proj,soft){if(!S||!FAREADY)return;const M=rr2kMap(proj);if(!M)return;const k=1,cap=soft?4:99,y=SYEAR();
   const sh=e=>clamp((cvI(M,e)-e)*k,-cap,cap);
   const mv=(o,keep,flo,f)=>{const e=eovr(o);let d=keep?Math.max(0,sh(e)):sh(e);if(d<0&&f!=null)d*=f;if(flo!=null)d=Math.max(d,Math.min(0,flo));for(const [k] of ATTRS)if(Number.isFinite(o[k]))o[k]=clamp(Math.round((o[k]+d)*100)/100,1,99)};
   const pv=(v,keep)=>clamp(Math.round(v+(keep?Math.max(0,sh(v)):sh(v))),1,99);
-  for(const p of Object.values(S.players)){if(!p||p.ret)continue;const kp=soft&&p.gy===y,hd=soft&&!kp&&p.hy===y&&Number.isFinite(p.hod)?p.hod-dov(p)+.4:null;mv(p,kp,hd,soft&&p.age>=29&&p.team&&S.teams[p.team]?1-.45*cbl(S.teams[p.team],'pe'):null);if(Number.isFinite(p.pot))p.pot=pv(p.pot,kp);if(Number.isFinite(p.dp))p.dp=pv(p.dp,kp)}
+  // Unsigned players (the open qualifier pool and unsigned rookies) take only UNSG of a downward shift in the yearly passes.
+  // The downward shift takes back the growth tier 1 players got from playing, and the pool never had it; taking all of it
+  // from them too sank the whole pool 3 to 5 points a year (Belle, Dec 30: 38-rated mixes in 2032 qualifiers).
+  const usg=e=>{const d=sh(e);return soft&&d<0?d*UNSG:d};
+  for(const p of Object.values(S.players)){if(!p||p.ret)continue;const fr=soft&&!p.team&&!p.acad,kp=soft&&p.gy===y,hd=soft&&!kp&&p.hy===y&&Number.isFinite(p.hod)?p.hod-dov(p)+.4:null;mv(p,kp,hd,fr?UNSG:soft&&p.age>=29&&p.team&&S.teams[p.team]?1-.45*cbl(S.teams[p.team],'pe'):null);if(Number.isFinite(p.pot))p.pot=pv(p.pot,kp);if(Number.isFinite(p.dp))p.dp=pv(p.dp,kp)}
   S.fad=S.fad||{};S.fpd=S.fpd||{};
   for(const f of FA){const p=S.players[faId(f.vid)];
-    if(f.rk){const x=(S.rookies||[]).find(z=>z.vid===f.vid);if(!p){const d=sh(eovr(f));for(const [k] of ATTRS)if(f[k]!=null){f[k]=clamp(Math.round((f[k]+d)*100)/100,1,99);if(x&&x[k]!=null)x[k]=f[k]}}
-      if(x&&Number.isFinite(x.rkP)){x.rkP=pv(x.rkP);f.rkP=x.rkP;if(f._m)f._m.pot=x.rkP}f.ovr=ovr(f);continue}
+    if(f.rk){const x=(S.rookies||[]).find(z=>z.vid===f.vid);if(!p){const d=usg(eovr(f));for(const [k] of ATTRS)if(f[k]!=null){f[k]=clamp(Math.round((f[k]+d)*100)/100,1,99);if(x&&x[k]!=null)x[k]=f[k]}}
+      if(x&&Number.isFinite(x.rkP)){x.rkP=p?pv(x.rkP):clamp(Math.round(x.rkP+usg(x.rkP)),1,99);f.rkP=x.rkP;if(f._m)f._m.pot=x.rkP}f.ovr=ovr(f);continue}
     const b=f._b0||f;if(p){const ks=ATTRS.map(([k])=>k).filter(k=>p[k]!=null&&b[k]!=null);if(ks.length)S.fad[f.vid]=Math.round(ks.reduce((x,k)=>x+p[k]-b[k],0)/ks.length*100)/100}
-    else S.fad[f.vid]=Math.round(((S.fad[f.vid]||0)+sh(eovr(f)))*100)/100;
-    const pt=faMeta(f).pot;if(Number.isFinite(pt))S.fpd[f.vid]=Math.round(((S.fpd[f.vid]||0)+sh(pt))*100)/100}
+    else S.fad[f.vid]=Math.round(((S.fad[f.vid]||0)+usg(eovr(f)))*100)/100;
+    const pt=faMeta(f).pot;if(Number.isFinite(pt))S.fpd[f.vid]=Math.round(((S.fpd[f.vid]||0)+(p?sh(pt):usg(pt)))*100)/100}
   faApplyDev(S);
   // Salaries and development already read the new scale (cvv 3, parRt); re-anchor the development centre and the potential curve.
   S.cvv=3;S.rr2k=(S.rr2k||0)+1;S.t2kv=T2KV;const ps=PTV().flatMap(T=>T.players.map(id=>S.players[id])).filter(Boolean);
