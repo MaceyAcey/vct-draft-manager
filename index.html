@@ -2236,10 +2236,11 @@ function regEvent(i,r,q){const P=PH[i];let ts=regionTeams(r);
   const f=(P.f==='tri12'||P.f==='cup12')&&ids.length!==12?(P.k==='kick'?'de8':'cup'):P.f;
   const nev=newEvent(P.k+'_'+r,`${P.n} · ${REG[r]}`,f,LOC[P.k][r],r,ids.slice(0,f==='de8'||f==='cup'?8:12));if(f==='tri12'||f==='cup12')nev.oq=SYEAR()+':'+P.k;return nev}
 // The held qualifier starts on the first match day, once free agency has closed, so you play it with the roster you built.
-function oqHoldStart(){const H=S.oqHold;if(!H||H.started||H.i!==S.phase||fwOpen())return;H.started=true;let q=null;try{q=oqRun(H.reg,H.k)}catch(e){console.error(e);q=[]}if(q)oqHoldEnd(q)}
+function oqHoldStart(early){const H=S.oqHold;if(!H||H.started||H.i!==S.phase||(fwOpen()&&!early))return;H.started=true;let q=null;try{q=oqRun(H.reg,H.k)}catch(e){console.error(e);q=[]}if(q)oqHoldEnd(q)}
 function oqHoldEnd(q){const H=S.oqHold;S.oqHold=null;regEvent(H.i,H.reg,q)}
 function oqLiveDone(ev){ev.done=true;S.order=S.order.filter(x=>x!==ev.id);let q=[];try{q=oqResume()}catch(e){console.error(e);q=[]}if(q)oqHoldEnd(q)}
-function startPhase(i){rzAll();chalSweep();if(i===0||i===2||i===4)try{rollMomentum()}catch(e){}
+function startPhase(i){startPhase0(i);try{if(S.oqHold&&!fwOpen())oqHoldStart()}catch(e){console.error(e)}}
+function startPhase0(i){rzAll();chalSweep();if(i===0||i===2||i===4)try{rollMomentum()}catch(e){}
   S.phase=i;try{applyLocs()}catch(e){}const P=PH[i];try{progSnap(PGL[i]+" '"+String(SYEAR()).slice(2))}catch(e){}
   if(P.kind==='reg'){
     for(const r of RK){
@@ -2401,9 +2402,11 @@ function viewHistory(){backfillHist();const H=S.hist.slice();
 const ordinal=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
 function phaseDone(){return curEvents().every(e=>e.done)}
 function advanceDay(){chalSweep();
-  if(fwOpen())finishFW();aiFillShort();let userPlayed=false;lockBudgets();try{oqHoldStart()}catch(e){console.error(e)}
+  if(fwOpen())finishFW();aiFillShort();let userPlayed=false;lockBudgets();let fresh=null;try{const H=S.oqHold;if(H&&!H.started){oqHoldStart();fresh=new Set(S.order)}}catch(e){console.error(e)}
   for(const ev of curEvents()){
     if(ev.done)continue;
+    // A qualifier that just opened waits a day, so you see your first match before it's played.
+    if(fresh&&ev.live&&fresh.has(ev.id)&&ev.day===0&&!Object.values(ev.m).some(m=>m.res))continue;
     ev.day++;
     let rd=ready(ev);
     while(!rd.length&&!ev.done){ev.day++;rd=ready(ev);if(ev.day>99)break}
@@ -3503,7 +3506,7 @@ function resolveWeek(){if(!fwOpen())return;const F=S.fw;F.off=F.off||{};F.st=F.s
   if(!last){const hit=new Set(keys.map(x=>x[0]));for(const c of fwCands())if(!hit.has(c.key)&&!F.st[c.key])F.am[c.key]=Math.max(.7,fwAm(c.key)*.9)}
   F.log.push({wk:F.wk,items});F.bids={};F.ai=null;F.wk++;if(F.wk>F.n)closeFW()}
 // When the window closes, AI teams still short of 5 sign the best player they can afford, and budgets lock for the season.
-function closeFW(){FILLOK=EV2();try{closeFW0()}finally{FILLOK=false}}
+function closeFW(){FILLOK=EV2();try{closeFW0()}finally{FILLOK=false}try{oqHoldStart(true)}catch(e){console.error(e)}}
 function closeFW0(){const F=S.fw;if(!F||F.done)return;F.done=true;F.rc=1;F.bids={};aiFillShort();
   for(const T of PTV()){if(isHuman(T.id)){if(MODE!=='solo')while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id);continue}let g=0;
     while(T.players.length<5&&g++<8){const room=FILLOK?Math.max(capRoom(T),MINSAL):capRoom(T);
@@ -4272,7 +4275,9 @@ function viewHome(){
     ${nxt?`<p class="note">Next up: ${esc(nxt.n)}, ${esc(nxt.when)}. ${esc(nxt.info)}</p>`:''}${MODE==='league'&&!ADMIN?`<p class="note">Waiting for the commissioner to start the next event.</p>`:`<div class="actions"><button class="pri" data-act="next">${nxt?'Go to '+esc(nxt.n):'Finish the season'}</button></div>`}</div>`;
   }else{
     const nm=nextUserMatch();
-    if(!nm){
+    if(!nm&&S.oqHold&&S.oqHold.i===S.phase&&!S.oqHold.started){
+      main=`<div class="panel"><h3>Open qualifier</h3><p>${esc(T.name)}'s open qualifier for ${esc(PH[S.phase].n)} starts on the next match day, with the roster you have then.</p>${acts('Play next match day','Skip to the end')}</div>`;
+    }else if(!nm){
       main=`<div class="banner">${esc(T.name)} did not qualify for ${esc(PH[S.phase].n)}. Watch the event or skip ahead.</div>
       <div class="panel"><h3>${esc(PH[S.phase].n)} · ${esc(PH[S.phase].where||'')}</h3><p class="note">${esc(PH[S.phase].info)}</p>${acts('Play next match day','Skip to the end')}</div>`;
     }else if(!nm.m){
