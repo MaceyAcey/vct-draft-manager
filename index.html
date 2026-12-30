@@ -2236,8 +2236,15 @@ function regEvent(i,r,q){const P=PH[i];let ts=regionTeams(r);
   const f=(P.f==='tri12'||P.f==='cup12')&&ids.length!==12?(P.k==='kick'?'de8':'cup'):P.f;
   const nev=newEvent(P.k+'_'+r,`${P.n} · ${REG[r]}`,f,LOC[P.k][r],r,ids.slice(0,f==='de8'||f==='cup'?8:12));if(f==='tri12'||f==='cup12')nev.oq=SYEAR()+':'+P.k;return nev}
 // The held qualifier starts on the first match day, once free agency has closed, so you play it with the roster you built.
-function oqHoldStart(early){const H=S.oqHold;if(!H||H.started||H.i!==S.phase||(fwOpen()&&!early))return;H.started=true;let q=null;try{q=oqRun(H.reg,H.k)}catch(e){console.error(e);q=[]}if(q)oqHoldEnd(q)}
+function oqHoldStart(early){const H=S.oqHold;if(!FAREADY||!FA.length)return;if(!H||H.started||H.i!==S.phase||(fwOpen()&&!early))return;H.started=true;let q=null;try{q=oqRun(H.reg,H.k)}catch(e){console.error(e);q=[]}if(q)oqHoldEnd(q)}
 function oqHoldEnd(q){const H=S.oqHold;S.oqHold=null;regEvent(H.i,H.reg,q)}
+// Repair (Belle, Dec 30): a qualifier opened before the free agent list loaded filled its teams with trialists. Before its
+// first match, those teams sign real free agents from their path instead, and mixes take their best player's name.
+function oqRefill(ev){if(Object.values(ev.m).some(m=>m.res))return false;let ch=false;const k=ev.id.split('_').pop(),used=new Set(Object.values(S.teams).filter(T=>T.players.length).map(T=>T.name.toLowerCase()));
+  for(const id of ev.teams){const T=S.teams[id];if(!T||!T.chal||isHuman(id))continue;const tr=T.players.filter(x=>S.players[x]&&S.players[x].trial);if(!tr.length)continue;ch=true;
+    for(const x of tr){T.players=T.players.filter(y=>y!==x);T.starters=T.starters.filter(y=>y!==x);delete S.players[x]}chalFill(T,T.chal.p||k,Math.random);T.starters=T.players.slice(0,5);
+    if(!T.chal.org&&/^(Team Mix|Mix|No Org Yet)/.test(T.name)){const b=T.players.map(q=>S.players[q]).filter(q=>q&&!q.trial).sort((x,y)=>ovr(y)-ovr(x))[0];if(b){used.delete(T.name.toLowerCase());let nm=MIXN[Math.floor(Math.random()*MIXN.length)].replace('{c}',b.name);if(used.has(nm.toLowerCase()))nm='Team '+b.name;for(let i=2;used.has(nm.toLowerCase());i++)nm='Team '+b.name+' '+i;T.name=nm.slice(0,32);T.short=chalTag([nm,b.name.slice(0,4)]);used.add(nm.toLowerCase())}}}
+  return ch}
 function oqLiveDone(ev){ev.done=true;S.order=S.order.filter(x=>x!==ev.id);let q=[];try{q=oqResume()}catch(e){console.error(e);q=[]}if(q)oqHoldEnd(q)}
 function startPhase(i){startPhase0(i);try{if(S.oqHold&&!fwOpen())oqHoldStart()}catch(e){console.error(e)}}
 function startPhase0(i){rzAll();chalSweep();if(i===0||i===2||i===4)try{rollMomentum()}catch(e){}
@@ -4265,7 +4272,7 @@ function viewOffseason(){
 }
 function viewHome(){
   // Saves from before the qualifier opened early: open a waiting qualifier now, so your first match shows.
-  try{if(S.oqHold&&!S.oqHold.started&&S.oqHold.i===S.phase&&!fwOpen()&&!S.over&&!S.off){oqHoldStart();save()}}catch(e){console.error(e)}
+  try{if(FAREADY&&FA.length){if(S.oqHold&&!S.oqHold.started&&S.oqHold.i===S.phase&&!fwOpen()&&!S.over&&!S.off){oqHoldStart();save()}for(const ev of curEvents())if(ev.live&&oqRefill(ev))save()}}catch(e){console.error(e)}
   const T=S.teams[S.user];let main='';
   if(S.over){
     const ch=S.events.ch;const champ=S.teams[ch.place[0]];
