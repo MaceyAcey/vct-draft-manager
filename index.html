@@ -3540,7 +3540,20 @@ function offStep(n){if(!S.off)return;offMig();if(n>=5&&S.off.step<5){userCoachLe
 // The market clears before a season starts (Belle, Dec 23): a 78+ pro still unsigned once free agency is over (an asking
 // price nobody could fit, a war that ran out of weeks, or a late release) signs with the AI team he helps most. He takes
 // whatever pay fits under the cap (he'd rather play than sit), and the team may cut its weakest unlocked player (3+ OVR worse) to make room.
-function lateSign(){let n=0;for(const p of proFAs().sort((a,b)=>dov(b)-dov(a))){if(dov(p)<78)break;const o=ovr(p),sal0=salFor(eovr(p));let best=null;
+// Star backstop (Belle, Dec 29, v2): an 85+ player still unsigned once free agency is over drops his bonus demand and takes a
+// 1-year deal at his salary from the tier 1 team he helps most that can fit him, cutting its weakest unlocked player if it
+// must. If he helps nobody, the team with the most money takes him. So a star never sits out a season.
+function starBackstop(){if(!EV2())return 0;let n=0;
+  for(const p of proFAs().filter(p=>dov(p)>=85).sort((a,b)=>dov(b)-dov(a))){const sal=conSal(eovr(p),1);let best=null;
+    for(const T of PTV()){if(isHuman(T.id))continue;const imp=isImport(p,T);if(imp&&importsOf(T)>=MAXIMP)continue;const core=coreOf(T);
+      const full=T.players.length>=5,drop=full||capRoom(T)<sal?cutFor(T):null;if((full||capRoom(T)<sal)&&!drop)continue;
+      const room=capRoom(T)+(drop?((S.players[drop.id].con||{}).sal||0):0);if(room<sal)continue;
+      const g=coreBest((drop?core.filter(x=>x.id!==drop.id):core).concat({o:ovr(p)-(imp?2:0),r:p.role,ag:p.ag})).v-coreBest(core).v;
+      const v=(g>0?g*1e6:0)+moneyRoom(T);if(!best||v>best.v)best={T,drop,v}}
+    if(!best)continue;if(best.drop){const w=S.players[best.drop.id];releaseAny(best.T.id,w.id);logMove(best.T.id,'rel',w.name,null,null,w.id)}
+    if(signCand(best.T.id,{key:'p:'+p.id,o:ovr(p),r:p.role,ag:p.ag,pid:p.id},sal,1)){best.T.starters=bestFive(best.T);n++}}
+  return n}
+function lateSign(){let n=0;try{n+=starBackstop()}catch(e){console.error(e)}for(const p of proFAs().sort((a,b)=>dov(b)-dov(a))){if(dov(p)<78)break;const o=ovr(p),sal0=salFor(eovr(p));let best=null;
   for(const T of PTV().concat(MODE==='solo'?T2B():[])){if(isHuman(T.id))continue;if(T.chal&&T.players.length>=6&&!t2Rich(T))continue;const imp=isImport(p,T);if(imp&&importsOf(T)>=MAXIMP)continue;
     const core=coreOf(T),base=coreBest(core).v;let room=capRoom(T),drop=T.players.length>=ROSTERMAX||room<sal0*.6?cutFor(T):null;
     if((T.players.length>=ROSTERMAX||room<sal0*.6)&&!drop)continue;if(drop&&o-(imp?2:0)-drop.o<3)continue;if(drop)room+=((S.players[drop.id].con||{}).sal||0);
