@@ -1063,19 +1063,29 @@ function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr
   // Your org's qualifier is still to be played: the rest waits until it finishes (oqResume).
   if(live){S.oqHold.pend={res,q,ru,fw,force,ruf,splitK};return null}
   return oqTail(reg,splitK,key,r,res,q,ru,fw,force,ruf)}
-function oqResume(){const H=S.oqHold;if(!H||!H.pend)return null;const {res,q,ru,fw,force,ruf,splitK}=H.pend,reg=H.reg,key=H.key;const x=res.find(z=>z.live),ev=S.events[x.ev];
-  Object.assign(x,oqPathEnd(ev,x.k,x.n,x.teams,x.slots));const isFw=x.fw;delete x.live;delete x.slots;delete x.fw;if(isFw)fw.push(...x.q);else q.push(...x.q);if(x.ru)ru.push(x.ru);
-  delete H.pend;return oqTail(reg,splitK,key,seeded('oqt'+key+reg+S.seed),res,q,ru,fw,force,ruf)}
-function oqTail(reg,splitK,key,r,res,q,ru,fw,force,ruf){
+function oqResume(){const H=S.oqHold;if(!H||!H.pend)return null;const P=H.pend,{res,q,ru,fw,force,ruf,splitK}=P,reg=H.reg,key=H.key;delete H.pend;const r=seeded('oqt'+key+reg+S.seed+(P.stage??'p'));
+  if(P.stage==null){const x=res.find(z=>z.live),ev=S.events[x.ev];
+    Object.assign(x,oqPathEnd(ev,x.k,x.n,x.teams,x.slots));const isFw=x.fw;delete x.live;delete x.slots;delete x.fw;if(isFw)fw.push(...x.q);else q.push(...x.q);if(x.ru)ru.push(x.ru);
+    return oqTail(reg,splitK,key,r,res,q,ru,fw,force,ruf,0)}
+  const ev=S.events[P.liveEv];if(P.stage===0)oqLatEnd(ev,OQP[reg].find(x=>x[0]==='LATAM'),P);else oqLcqEnd(ev,OQP[reg].find(x=>x[0]==='LCQ'),P);
+  return oqTail(reg,splitK,key,r,res,q,ru,fw,force,ruf,P.stage+1)}
+// The LATAM final and the Last Chance are live too when your org is in them (Belle, Dec 29): the finish pauses at that
+// step (stage 0 = LATAM final, 1 = Last Chance, 2 = the rest) and oqResume picks it up once the event is played.
+function oqLiveEv(ev,reg,key,st,args){const H=S.oqHold;if(!H||H.key!==key||H.reg!==reg||!ev.teams.includes(S.user))return false;
+  ev.done=false;ev.day=0;ev.ph=S.phase;ev.live=1;for(const k of ev.ord){const m=ev.m[k];m.res=null}S.order.push(ev.id);H.pend={...args,stage:st,liveEv:ev.id};return true}
+function oqTail(reg,splitK,key,r,res,q,ru,fw,force,ruf,stage=0){const args={res,q,ru,fw,force,ruf,splitK};
   // LATAM: the North and South winners meet in a Bo5 final; the winner qualifies, the loser goes to the Last Chance.
   const lf=OQP[reg].find(P=>P[0]==='LATAM');
-  if(lf&&fw.length===2){const ev=oqEvent(key,reg,'LATAM',lf[1],'fin',fw),pri={};for(const id of force.LATAM||[])pri[id]=2;oqPlayEv(ev,pri,r);const g=ev.m.gf.res;res.push({k:'LATAM',n:lf[1],ev:ev.id,teams:fw,games:oqGames(ev),q:[g.w],ru:g.l});q.push(g.w);ru.push(g.l)}
+  if(stage<=0&&lf&&fw.length===2){const ev=oqEvent(key,reg,'LATAM',lf[1],'fin',fw),pri={};if(oqLiveEv(ev,reg,key,0,args))return null;for(const id of force.LATAM||[])pri[id]=2;oqPlayEv(ev,pri,r);oqLatEnd(ev,lf,args)}
   // Last Chance: each qualifier's runner-up (three teams) plays a Bo3 round robin, then the top two play a Bo5 final.
   const lcq=OQP[reg].find(P=>P[0]==='LCQ');
-  if(lcq){const F=force.LCQ||[];let L=[...new Set([...F,...ru])].slice(0,3);
-    if(L.length===3){const ev=oqEvent(key,reg,'LCQ',lcq[1],'lcq3',L),pri={};for(const id of F)pri[id]=2;oqPlayEv(ev,pri,r);const g=ev.m.gf.res;if(g){res.push({k:'LCQ',n:lcq[1],ev:ev.id,teams:L,games:oqGames(ev),q:[g.w]});q.push(g.w)}}
-    else if(L.length===2){const ev=oqEvent(key,reg,'LCQ',lcq[1],'fin',L),pri={};for(const id of F)pri[id]=2;oqPlayEv(ev,pri,r);const g=ev.m.gf.res;res.push({k:'LCQ',n:lcq[1],ev:ev.id,teams:L,games:oqGames(ev),q:[g.w]});q.push(g.w)}
+  if(stage<=1&&lcq){const F=force.LCQ||[];let L=[...new Set([...F,...ru])].slice(0,3);
+    if(L.length===3||L.length===2){const ev=oqEvent(key,reg,'LCQ',lcq[1],L.length===3?'lcq3':'fin',L),pri={};if(oqLiveEv(ev,reg,key,1,args))return null;for(const id of F)pri[id]=2;oqPlayEv(ev,pri,r);oqLcqEnd(ev,lcq,args)}
     else if(L.length===1){res.push({k:'LCQ',n:lcq[1],teams:L,games:[],q:[L[0]]});q.push(L[0])}}
+  return oqTail2(reg,splitK,key,r,res,q,ru,fw,force,ruf)}
+function oqLatEnd(ev,lf,a){const g=ev.m.gf.res;a.res.push({k:'LATAM',n:lf[1],ev:ev.id,teams:ev.teams,games:oqGames(ev),q:[g.w],ru:g.l});a.q.push(g.w);a.ru.push(g.l)}
+function oqLcqEnd(ev,lcq,a){const g=ev.m.gf.res;if(g){a.res.push({k:'LCQ',n:lcq[1],ev:ev.id,teams:ev.teams,games:oqGames(ev),q:[g.w]});a.q.push(g.w)}}
+function oqTail2(reg,splitK,key,r,res,q,ru,fw,force,ruf){
   for(const T of CHV(reg))delete T.chal.fz;
   // Unsigned mixes that qualify always get picked up by a new salaried org from the pool before the event.
   for(const T of CHV(reg))if(T.chal.org)for(const pid of T.players){const p=S.players[pid];if(p&&!p.trial&&!(p.con&&p.con.sal))p.con={sal:chalSal(p),yrs:1}}
@@ -2228,7 +2238,7 @@ function regEvent(i,r,q){const P=PH[i];let ts=regionTeams(r);
 // The held qualifier starts on the first match day, once free agency has closed, so you play it with the roster you built.
 function oqHoldStart(){const H=S.oqHold;if(!H||H.started||H.i!==S.phase||fwOpen())return;H.started=true;let q=null;try{q=oqRun(H.reg,H.k)}catch(e){console.error(e);q=[]}if(q)oqHoldEnd(q)}
 function oqHoldEnd(q){const H=S.oqHold;S.oqHold=null;regEvent(H.i,H.reg,q)}
-function oqLiveDone(ev){ev.done=true;S.order=S.order.filter(x=>x!==ev.id);let q=[];try{q=oqResume()||[]}catch(e){console.error(e)}oqHoldEnd(q)}
+function oqLiveDone(ev){ev.done=true;S.order=S.order.filter(x=>x!==ev.id);let q=[];try{q=oqResume()}catch(e){console.error(e);q=[]}if(q)oqHoldEnd(q)}
 function startPhase(i){rzAll();chalSweep();if(i===0||i===2||i===4)try{rollMomentum()}catch(e){}
   S.phase=i;try{applyLocs()}catch(e){}const P=PH[i];try{progSnap(PGL[i]+" '"+String(SYEAR()).slice(2))}catch(e){}
   if(P.kind==='reg'){
@@ -3505,7 +3515,7 @@ function closeFW0(){const F=S.fw;if(!F||F.done)return;F.done=true;F.rc=1;F.bids=
 // always takes the step up. Each AI team makes at most one a call, only for a real upgrade (3+ to its top 5), and only with
 // the money for both the fee and the salary. Runs when free agency closes and after every event.
 function aiBuyouts(){if(!S||MODE!=='solo')return 0;let n=0;const pool=[];
-  for(const C of T2B()){if(chalLock(C))continue;for(const id of C.players){const p=S.players[id];if(p&&!p.trial&&!p.ret&&!isLocked(p))pool.push([p,C])}}
+  for(const C of T2B()){if(chalLock(C)||isHuman(C.id))continue;for(const id of C.players){const p=S.players[id];if(p&&!p.trial&&!p.ret&&!isLocked(p))pool.push([p,C])}}
   if(!pool.length)return 0;
   for(const T of PTV().filter(t=>!isHuman(t.id)).sort(()=>Math.random()-.5)){if(T.players.length<5)continue;const core=coreOf(T),base=coreBest(core).v;let best=null;
     const drop=T.players.length>=ROSTERMAX?cutFor(T):null,dsal=drop&&!S.locked?((S.players[drop.id].con||{}).sal||0):0;
