@@ -638,7 +638,7 @@ button.pcard:hover:not(:disabled){filter:brightness(1.06)}
 .pcard .ros i{font-style:normal;opacity:.75}
 .tags{display:flex;gap:6px;flex-wrap:wrap}
 .tag{display:inline-flex;align-items:center;gap:6px;font:600 12px Inter,sans-serif;padding:4px 10px;border-radius:99px;background:rgba(20,16,40,.3);color:#fff;text-shadow:none}
-.tag.c::before,.tag.r::before,.tag.i::before{content:"";width:7px;height:7px;border-radius:50%;background:#7fe3b0}.tag.r::before{background:#ffd45a}.tag.i::before{background:#ff98a6}
+.tag.t2::before{content:"";width:7px;height:7px;border-radius:50%;background:#7fc8ff}.tag.c::before,.tag.r::before,.tag.i::before{content:"";width:7px;height:7px;border-radius:50%;background:#7fe3b0}.tag.r::before{background:#ffd45a}.tag.i::before{background:#ff98a6}
 .pcard button{min-height:36px;padding:4px 12px;font-size:13px;background:rgba(20,16,40,.32);border-color:transparent;color:#fff;text-shadow:none}
 .pcard button.pri{background:#fff;color:#141826}
 .pcard.hero{padding:24px;margin-bottom:18px;border-radius:22px}
@@ -3884,9 +3884,9 @@ function pickChal(){const L=chalOrgs();if(!L.length)return '<div class="panel"><
   const pn=(r,k)=>((OQP[r]||[]).find(x=>x[0]===k)||[k,k])[1];
   return `<p class="note" style="margin:0 0 12px">Start as a tier 2 org: ${money(400000)} in the bank, no stipend, and your org plays the open qualifiers for a spot at Kickoff and the Cups. Free agents prefer tier 1 offers, and you only get an import slot once you have qualified for 3 events. Orgs start with their linked roster, minus anyone a partner team already signed, or empty.</p>
   <div class="tgrid pickg">${L.map(({r,o})=>{const vs=(Array.isArray(o[6])?o[6]:[]).map(v=>FAMAP.get(String(v))).filter(Boolean),os=vs.map(f=>dovN(f.ovr)).filter(x=>x>0),av=os.length?Math.round(os.reduce((a,b)=>a+b,0)/os.length):null;
-    return `<button class="pcard" data-pick="ch|${r}|${esc(o[0])}" style="--tc:${esc(o[2]||'#2340d8')}"><span class="ph"><span class="lgw"><span class="aclg">${acLogo(o)}</span></span><span><span class="nm fit" style="--nlmax:${Math.max(15,[...o[0]].length)}">${esc(o[0])}</span><span class="code">${esc(chalTag(o))}</span><span class="reg">${REG[r]} · ${esc(pn(r,o[3]==='LATAM'?'LATAM':o[3]))}</span></span><span class="tovr"><small>OVR</small><b>${av||'–'}</b></span></span>
-    <span class="ros">${vs.length?rosLine(vs.slice(0,5).map(f=>f.name)):'<em>No linked roster: you sign everyone</em>'}${vs.length&&vs.length<5?` <i>·</i> <em>${5-vs.length} open</em>`:''}</span>
-    <span class="tags"><span class="tag">Tier 2</span></span></button>`}).join('')}</div>`}
+    return `<button class="pcard" data-pick="ch|${r}|${esc(o[0])}" style="--tc:${esc(o[2]||'#2340d8')}"><span class="ph"><span class="lgw"><span class="logo lg">${acLogo(o)}</span></span><span><span class="nm fit" style="--nlmax:${Math.max(15,[...o[0]].length)}">${esc(o[0])}</span><span class="code">${esc(chalTag(o))}</span><span class="reg">${REG[r]}</span></span><span class="tovr"><small>OVR</small><b>${av||'–'}</b></span></span>
+    <span class="ros">${vs.length?rosLine(vs.slice(0,5).map(f=>f.name)):'<em>No linked roster: you sign everyone</em>'}${vs.length>5?` <i>+${vs.length-5}</i>`:''}${vs.length&&vs.length<5?` <i>·</i> <em>${5-vs.length} open</em>`:''}</span>
+    <span class="tags"><span class="tag t2">Tier 2</span><span class="tag">${STYLE[['fast','adapt','retake'][hash(chalSlug(o[0]))%3]]}</span></span></button>`}).join('')}</div>`}
 function renderPick(){
   const ts=TEAMS.filter(t=>pickReg==='all'||t[3]===pickReg).sort((a,b)=>RK.indexOf(a[3])-RK.indexOf(b[3]));
   const side=`${BRAND('Season 2027')}<nav class="navs"><h4>Play</h4>${NB('','Solo career','solo',true,'noop')}${SAVES.length?NB('','Your saves','plus',false,'saves'):''}${NB('','Shared league','league',false,'league')}</nav>
