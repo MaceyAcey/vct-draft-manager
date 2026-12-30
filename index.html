@@ -4263,6 +4263,11 @@ function viewPlayerProf(pid){
 }
 // A released pro's stats in the free agent list: this season's games if he has any, else his latest season in the game,
 // else his real 2026 VCT stats, else his qualifier stats.
+// Latest stats a player has in this save: this season (tier 1, then qualifiers), else his most recent past season.
+function saveStats(p){const pk=(st,src)=>{const r=pstat({...p,st});return{m:r.m,rt:r.rt,acs:r.acs,kd:r.kd,src}};
+  if(p.st&&p.st.m)return pk(p.st,'This season');if(p.qs&&p.qs.m)return pk(p.qs,'Open qualifiers this season');
+  const L=[...(p.car||[]).map(c=>({...c,q:0})),...(p.qcar||[]).map(c=>({...c,q:1}))].filter(c=>c.st&&c.st.m).sort((a,b)=>a.y-b.y||b.q-a.q);const c=L[L.length-1];
+  return c?pk(c.st,SLBL(c.y)+(c.q?' qualifiers':'')):null}
 function proStats(p){const pk=(st,src)=>{const r=pstat({...p,st});return{m:r.m,rt:r.rt,acs:r.acs,kd:r.kd,src}};
   if(p.st&&p.st.m)return pk(p.st,'This season');if(p.qs&&p.qs.m)return pk(p.qs,'Open qualifiers');const c=(p.car||[]).filter(c=>c.st&&c.st.m).slice(-1)[0];if(c)return pk(c.st,SLBL(c.y));
   if(p.vct)return{m:p.vct.maps||0,rt:p.vct.rt??null,acs:p.vct.acs??null,kd:p.vct.kd??0,src:'VCT 2026'};
@@ -4671,6 +4676,8 @@ function viewFA(){
   const q=FAV.q.trim().toLowerCase();
   let list=FA.filter(f=>!((S.players[faId(f.vid)]||{}).t1&&!faTeam(f.vid)||faTeam(f.vid)==='pro')&&(FAV.reg==='all'||homeOf(f)===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q)));
   list=list.filter(f=>!faTeam(f.vid));
+  // A free agent who has played in this save shows his latest stats from the save (Belle, Dec 29), not his real-life pool stats.
+  list=list.map(f=>{const p=S.players[faId(f.vid)];const x=p&&!p.trial?saveStats(p):null;return x?Object.assign(Object.create(f),{maps:x.m,rt:x.rt,acs:x.acs,kd:x.kd,src:x.src}):f});
   // Released pros sit in the same list as everyone else.
   const proE=proFAs().map(p=>{const lt=p.lastTeam&&S.teams[p.lastTeam],sx=proStats(p);return{pro:p.id,rz:resOf(p),vid:'pro-'+p.id,name:p.name,flag:p.flag,tag:lt?lt.short:'',reg:p.lastReg||(lt?lt.reg:p.from)||T.reg,role:p.role,ag:(p.ag||[]).slice(0,3),maps:sx.m,rt:sx.rt,acs:sx.acs,kd:sx.kd,src:sx.src,ovr:ovr(p),...Object.fromEntries(ATTRS.map(([k])=>[k,p[k]]))}});
   list=list.concat(proE.filter(f=>(FAV.reg==='all'||homeOf(f)===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q))));
