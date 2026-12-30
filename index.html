@@ -1966,7 +1966,9 @@ const idbDo=(mode,fn)=>idb().then(db=>new Promise((ok,no)=>{const t=db.transacti
 const slotPut=(id,str)=>idbDo('readwrite',st=>st.put(str,id)).then(()=>{svWarn(SVSTALE?'':null)}).catch(()=>{try{localStorage.setItem(KEY+':'+id,str)}catch(e){svWarn('Your game could not be saved. Browser storage is full or blocked (private windows can block it). Free some space or use a normal window before you close this tab.')}});
 const slotGet=id=>idbDo('readonly',st=>st.get(id)).then(v=>v??localStorage.getItem(KEY+':'+id)).catch(()=>localStorage.getItem(KEY+':'+id));
 const slotDel=id=>{try{localStorage.removeItem(KEY+':'+id)}catch(e){}return idbDo('readwrite',st=>st.delete(id)).catch(()=>{})};
-const svMeta=()=>({team:S.user,tn:(S.teams[S.user]&&S.teams[S.user].chal)?S.teams[S.user].name:undefined,season:SYEAR(),stage:S.off?'Offseason':S.over?'Season over':phLbl(),t:Date.now()});
+const svMeta=()=>{const U=S.teams[S.user],c=!!(U&&U.chal);return{team:S.user,tn:c?U.name:undefined,
+  // A tier 2 org's logo and colour go in the save list too, since the list can't look the team up without loading the save.
+  ...(c?{lg:logoSrc(S.user),lgk:dk(S.user),tc:U.chal.col||tglow(S.user)}:{}),season:SYEAR(),stage:S.off?'Offseason':S.over?'Season over':phLbl(),t:Date.now()}};
 function svWriteIdx(){try{localStorage.setItem(SVIDX,JSON.stringify(SAVES));if(CUR)localStorage.setItem(SVCUR,CUR);else localStorage.removeItem(SVCUR)}catch(e){}}
 let svT=null;
 function slotSync(now){if(MODE!=='solo'||!S||!S.user||!S.teams[S.user]||SVBLOCK||SVSTALE)return Promise.resolve();
@@ -1986,7 +1988,7 @@ function renderSaves(){
   const L=SAVES.slice().sort((a,b)=>(b.t||0)-(a.t||0));
   const when=t=>{if(!t)return '';const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
   const card=x=>{const T=TEAMS.find(t=>t[0]===x.team);const nm=T?T[1]:x.tn||x.team;const on=x.id===CUR;
-    return `<div class="svc${on?' on':''}" style="--tc:${tglow(x.team)}"><div class="svt">${T?chip({id:T[0],short:T[2]},'lg'):''}<div><b>${esc(nm)}</b><small>Save ${x.n||''}${on?' · playing now':''}</small></div></div>
+    return `<div class="svc${on?' on':''}" style="--tc:${esc(x.tc||tglow(x.team))}"><div class="svt">${T?chip({id:T[0],short:T[2]},'lg'):x.lg?`<span class="logo lg"><img class="${esc(x.lgk||'')}" src="${esc(x.lg)}" alt="" loading="lazy"></span>`:''}<div><b>${esc(nm)}</b><small>Save ${x.n||''}${on?' · playing now':''}</small></div></div>
     <div class="svm"><span>${x.season||2027} · ${esc(x.stage||'')}</span><small>Last played ${esc(when(x.t))}</small></div>
     <div class="svb">${SVDEL===x.id?`<span class="note">Delete this save for good?</span><button class="pri" data-svdelok="${x.id}">Delete</button><button data-act="svdelno">Keep</button>`:
       `<button class="pri" data-svload="${x.id}">${on?'Continue':'Load'}</button><button data-svdel="${x.id}">Delete</button>`}</div></div>`};
