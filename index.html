@@ -3289,7 +3289,7 @@ const keepW=(T,p,b5)=>!!p&&((b5||new Set(bestFive(T))).has(p.id)&&(!EV2()||dov(p
 // roster (cutting its weakest), values upgrades higher and adds bigger signing bonuses. 0 at 1M, 1 at 2M, at most 1.5.
 const t2Rich=T=>T&&T.chal&&EV2()?clamp((budget(T)-1e6)/1e6,0,1.5):0;
 function aiBids(){const pool=fwCands();const out=[],cnt={};const F=S.fw||{};
-  for(const T of PTV().concat(MODE==='solo'?T2B():[]).sort(()=>Math.random()-.5)){if(isHuman(T.id))continue;const tr=t2Rich(T);if(T.chal&&T.players.length>=6&&!tr)continue;const rk=T.chal?1:regRank(T),core=coreOf(T),base=coreBest(core).v;
+  for(const T of PTV().concat(MODE==='solo'?T2B():[]).sort(()=>Math.random()-.5)){if(isHuman(T.id))continue;if(!T.chal&&firstPre()&&T.players.length>=5)continue;const tr=t2Rich(T);if(T.chal&&T.players.length>=6&&!tr)continue;const rk=T.chal?1:regRank(T),core=coreOf(T),base=coreBest(core).v;
     const short=T.players.length<5;let room=capRoom(T);
     const bench=T.players.length>=ROSTERMAX?coreOf(T).filter(x=>!coreBest(core).pick.includes(x)).sort((a,b)=>a.o-b.o)[0]:null;
     if(T.players.length>=ROSTERMAX&&!bench)continue;if(bench)room+=((S.players[bench.id].con||{}).sal||0);
@@ -3317,7 +3317,10 @@ function aiBids(){const pool=fwCands();const out=[],cnt={};const F=S.fw||{};
 // works out whether he'd lift its top 5 by 3+ and whether the players he'd push out (the starter he replaces and the bench)
 // earn enough to cover his salary plus a solid bonus. If so it sells them for cash where another team will buy, and
 // releases the rest, then bids. Once per team per window; it chases the star it values most for the money.
-function aiStarRoom(){const F=S.fw;if(!EV2()||!F)return;F.sr=F.sr||{};
+// Real rosters stay put through Kickoff (Belle, Dec 29): in the first season's preseason free agency, AI teams with a full
+// roster don't bid, sell, trade, release or buy out anyone. Only teams short of 5 sign players to fill their open slots.
+const firstPre=()=>!!(S&&S.fw&&S.fw.k==='pre'&&SYEAR()===2027&&!S.fw.done);
+function aiStarRoom(){const F=S.fw;if(!EV2()||!F||firstPre())return;F.sr=F.sr||{};
   // Teams over their money first: an AI team that can't fill its open slots at the minimum sells (or releases) its priciest
   // non-star until it can. Selling brings in cash from the buyer.
   // Only a team that can't field 5 does this (Belle, Dec 29): a full roster over its money just doesn't sign anyone.
@@ -3431,7 +3434,7 @@ function closeFW0(){const F=S.fw;if(!F||F.done)return;F.done=true;F.rc=1;F.bids=
       const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>fo(b)-fo(a))[0];
       if(pro&&(!fa||ovr(pro)>=fa.ovr)){if(!signPro(T.id,pro.id,FILLOK?1:1+Math.floor(Math.random()*3)))break;logMove(T.id,'pro',pro.name,null,null,pro.id)}else if(fa){if(!signFA(T.id,fa.vid))break;logMove(T.id,'fa',fa.name,null,null,faId(fa.vid))}else break}
     while(T.players.length<5)addTrial(T.id);T.starters=bestFive(T);fillAcad(T.id)}
-  try{aiBuyouts()}catch(e){console.error(e)}aiTrimAll();if(F.k==='pre')lockBudgets()}
+  const fp=F.k==='pre'&&SYEAR()===2027;if(!fp){try{aiBuyouts()}catch(e){console.error(e)}aiTrimAll()}if(F.k==='pre')lockBudgets()}
 // Buyouts (Belle, Dec 29): tier 1 teams go after the best players on tier 2 rosters, stars a T2 org signed included. The
 // team pays the T2 org the rest of the player's contract as a fee, then signs him at his tier 1 asking price; a player
 // always takes the step up. Each AI team makes at most one a call, only for a real upgrade (3+ to its top 5), and only with
@@ -3594,8 +3597,11 @@ function nextSeason(){
 function nextPhase(){
   if(S.phase===2)try{midRisers()}catch(e){console.error(e)}
   // off-week development for AI teams
-  try{eventFallout()}catch(e){console.error(e)}try{aiBuyouts()}catch(e){console.error(e)}
-  if(S.phase<PH.length-1){aiMidseason();aiSeasonTrades();aiTrimAll();aiOffers()}growAcademies();
+  // Real rosters stay put through Kickoff (Belle, Dec 29): the first season's break after Kickoff has no AI buyouts, upgrades,
+  // trades, trims or offers; AI roster moves start after the next stage.
+  const keepReal=SYEAR()===2027&&S.phase===0;
+  try{eventFallout()}catch(e){console.error(e)}if(!keepReal)try{aiBuyouts()}catch(e){console.error(e)}
+  if(S.phase<PH.length-1&&!keepReal){aiMidseason();aiSeasonTrades();aiTrimAll();aiOffers()}growAcademies();
   // News for the stage that just ended, including the moves teams made after it.
   try{newsScan()}catch(e){console.error(e)}
   // (Removed Dec 23: AI players used to get a random ±1 to aim, utility and IQ here every stage, which moved overalls for no reason.)
