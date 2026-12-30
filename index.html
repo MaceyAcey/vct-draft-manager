@@ -1507,7 +1507,7 @@ const dStr=T=>{const st=T.starters.map(id=>S.players[id]).filter(Boolean);return
 // This offseason's development roll, from the player's own odds.
 // Players 22 and under get +5 boom chance (taken from average): young players break out more often.
 // Performance Coach: +6 boom and -6 bust per level (Normal 1, Elite 2).
-let devRoll=x=>{const [b0,a]=devPct(x),y=x&&x.age<=22?Math.min(5,a):0,pcl=x&&x.team&&S&&S.teams[x.team]?cbl(S.teams[x.team],'pc')*3+2*Math.min(2,S.teams[x.team].fac||0)+(fpOf(S.teams[x.team])===x.id?2*cbl(S.teams[x.team],'at'):0):0,b=b0+y+pcl,q=Math.random()*100;return q<b?'boom':q<b0+a+pcl*0?'avg':q<b0+a+pcl?'avg':'bust'};
+let devRoll=x=>{const [b0,a]=devPct(x),y=x&&x.age<=22?Math.min(5,a):0,pcl=x&&x.team&&S&&S.teams[x.team]?cbl(S.teams[x.team],'pc')*3+2*Math.min(2,S.teams[x.team].fac||0)+(fpOf(S.teams[x.team],SYEAR())===x.id?2*cbl(S.teams[x.team],'at'):0):0,b=b0+y+pcl,q=Math.random()*100;return q<b?'boom':q<b0+a+pcl*0?'avg':q<b0+a+pcl?'avg':'bust'};
 const devType=x=>{const [b,a,u]=devPct(x);return b>=a&&b>=u?'boom':a>=u?'avg':'bust'};
 const devTxt=x=>{const [b,a,u]=devPct(x);return `<span class="dvt boom">${b}%</span> / <span class="dvt">${a}%</span> / <span class="dvt bust">${u}%</span>`};
 const DEVTXT={boom:'Boom',avg:'Average',bust:'Bust'};
@@ -1736,12 +1736,17 @@ const BADGES={cd:['Aim Trainer','A flat boost to every player\'s Aim and Headsho
   pc:['Performance Coach','Better boom odds and lower bust odds.'],sf:['Diamond Polisher','Academy prospects develop faster.'],at:['After School Tutor','Pick a focus player each season who plays better and develops better.'],pr:['Silver Tongue','Can talk a player who wants a move into staying one more year.'],sc:['Stud Finder','Scouts see the true potential grade of other teams\' players and free agents more often.'],
   dh:['Dark Horse','Your team plays better in playoff matches when it is the underdog.'],
   rc:['Pitch Perfect','Free agents value your offers as if they carried a bigger signing bonus, so you win close calls.'],
-  lo:['Core Loyalty','Your 3 core players re-sign for less. Set your core at the start of each season.']};
+  lo:['Core Loyalty','Your 3 core players re-sign for less. Set your core at the start of each season.'],
+  wd:['Second Wind','Your team plays better for the rest of a map after losing its first half.'],
+  fr:['Film Room','Pick a team to study. Once your staff has had a match day to prepare, your team plays better against them and you get a scouting report on their veto and comps.'],
+  mt:['Passing the Torch','Pair a veteran with a young player. The young player grows faster, and the pair plays better when both start.']};
 const BKEYS=Object.keys(BADGES),CSLOTS=5,CBUYMAX=3;
+// Badges coaches never start with (bought only). Newer badges are listed here too, so existing saves and new games seed the same starting badges.
+const BNOSEED=new Set(['lo','rc','dh','wd','fr','mt']);
 const bName=(k,l)=>(l>=2?'Elite ':'')+BADGES[k][0];
 function genCoach(seed){const r=seeded('cg'+seed),pick=a=>a[Math.floor(r()*a.length)];const n=pick(['Kade','Mirko','Ressa','Tavo','Lune','Bram','Oskar','Yuri','Dax','Noor','Ilya','Senna'])+(r()<.5?pick(['','x','o','zz','7']):'');return{name:n,flag:gcFlag(seed),b:{}}}
 function gcFlag(seed){const r=seeded('cf'+seed),T=S&&S.teams&&S.teams[seed],reg=T?T.reg:RK[Math.floor(r()*RK.length)],a=ACFL[reg]||['us'];return a[Math.floor(r()*a.length)]}
-function seedBadges(seed,n,elite){const r=seeded('cb'+seed),b={};const ks=BKEYS.filter(k=>k!=='lo'&&k!=='rc'&&k!=='dh').sort(()=>r()-.5);for(let i=0;i<n;i++)b[ks[i]]=r()<elite?2:1;return b}
+function seedBadges(seed,n,elite){const r=seeded('cb'+seed),b={};const ks=BKEYS.filter(k=>!BNOSEED.has(k)).sort(()=>r()-.5);for(let i=0;i<n;i++)b[ks[i]]=r()<elite?2:1;return b}
 // Admin starting coach badges (Belle, Dec 29): BASEROS.coach = {teamId:{badgeKey:1|2}}, at most CSLOTS badges.
 function coachBOk(b){if(!b||typeof b!=='object')return null;const o={};for(const k of Object.keys(b)){if(!BADGES[k])continue;const l=+b[k];if(l===1||l===2)o[k]=l;if(Object.keys(o).length>=CSLOTS)break}return o}
 let ACONOOV=false;const coachOv=id=>{if(ACONOOV)return null;const v=BASEROS&&BASEROS.coach&&BASEROS.coach[id];return v?coachBOk(v):null};
@@ -1818,9 +1823,14 @@ const BFX={dh:['+1.5 strength in playoff matches against a stronger team.','+3 s
   vm:['Chemistry builds +0.3 more per match, roster moves cost 45% less of it, and max chemistry is 0.09 higher.','Chemistry builds +0.6 more per match, roster moves cost 90% less of it, and max chemistry is 0.18 higher.'],
   sg:['Agent training takes 2 fewer matches (25%), new agents swing 25% less (agent camp included), and off-pool agents cost 40% less.','Agent training takes 4 fewer matches (50%), new agents swing 50% less (agent camp included), and off-pool agents cost 80% less.'],
   pc:['Boom chance +3%, bust chance -3% for every player.','Boom chance +6%, bust chance -6% for every player.'],
-  sf:['Academy players grow +2.5 more each offseason, and the academy growth cap is 0.5 higher.','Academy players grow +5 more each offseason, and the academy growth cap is 1 higher (75).'],sc:['Potential grades are exactly right 65% of the time, up from 45%.','Potential grades are exactly right 85% of the time, up from 45%.']};
+  sf:['Academy players grow +2.5 more each offseason, and the academy growth cap is 0.5 higher.','Academy players grow +5 more each offseason, and the academy growth cap is 1 higher (75).'],sc:['Potential grades are exactly right 65% of the time, up from 45%.','Potential grades are exactly right 85% of the time, up from 45%.'],
+  wd:['+3 strength for the rest of a map (second half and overtime) after losing its first half.','+6 strength for the rest of a map (second half and overtime) after losing its first half.'],
+  fr:['Study one team at a time. From your next match day on, +1.5 strength in every match against them, plus a scouting report on their likely veto and comps.','Study one team at a time. From your next match day on, +3 strength in every match against them, plus a scouting report on their likely veto and comps.'],
+  mt:['One pair: a veteran (25 or older) and a player 22 or under. The young player grows +1 more each offseason, and both play +0.5 better in every stat when they start together.','Two pairs. Each young player grows +1.5 more each offseason, and each pair plays +1 better in every stat when they start together.']};
 // Badge art: a dark shield with a lime (Normal) or red (Elite) rim and glyph.
-const BGLYPH={dh:'<path d="M30 78V58c0-14 6-24 18-30l-2-8 10 6c10 2 16 10 18 18l-6 4-8-4-6 6 4 16" fill="none" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="58" cy="36" r="3" stroke="none"/>',rc:'<path d="M24 74c10-2 14-14 20-14s4 10 10 10 8-8 14-8" fill="none" stroke-width="5" stroke-linecap="round"/><path d="M58 52l16-20 6 5-16 20-8 3z" fill="none" stroke-width="5" stroke-linejoin="round"/>',lo:'<path d="M50 76C30 62 22 52 22 42a13 13 0 0 1 28-6 13 13 0 0 1 28 6c0 10-8 20-28 34z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M40 50l7 7 14-15" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',at:'<path d="M22 42l28-12 28 12-28 12z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M34 48v12c0 4 7 8 16 8s16-4 16-8V48M78 42v16" fill="none" stroke-width="5" stroke-linecap="round"/>',pr:'<path d="M26 34h48a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H48l-12 10v-10h-10a6 6 0 0 1-6-6V40a6 6 0 0 1 6-6z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M36 51h28" stroke-width="5" stroke-linecap="round"/>',gs:'<path d="M50 24c-12 0-21 9-21 20 0 8 5 13 9 17v7h24v-7c4-4 9-9 9-17 0-11-9-20-21-20z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M40 76h20M50 40v14M44 48l6 6 6-6" fill="none" stroke-width="4.5" stroke-linecap="round"/>',en:'<path d="M50 22c4 12 18 18 18 34a18 18 0 0 1-36 0c0-9 5-14 9-18 0 7 3 10 6 11-2-10 0-19 3-27z" fill="none" stroke-width="5" stroke-linejoin="round"/>',cd:'<circle cx="50" cy="52" r="20" fill="none" stroke-width="5"/><path d="M50 22v14M50 68v14M20 52h14M66 52h14" stroke-width="7"/><circle cx="50" cy="52" r="4.5" stroke="none"/>',
+const BGLYPH={wd:'<path d="M20 40h38a10 10 0 1 0-10-10M20 54h50a10 10 0 1 1-10 10M20 68h28" fill="none" stroke-width="5" stroke-linecap="round"/>',
+  fr:'<rect x="20" y="30" width="60" height="44" rx="5" fill="none" stroke-width="5"/><path d="M20 40h60M20 64h60" stroke-width="3"/><path d="M44 45v14l12-7z" stroke="none"/>',
+  mt:'<path d="M50 22c6 8 8 13 4 19h-8c-4-6-2-11 4-19z" stroke="none"/><path d="M44 46h12l-3 34h-6z" fill="none" stroke-width="4.5" stroke-linejoin="round"/><path d="M28 62l14-8M72 62l-14-8" stroke-width="4.5" stroke-linecap="round"/>',dh:'<path d="M30 78V58c0-14 6-24 18-30l-2-8 10 6c10 2 16 10 18 18l-6 4-8-4-6 6 4 16" fill="none" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="58" cy="36" r="3" stroke="none"/>',rc:'<path d="M24 74c10-2 14-14 20-14s4 10 10 10 8-8 14-8" fill="none" stroke-width="5" stroke-linecap="round"/><path d="M58 52l16-20 6 5-16 20-8 3z" fill="none" stroke-width="5" stroke-linejoin="round"/>',lo:'<path d="M50 76C30 62 22 52 22 42a13 13 0 0 1 28-6 13 13 0 0 1 28 6c0 10-8 20-28 34z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M40 50l7 7 14-15" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',at:'<path d="M22 42l28-12 28 12-28 12z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M34 48v12c0 4 7 8 16 8s16-4 16-8V48M78 42v16" fill="none" stroke-width="5" stroke-linecap="round"/>',pr:'<path d="M26 34h48a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H48l-12 10v-10h-10a6 6 0 0 1-6-6V40a6 6 0 0 1 6-6z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M36 51h28" stroke-width="5" stroke-linecap="round"/>',gs:'<path d="M50 24c-12 0-21 9-21 20 0 8 5 13 9 17v7h24v-7c4-4 9-9 9-17 0-11-9-20-21-20z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M40 76h20M50 40v14M44 48l6 6 6-6" fill="none" stroke-width="4.5" stroke-linecap="round"/>',en:'<path d="M50 22c4 12 18 18 18 34a18 18 0 0 1-36 0c0-9 5-14 9-18 0 7 3 10 6 11-2-10 0-19 3-27z" fill="none" stroke-width="5" stroke-linejoin="round"/>',cd:'<circle cx="50" cy="52" r="20" fill="none" stroke-width="5"/><path d="M50 22v14M50 68v14M20 52h14M66 52h14" stroke-width="7"/><circle cx="50" cy="52" r="4.5" stroke="none"/>',
   ma:'<path d="M24 34l16-6 20 6 16-6v42l-16 6-20-6-16 6z" fill="none" stroke-width="5" stroke-linejoin="round"/><path d="M40 28v42M60 34v42" stroke-width="4"/>',
   ve:'<path d="M26 34l20 20M46 34L26 54" stroke-width="6"/><path d="M52 58l8 9 16-20" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
   mg:'<path d="M20 52c8-14 18-20 30-20s22 6 30 20c-8 14-18 20-30 20s-22-6-30-20z" fill="none" stroke-width="5"/><circle cx="50" cy="52" r="9" stroke="none"/>',
@@ -2610,7 +2620,7 @@ function beginOffseason(){
     const ws=t1&&p.team&&TW[p.team]?Math.min(3,TW[p.team]):0;if(ws&&p.age<=27)d+=Math.min(1.5,.5*ws);
     // Coach badges: Talent Developer (22 and under) and Stud Finder (academy players) add growth.
     // Talent Developer and Diamond Polisher are added after the growth limits below, so their full amount counts (only the potential ceiling applies).
-    const bA=(p.age<=22?1.2*cbl(CT,'td'):0)+(p.acad&&!p.team?2.5*cbl(CT,'sf'):0);
+    const bA=(p.age<=22?1.2*cbl(CT,'td'):0)+(p.acad&&!p.team?2.5*cbl(CT,'sf'):0)+(p.team?mtGrow(CT,p.id):0);
     if(t1)d+=.6*Math.min(1,st.m/30);
     // Late bloomers grow at half speed until 19, then get an extra point a year from 20 to 22.
     if(p.arch==='late'){if(p.age<=19&&d>0)d*=.5;else if(p.age<=22)d+=1}
@@ -3884,12 +3894,47 @@ function compInfo(t,map,c){
   const off=t.starters.filter(id=>!S.players[id].ag.includes(c[id])).length;if(off)warn.push(off+' off their agent pool');
   return {s,warn};
 }
+// Second Wind, Film Room and Passing the Torch (Belle, Dec 30).
+const WDB=[0,3,6],FRB=[0,1.5,3],MTG=[0,1,1.5],MTS=[0,.5,1],MTVET=25,MTYNG=22;
+// Film Room: a human team studies one team (coach.fr = {tid, d}); the edge counts once the team has played a match since
+// picking it (T.frN counts its matches), so the staff had a match day to prepare. AI coaches always study their next opponent.
+function frOn(T,O){const l=Math.min(2,cbl(T,'fr'));if(!l||!O)return 0;if(!isHuman(T.id))return FRB[l];return frReady(T)&&coachOf(T).fr.tid===O.id?FRB[l]:0}
+const frReady=T=>{const f=T&&coachOf(T).fr;return !!(f&&f.tid&&S.teams[f.tid]&&(T.frN||0)>f.d)};
+// Scouting report on O for team T: the map O most likely bans and picks (the same map values the AI veto uses), and its comps on its best maps.
+function frReport(T,O){const val=m=>O.maps[m]-T.maps[m]*.6,ms=MAPS.slice().sort((x,y)=>val(y)-val(x));
+  const comp=m=>{const c=getComp(O,m);return O.starters.map(id=>c[id]).filter(Boolean).join(', ')};
+  return `<div class="panel" style="margin:10px 0;padding:10px 14px"><div class="row" style="gap:10px;align-items:center">${bIcon('fr',cbl(T,'fr'),30)}<b>Film Room report on ${esc(O.name)}</b></div>
+  <p class="note" style="margin:6px 0">Likely ban <b>${esc(ms[ms.length-1])}</b> · likely pick <b>${esc(ms[0])}</b>. Their best maps after that: ${ms.slice(1,3).map(esc).join(', ')}.</p>
+  ${ms.slice(0,3).map(m=>`<div class="map" style="display:flex;gap:12px"><span style="min-width:70px">${esc(m)}</span><span class="note">${esc(comp(m))}</span></div>`).join('')}<p class="note" style="margin:6px 0 0">Your team plays +${FRB[Math.min(2,cbl(T,'fr'))]} stronger against them.</p></div>`}
+// Film Room picker: every other team in your current events, or any team when you're between events.
+function frSel(T,id){const f=coachOf(T).fr,cur=f&&f.tid;const ev=curEvents().filter(e=>e.teams.includes(T.id));let ids=[...new Set(ev.flatMap(e=>e.teams))].filter(x=>x!==T.id&&S.teams[x]);
+  if(!ids.length)ids=Object.keys(S.teams).filter(x=>x!==T.id&&S.teams[x].reg===T.reg&&(!S.teams[x].chal||S.teams[x].org!==false));if(cur&&!ids.includes(cur)&&S.teams[cur])ids.unshift(cur);
+  ids.sort((a,b)=>S.teams[a].name.localeCompare(S.teams[b].name));
+  return `<select id="${id}" class="dd" aria-label="Team to study"><option value="">No team</option>${ids.map(x=>`<option value="${x}" ${x===cur?'selected':''}>${esc(S.teams[x].name)}</option>`).join('')}</select>`}
+const frNote=T=>{const f=coachOf(T).fr;if(!f||!f.tid||!S.teams[f.tid])return 'Pick a team to study.';return frReady(T)?`Studying ${S.teams[f.tid].name}: ready.`:`Studying ${S.teams[f.tid].name}: ready after your next match.`};
+// Passing the Torch: coach.mtp = {season: [[veteranId, youngId], ...]}. One pair (Elite: two). Pairs are kept by season,
+// so setting next season's pairs after Champions doesn't touch the pairs the offseason growth reads (the season just played).
+// AI coaches pair their best veteran with the young player who has the most room to grow, every season.
+function mtPairs(T,y=cbKey()){const l=Math.min(2,cbl(T,'mt'));if(!l)return [];const C=coachOf(T),ok=(v,g)=>{const V=S.players[v],G=S.players[g];return V&&G&&v!==g&&T.players.includes(v)&&T.players.includes(g)&&V.age>=MTVET&&G.age<=MTYNG};
+  // AI pairs are redone whenever a paired player has left the roster, so they stay current until the offseason reads them.
+  C.mtp=C.mtp||{};if(!isHuman(T.id)&&(!C.mtp[y]||C.mtp[y].some(x=>!x.every(id=>T.players.includes(id))))){const vs=T.players.map(id=>S.players[id]).filter(p=>p&&p.age>=MTVET).sort((a,b)=>dov(b)-dov(a)),gs=T.players.map(id=>S.players[id]).filter(p=>p&&p.age<=MTYNG).sort((a,b)=>(dpot(b)-dov(b))-(dpot(a)-dov(a)));
+    const P=[];for(let i=0;i<l&&i<vs.length&&i<gs.length;i++)P.push([vs[i].id,gs[i].id]);C.mtp[y]=P;for(const k in C.mtp)if(+k<y-1)delete C.mtp[k]}
+  const out=[],seen=new Set();for(const [v,g] of C.mtp[y]||[]){if(out.length>=l)break;if(!ok(v,g)||seen.has(v)||seen.has(g))continue;seen.add(v);seen.add(g);out.push([v,g])}return out}
+const mtBoth=(T,pid)=>{const pr=mtPairs(T).find(x=>x.includes(pid));return !!(pr&&pr.every(id=>T.starters.includes(id)))};
+// Offseason growth reads the pairs of the season just played.
+// (Ages may already have ticked over, so it reads the stored pairs rather than re-checking ages.)
+function mtGrow(T,pid){const l=Math.min(2,cbl(T,'mt'));if(!T||!l)return 0;const y=SYEAR(),C=coachOf(T);if(!isHuman(T.id)&&!(C.mtp&&C.mtp[y]))mtPairs(T,y);
+  const P=((C.mtp||{})[y]||[]).filter(([v,g])=>v&&g&&T.players.includes(v)&&T.players.includes(g)).slice(0,l);return P.some(x=>x[1]===pid)?MTG[l]:0}
+function mtSel(T){const l=Math.min(2,cbl(T,'mt')),C=coachOf(T),y=cbKey(),cur=(C.mtp||{})[y]||[],ps=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>eovr(b)-eovr(a));
+  const opt=(L,v)=>`<option value="">None</option>${L.map(p=>`<option value="${p.id}" ${p.id===v?'selected':''}>${esc(p.name)} · ${dov(p)} OVR · ${p.age}</option>`).join('')}`;
+  return Array.from({length:l},(_,i)=>{const [v,g]=cur[i]||[];return `<label class="fpl"><span>Pair ${i+1} · ${y}</span><select id="mt_v_${i}" class="dd" aria-label="Veteran">${opt(ps.filter(p=>p.age>=MTVET),v)}</select><select id="mt_y_${i}" class="dd" aria-label="Young player">${opt(ps.filter(p=>p.age<=MTYNG),g)}</select></label>`}).join('')+`<p class="note">Veterans are ${MTVET} or older, young players ${MTYNG} or younger. A player can be in one pair.</p>`}
 // Dark Horse (Belle, Dec 29): in a playoff (bracket) match, a coach with the badge lifts his team when it is the weaker side.
 let CURM=null;const isPOm=m=>!!(m&&!m.g&&!m.gsl&&!m.sw);
 function series(a,b,bo,isU,veto){
   const A=S.teams[a],B=S.teams[b];
   let sa=strength(A),sb=strength(B);
   if(isPOm(CURM)){const da=1.5*Math.min(2,cbl(A,'dh')),db=1.5*Math.min(2,cbl(B,'dh'));if(sa<sb)sa+=da;else if(sb<sa)sb+=db}
+  sa+=frOn(A,B);sb+=frOn(B,A);
   const ta=(setOf(a)||{}).tactic||aiTactic(A,B),tb=(setOf(b)||{}).tactic||aiTactic(B,A);
   for(const [T,t] of [[A,ta],[B,tb]]){T.tacH=(T.tacH||[]).concat(t).slice(-6)}
   if(BEATS[ta]===tb)sa+=1.5+.5*cbl(A,'mg');if(BEATS[tb]===ta)sb+=1.5+.5*cbl(B,'mg');
@@ -3927,17 +3972,20 @@ function engCur(){if(S.eng&&S.eng.s===S.season&&S.eng.v===1)return S.eng.k;const
 function engA(p,a){const c=engCur()[a],r=ENGREF[a],x=p[a]??75;return c?r[0]+(x-c[0])*r[1]/c[1]:x}
 // After School Tutor: one focus player a season gets +1 (Elite +2) in every stat in matches and +2/-2 (Elite +4/-4) boom/bust.
 // You pick him in the Coach tab or at agent camp; AI teams pick the starter with the most room to grow.
-function fpOf(T){if(!T||!cbl(T,'at'))return null;const C=coachOf(T),y=cbKey();if(C.fp&&C.fp.y===y&&T.players.includes(C.fp.pid))return C.fp.pid;if(isHuman(T.id))return null;
+function fpOf(T,y=cbKey()){if(!T||!cbl(T,'at'))return null;const C=coachOf(T);if(C.fp&&C.fp.y===y&&T.players.includes(C.fp.pid))return C.fp.pid;if(isHuman(T.id))return null;
   const st=T.starters.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>(dpot(b)-dov(b))-(dpot(a)-dov(a)));if(!st[0])return null;C.fp={pid:st[0].id,y};return st[0].id}
 const chCap=T=>2.5+.09*cbl(T,'vm');
-const BATTR={cd:['aim','hsr'],gs:['iq','util','clu'],en:['ent','dmg']};const CBUFF={cd:.71,gs:.4,en:.91};const cbStr=T=>{const b=coachOf(T).b||{};let x=0;for(const k in BATTR)if(b[k])x+=b[k]*CBUFF[k]*BATTR[k].reduce((s,a)=>s+OVW[a],0);if(b.pe&&T.starters.length)x+=b.pe*T.starters.filter(id=>(S.players[id]||{}).age>=27).length/T.starters.length;if(b.at&&T.starters.length&&T.starters.includes(fpOf(T)))x+=b.at/T.starters.length;return x};
-function cbBuff(pl,a){const T=pl&&pl.team&&S.teams[pl.team];if(!T)return 0;const b=coachOf(T).b||{};let x=0;for(const k in BATTR)if(b[k]&&BATTR[k].includes(a))x+=CBUFF[k]*b[k];if(b.pe&&pl.age>=27)x+=b.pe;if(b.at&&fpOf(T)===pl.id)x+=b.at;return x}
+const BATTR={cd:['aim','hsr'],gs:['iq','util','clu'],en:['ent','dmg']};const CBUFF={cd:.71,gs:.4,en:.91};const cbStr=T=>{const b=coachOf(T).b||{};let x=0;for(const k in BATTR)if(b[k])x+=b[k]*CBUFF[k]*BATTR[k].reduce((s,a)=>s+OVW[a],0);if(b.pe&&T.starters.length)x+=b.pe*T.starters.filter(id=>(S.players[id]||{}).age>=27).length/T.starters.length;if(b.at&&T.starters.length&&T.starters.includes(fpOf(T)))x+=b.at/T.starters.length;if(b.mt&&T.starters.length){const n=T.starters.filter(id=>mtBoth(T,id)).length;if(n)x+=MTS[Math.min(2,b.mt)]*n/T.starters.length}return x};
+function cbBuff(pl,a){const T=pl&&pl.team&&S.teams[pl.team];if(!T)return 0;const b=coachOf(T).b||{};let x=0;for(const k in BATTR)if(b[k]&&BATTR[k].includes(a))x+=CBUFF[k]*b[k];if(b.pe&&pl.age>=27)x+=b.pe;if(b.at&&fpOf(T)===pl.id)x+=b.at;if(b.mt&&mtBoth(T,pl.id))x+=MTS[Math.min(2,b.mt)];return x}
 function engP(pl){const o={...pl};for(const a in ENGREF)if(pl[a]!=null)o[a]=engA(pl,a)+cbBuff(pl,a);return o}
 const agComfort=(pl,a)=>!pl||!a||(pl.ag||[]).includes(a)?0:(pl.role==='Flex'||roleOf(a)===pl.role?-5:-10)*(1-.4*cbl(S.teams[pl.team],'sg'));
 function playMap(A,B,sa,sb,keep,map,ca,cb){
   S.mapPlays[map]=(S.mapPlays[map]||0)+1;const MA=(S.mapAg=S.mapAg||{})[map]=(S.mapAg[map]||{});for(const c of [ca,cb])for(const k in c){S.agentPicks[c[k]]=(S.agentPicks[c[k]]||0)+1;MA[c[k]]=(MA[c[k]]||0)+1}
-  const p=1/(1+Math.exp(-(sa-sb)/22));let a=0,b=0;const seq=[];
-  while(!((a>=13||b>=13)&&Math.abs(a-b)>=2)){if(Math.random()<p){a++;seq.push(0)}else{b++;seq.push(1)}}
+  const p=1/(1+Math.exp(-(sa-sb)/22));let a=0,b=0,pp=p;const seq=[];
+  // Second Wind (Belle, Dec 30): a team that lost the first half plays the rest of the map (second half and overtime) +3 (Elite +6) stronger.
+  const wa=cbl(A,'wd'),wb=cbl(B,'wd');
+  while(!((a>=13||b>=13)&&Math.abs(a-b)>=2)){if(seq.length===12&&(wa||wb)){const h=a<b&&wa?WDB[Math.min(2,wa)]:b<a&&wb?-WDB[Math.min(2,wb)]:0;if(h)pp=1/(1+Math.exp(-(sa-sb+h)/22))}
+    if(Math.random()<pp){a++;seq.push(0)}else{b++;seq.push(1)}}
   {const wc=a>b?ca:cb,MW=(S.mapAgW=S.mapAgW||{})[map]=(S.mapAgW[map]||{});for(const k in wc)MW[wc[k]]=(MW[wc[k]]||0)+1}
   const nA=A.starters.length,P0=[...A.starters,...B.starters].map(id=>S.players[id]),AG=P0.map((pl,i)=>(i<nA?ca:cb)[pl.id]||pl.ag[0]);
   // Agent comfort: a player on an agent outside his pool plays below his ratings (-5 on an agent of his own role, -10 off-role),
@@ -4024,7 +4072,7 @@ function aiAfterMatch(id,m){const T=S.teams[id];if(!T)return;T.chem=clamp(T.chem
 function aiTactic(T,O){const h=O.tacH||[];const r=Math.random();
   if(h.length>=2&&r<.45){const c={};for(const t of h)c[t]=(c[t]||0)+1;const fav=Object.keys(c).sort((x,y)=>c[y]-c[x])[0];return Object.keys(BEATS).find(k=>BEATS[k]===fav)}
   if(r<.9)return T.style;return Object.keys(STYLE)[Math.floor(Math.random()*3)]}
-function afterHumanMatch(id,m){
+function afterHumanMatch(id,m){{const T0=S.teams[id];if(T0)T0.frN=(T0.frN||0)+1}
   const T=S.teams[id];const won=m.res.w===id;const st=setOf(id)||{};const focus=FOCUS[st.focus]?st.focus:'aim',practice=MAPS.includes(st.practice)?st.practice:MAPS[0];
   T.chem=clamp(T.chem+.1+.3*cbl(T,'vm'),0,chCap(T));
   if(focus==="rest")T.form=clamp(T.form+.4,-1.5,1.5);
@@ -4436,6 +4484,7 @@ function viewHome(){
       <div class="lbl">Your game plan</div><div class="row">${Object.keys(STYLE).map(k=>`<button data-tac="${k}" class="${S.tactic===k?'on':''}">${STYLE[k]}</button>`).join('')}</div>
       <p class="note">${tacNote(O.style)} Against their usual style, that is.</p>
       <div class="lbl">Between matches</div><div class="row">${Object.keys(FOCUS).map(k=>`<button data-foc="${k}" class="${S.focus===k?'on':''}">${FOCUS[k]}</button>`).join('')}</div>
+      ${cbl(T,'fr')?`<div class="lbl">Film Room</div><div class="row" style="gap:10px;align-items:center">${frSel(T,'fr_sel2')}<span class="note">${esc(frNote(T))}</span></div>${frReady(T)&&coachOf(T).fr.tid===O.id?frReport(T,O):''}`:''}
       ${MODE==='league'?prefsHtml(T):vetoHtml(nm)}
       ${MODE==='league'?acts('Play next match day','Sim to the end of the event'):`<div class="actions"><button class="pri" data-act="day">${S.veto&&S.veto.done?'Play match':'Play match (auto veto)'}</button><button data-act="tomine">Sim to my next match</button><button data-act="sim">Sim to the end of the event</button></div>`}</div>`;
     }
@@ -5175,7 +5224,7 @@ function viewCoach(){const T=S.teams[S.user],C=coachOf(T),used=cbUsed(T),left=CB
   if(adding){const picker=`<div class="cbpick">${free.map(k=>`<button type="button" class="cbp${k===pv?' on':''}" data-act="cvpick" data-k="${k}" title="${esc(BADGES[k][0])}">${bIcon(k,1,40)}<span>${esc(BADGES[k][0])}</span></button>`).join('')}</div>`;
     det=pv?`<div class="cbd">${head(pv,1,'Preview')}${fx(pv,1)}<div class="cbact"><button class="pri" data-act="cvok" ${why(CB_NEW)?'disabled':''}>Confirm · ${money(CB_NEW)}</button><button data-act="cvcancel">Cancel</button>${why(CB_NEW)?`<span class="note">${why(CB_NEW)}</span>`:''}</div><div class="cbdl"></div><p class="rlab" style="margin:0 0 8px">All badges</p>${picker}</div>`
       :`<div class="cbd"><h2 style="margin:0 0 6px">ADD A BADGE</h2><p class="note" style="margin:0 0 14px">Pick a badge to read what it does. Nothing is bought until you press Confirm.</p>${picker}</div>`}
-  else if(CVW.sel){const k=CVW.sel,l=C.b[k];det=`<div class="cbd">${head(k,l)}${fx(k,l)}${league?'':`<div class="cbact">${l<2?`<button class="pri" data-act="cbup" data-k="${k}" ${why(CB_ELITE)?'disabled':''}>Level up to Elite · ${money(CB_ELITE)}</button>`:'<span class="note">Max level.</span>'}${k==='at'?`<label class="fpl"><span>Focus player ${cbKey()}</span>${fpSel(T,'fp_sel')}</label>`:''}${k==='lo'?`<label class="fpl"><span>Core players ${SYEAR()}</span>${coreSel(T)}</label>`:''}<button data-act="cbdrop" data-k="${k}">Remove</button>${l<2&&why(CB_ELITE)?`<span class="note">${why(CB_ELITE)}</span>`:''}</div>`}</div>`}
+  else if(CVW.sel){const k=CVW.sel,l=C.b[k];det=`<div class="cbd">${head(k,l)}${fx(k,l)}${league?'':`<div class="cbact">${l<2?`<button class="pri" data-act="cbup" data-k="${k}" ${why(CB_ELITE)?'disabled':''}>Level up to Elite · ${money(CB_ELITE)}</button>`:'<span class="note">Max level.</span>'}${k==='at'?`<label class="fpl"><span>Focus player ${cbKey()}</span>${fpSel(T,'fp_sel')}</label>`:''}${k==='lo'?`<label class="fpl"><span>Core players ${SYEAR()}</span>${coreSel(T)}</label>`:''}${k==='fr'?`<label class="fpl"><span>Team to study</span>${frSel(T,'fr_sel')}</label><span class="note">${esc(frNote(T))}</span>`:''}${k==='mt'?mtSel(T):''}<button data-act="cbdrop" data-k="${k}">Remove</button>${l<2&&why(CB_ELITE)?`<span class="note">${why(CB_ELITE)}</span>`:''}</div>`}</div>`}
   else det=`<div class="cbd"><p class="note">No badges yet.</p></div>`;
   const slots=`<div class="cbwrap" style="margin-top:14px"><div class="cblist">${list}</div>${det}</div>`;
   const P=off?coachPool():[];
@@ -6094,7 +6143,10 @@ app.addEventListener('submit',e=>{
   if(e.target.id!=='renf')return;e.preventDefault();
   const v=$('renin').value.trim().slice(0,20);if(renId){const p=S.players[renId];if(v&&v!==p.name){p.name=v;p.trial=false}p.role=$('renrole').value;const ag=[0,1,2,3,4].map(i=>$('renag'+i).value).filter((x,i,arr)=>ALLAG.includes(x)&&arr.indexOf(x)===i);if(ag.length)p.ag=ag}renId=null;render();
 });
-app.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.core!=null&&S&&S.user&&coreEdit()){const T=S.teams[S.user],cur=coreOf3(T).slice(),i=+t.dataset.core,j=cur.indexOf(t.value);if(j>=0&&j!==i)cur[j]=cur[i];cur[i]=t.value;T.core={y:SYEAR(),ids:cur.filter(Boolean).slice(0,3)};save();render();return}if((t.id==='fp_sel'||t.id==='fp_sel2')&&S&&S.user){const T=S.teams[S.user],C=coachOf(T);C.fp=t.value?{pid:t.value,y:cbKey()}:{pid:null,y:cbKey()};save();render();return}if(t.id==='agt_p'){AGTP=t.value;render();return}if(t.dataset&&t.dataset.aclogo!=null&&t.files&&t.files[0]){const i=+t.dataset.aclogo,f=t.files[0];acRead();if(f.size>5e6){ADMMSG='That image is over 5 MB.';render();return}
+app.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.core!=null&&S&&S.user&&coreEdit()){const T=S.teams[S.user],cur=coreOf3(T).slice(),i=+t.dataset.core,j=cur.indexOf(t.value);if(j>=0&&j!==i)cur[j]=cur[i];cur[i]=t.value;T.core={y:SYEAR(),ids:cur.filter(Boolean).slice(0,3)};save();render();return}if((t.id==='fr_sel'||t.id==='fr_sel2')&&S&&S.user){const T=S.teams[S.user],C=coachOf(T);C.fr=t.value&&S.teams[t.value]?{tid:t.value,d:T.frN||0}:null;save();render();return}
+  if(/^mt_[vy]_[01]$/.test(t.id)&&S&&S.user){const T=S.teams[S.user],C=coachOf(T),y=cbKey(),l=Math.min(2,cbl(T,'mt'));C.mtp=C.mtp||{};const P=C.mtp[y]=(C.mtp[y]||[]).map(x=>x.slice());const i=+t.id.slice(-1),w=t.id[3]==='v'?0:1;
+    while(P.length<l)P.push([null,null]);const v=t.value||null;if(v)for(const pr of P)for(let j=0;j<2;j++)if(pr[j]===v)pr[j]=null;P[i][w]=v;for(const k in C.mtp)if(+k<y-1)delete C.mtp[k];save();render();return}
+  if((t.id==='fp_sel'||t.id==='fp_sel2')&&S&&S.user){const T=S.teams[S.user],C=coachOf(T);C.fp=t.value?{pid:t.value,y:cbKey()}:{pid:null,y:cbKey()};save();render();return}if(t.id==='agt_p'){AGTP=t.value;render();return}if(t.dataset&&t.dataset.aclogo!=null&&t.files&&t.files[0]){const i=+t.dataset.aclogo,f=t.files[0];acRead();if(f.size>5e6){ADMMSG='That image is over 5 MB.';render();return}
     const url=URL.createObjectURL(f),im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;const k=Math.min(128/im.width,128/im.height),w=im.width*k,h=im.height*k;c.getContext('2d').drawImage(im,(128-w)/2,(128-h)/2,w,h);URL.revokeObjectURL(url);if(ACW[i]){ACW[i][5]=c.toDataURL('image/png');ACW[i][7]=logoCheck(c);const pc=logoColor(c);if(pc)ACW[i][2]=pc}ADMMSG='';render()};im.onerror=()=>{URL.revokeObjectURL(url);ADMMSG='That file could not be read as an image.';render()};im.src=url;return}
   if(t.id==='acoteam'){acoRead();ACOT=t.value;ACOW=null;render();return}if(/^aco_[kl]_\d$/.test(t.id||'')){acoRead();render();return}if(t.id==='acreg'){acRead();ACR=t.value;ACIMSG='';acLoad();render();return}if(t.id==='amcopy'&&t.value){amRead();const src=t.value;AMW=JSON.parse(JSON.stringify(ARCH[src]||[]));ADMMSG=`Copied ${AMW.length} comp${AMW.length==1?'':'s'} from ${src} into ${AMM}. Check them, then press Save archetypes.`;render();return}if(t.id==='ammap'){amRead();AMM=t.value;amLoad();ADMMSG='';MAGPEND=null;MAGMSG='';render();return}if(t.id&&(t.id.startsWith('am_s_')||t.id.startsWith('am_w_')||t.id.startsWith('am_n_'))){amRead();render();return}if(t.id==='hyear'){HSEL=+t.value;render();return}if(t.id==='cu_reg'&&REG[t.value]){const on=rzRead();if(on.length<=1){for(const r of RK){const b=$('aed_rz_'+r);if(b)b.checked=r===t.value}}}
   if(t.id==='profimg'&&t.files&&t.files[0]){const nm=$('profname').value;readAvatar(t.files[0]).then(u=>{PENDAV=u;const keep=PROF.name;PROF.name=nm;render();PROF.name=keep}).catch(()=>{});return}
