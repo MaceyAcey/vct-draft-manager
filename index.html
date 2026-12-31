@@ -1645,13 +1645,16 @@ function scoutProspect(tid){const T=S.teams[tid],A=T.acad||(T.acad={lvl:0,ids:[]
   p.name=p.name[0].toUpperCase()+p.name.slice(1);fillAttrs(p);giveAgents(p,Math.floor(r()*5));
   const o=ovr(p);p.pot=Math.max(o,potCap(clamp(o+12+r()*12+(r()<.12?6:0),o+6,98)));p.ac0=o;A.ids.push(id);return id}
 // Academy players are signed from the open qualifier free agents for a flat $40k slot each.
-function signAcad(tid,v){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid))return false;const A=acadOf(T);if(!A.lvl||A.ids.length>=ACSZ)return false;
+// Academy deals are for players who can still develop there (Belle, Dec 30): anyone above the academy cap (74, 75 with an
+// Elite Star Factory coach) refuses one.
+const acCapT=T=>ACCAP+(cbl(T,'sf')>=2?1:0),acTooGood=(T,o)=>dovN(o)>acCapT(T);
+function signAcad(tid,v){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid)||acTooGood(T,fo(f)))return false;const A=acadOf(T);if(!A.lvl||A.ids.length>=ACSZ)return false;
   const fm=faMeta(f),id=faId(f.vid);const old=S.players[id];const CT=old?chalDetach(id):null;
   if(old){old.team=null;old.acad=tid;old.from=f.reg;if(!rzClean(old.rz).length)old.rz=faRz(f).slice()}else S.players[id]={id,team:null,acad:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,rz:faRz(f).slice(),ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.arch?{arch:f.arch}:{}),...(f.dp!=null?{dp:f.dp}:{})};
   const q=S.players[id];if(q.age==null){q.age=fm.age;q.pot=fm.pot}q.con=null;q.acg=0;q.since=SYEAR();A.ids.push(id);logMove(tid,'acsign',q.name,null,null,id);if(CT&&FA.length)chalFill(CT,CT.chal.p,Math.random);return true}
 // Released tier 1 players can also take an academy offer if they're 23 or younger and 74 OVR or lower.
 const proAcOk=p=>!!p&&(p.age??24)<=23&&dovN(ovr(p))<=74;
-function signAcadPro(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||p.acad||!proAcOk(p))return false;const A=acadOf(T);if(!A.lvl||A.ids.length>=ACSZ)return false;
+function signAcadPro(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||p.acad||!proAcOk(p)||acTooGood(T,ovr(p)))return false;const A=acadOf(T);if(!A.lvl||A.ids.length>=ACSZ)return false;
   p.acad=tid;p.dem=true;p.con=null;p.acg=0;p.since=SYEAR();A.ids.push(pid);logMove(tid,'acsign',p.name,null,null,pid);return true}
 // Empty academy slots are filled with the best young unsigned qualifier players in the region when a stage ends.
 // A planned academy (Belle, Dec 30): AI teams sign prospects for the starters they will need to replace. A role with no
@@ -1672,7 +1675,7 @@ function acadPri(T,f,fm){const base=fm.pot-Math.max(0,fm.age-21)*3;if(T.chal)ret
   const have=r=>A.ids.filter(id=>(S.players[id]||{}).role===r).length;
   const n=f.role==='Flex'?Math.max(...ROLE4.map(need))*.6:need(f.role)-5*have(f.role);return base+n*1.5}
 function fillAcad(tid){const T=S.teams[tid],A=acadOf(T);if(!A.lvl)return;let g=0;
-  while(A.ids.length<ACSZ&&g++<ACSZ){const f=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)).map(f=>[f,faMeta(f)]).filter(x=>x[1].age<=ACAGE-3).sort((a,b)=>acadPri(T,b[0],b[1])-acadPri(T,a[0],a[1]))[0];if(!f||!signAcad(tid,f[0].vid))break}}
+  while(A.ids.length<ACSZ&&g++<ACSZ){const f=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&!acTooGood(T,fo(f))).map(f=>[f,faMeta(f)]).filter(x=>x[1].age<=ACAGE-3).sort((a,b)=>acadPri(T,b[0],b[1])-acadPri(T,a[0],a[1]))[0];if(!f||!signAcad(tid,f[0].vid))break}}
 function setAcad(tid,lvl){const T=S.teams[tid],A=acadOf(T);lvl=clamp(+lvl||0,0,2);if(lvl===A.lvl||!acadOpen())return false;
   if(!lvl){for(const id of A.ids){const p=S.players[id];if(!p)continue;if(p.fa||p.dem){p.acad=null;delete p.dem}else delete S.players[id]}A.ids=[]}if(payroll(T)-acadCost(T)+ACAD[lvl].c>budget(T))return false;
   A.lvl=lvl;return true}
@@ -3537,7 +3540,7 @@ function fwBid(key,mult,yrs,amt){const T=S.teams[S.user],c=fwCand(key);if(!fwOpe
   const sal=Math.min(MAXSAL,amt?Math.round(amt/5000)*5000:Math.round(c.ask*mult/5000)*5000);if(sal<c.ask)return false;if(fwBidWhy(T,c,sal))return false;
   S.fw.bids[key]={t:S.user,sal,yrs:clamp(+yrs||2,1,3)};return true}
 // Academy offers are bids too: they cost nothing extra (the slot is already paid for) but a player always prefers any main roster offer.
-function fwAcWhy(T,c){if(!c||(!c.vid&&!c.pid))return'Not available';if(c.pid&&!proAcOk(S.players[c.pid]))return'Only 23 or younger and 74 OVR or lower';const A=acadOf(T);if(!A.lvl)return'No academy';
+function fwAcWhy(T,c){if(!c||(!c.vid&&!c.pid))return'Not available';if(acTooGood(T,c.o))return`Too good for an academy deal (above ${acCapT(T)} OVR)`;if(c.pid&&!proAcOk(S.players[c.pid]))return'Only 23 or younger and 74 OVR or lower';const A=acadOf(T);if(!A.lvl)return'No academy';
   const n=A.ids.length+fwMyBids().filter(([k,b])=>b.ac&&k!==c.key).length;return n>=ACSZ?'Academy full':''}
 function fwBidAc(vid){const T=S.teams[S.user],key=String(vid).includes(':')?String(vid):'f:'+vid,c=fwCand(key);if(!fwOpen()||fwAcWhy(T,c))return false;S.fw.bids[key]={t:S.user,sal:0,yrs:0,ac:true};return true}
 // Tier 2 contracts (Belle, Dec 30): a tier 2 org can sign or re-sign a player for at most T2YRS years. Its future is too
@@ -3618,7 +3621,7 @@ function aiBids(){const pool=fwCands();let pool0=[];const out=[],cnt={};const F=
   return out}
 // Academy offers an AI team adds to its week's bids: young prospects for its open academy slots.
 function aiAcBids(T,out){const A=T.chal?{lvl:0,ids:[]}:acadOf(T);if(A.lvl&&A.ids.length<ACSZ){const want=ACSZ-A.ids.length;const mainK=new Set(out.filter(b=>b.t===T.id).map(b=>b.key));
-      const ps=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&!mainK.has('f:'+f.vid)).map(f=>[f,faMeta(f)]).sort((a,b)=>acadPri(T,b[0],b[1])-acadPri(T,a[0],a[1])).slice(0,want*3);
+      const ps=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&!mainK.has('f:'+f.vid)&&!acTooGood(T,fo(f))).map(f=>[f,faMeta(f)]).sort((a,b)=>acadPri(T,b[0],b[1])-acadPri(T,a[0],a[1])).slice(0,want*3);
       for(const [f] of ps.sort(()=>Math.random()-.5).slice(0,want))out.push({key:'f:'+f.vid,t:T.id,sal:0,yrs:0,ac:true})}}
 // End of a week: AI teams bid, then every player with offers picks one.
 // AI bids for the current week are placed when the week starts, so you can see them before it ends.
@@ -3670,7 +3673,7 @@ function fwScore(T,c,b){if(b.ac)return -1000;const g=fwGain(T,c),amb=ambition(c)
 // Interest: how good the deal is on its own, minus how far it trails the best offer. Only a standout deal reads near 100.
 const fwInt=(sc,best)=>sc<-500?5:clamp(Math.round(Math.min((sc-70)*1.25,100-(best-sc)*2.5)),1,100);
 // Is an offer still possible (budget, imports, roster room)? Returns the player a full AI team would cut, or null if it can't sign him.
-function fwValid(T,c,b){if(b.ac){const A=acadOf(T);return (c.vid||(c.pid&&proAcOk(S.players[c.pid])))&&A.lvl&&A.ids.length<ACSZ?{}:null}
+function fwValid(T,c,b){if(b.ac){if(acTooGood(T,c.o))return null;const A=acadOf(T);return (c.vid||(c.pid&&proAcOk(S.players[c.pid])))&&A.lvl&&A.ids.length<ACSZ?{}:null}
   if(fwImp(T,c)&&importsOf(T)>=impCap(T))return null;let room=capRoom(T),drop=null;
   if(T.players.length>=ROSTERMAX){if(isHuman(T.id))return null;const core=coreOf(T),pk=coreBest(core).pick;drop=core.filter(x=>!pk.includes(x)&&!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0];if(!drop)return null;room+=((S.players[drop.id].con||{}).sal||0)}
   if(room<b.sal&&!drop&&!isHuman(T.id)&&!firstPre()){const w=cutFor(T);if(w&&c.o-(fwImp(T,c)?2:0)-w.o>=5){drop=w;room+=((S.players[w.id].con||{}).sal||0)}}
