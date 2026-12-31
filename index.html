@@ -828,10 +828,20 @@ const subOfFlag=(reg,flag)=>{if(reg==='CN')return null;for(const [k] of OQP[reg]
 // and the LATAM Final and Last Chance are stages, not subregions. A player's subregion is subOfFlag(region, his flag), the same
 // rule tier 2 orgs use for their one-outsider limit.
 const subList=reg=>reg&&reg!=='CN'&&OQP[reg]?OQP[reg].filter(([k])=>k!=='LATAM'&&k!=='LCQ').map(([k,n])=>[k,n.replace(/ Qualifier$/,'')]):[];
+// A player's subregion (Belle, Dec 30): where he played his real 2026 open qualifier, not his flag (flags are nationality,
+// so a Chinese-flagged NA player is still NA). EVSUB maps each qualifier event in the data to its subregion. Tier 1 players
+// (no qualifier in the data), rookies and custom players fall back to the flag rule. SUBOVR fixes known tier 1 exceptions by id.
+const EVSUB={3167:'MENA',3175:'EU',3233:'EU',3177:'TR',3179:'NA',3186:'NA',3183:'BR',3187:'BR',3184:'LATAMN',3189:'LATAMN',3185:'LATAMS',3190:'LATAMS',
+  3201:'SEA',3202:'SEA',3203:'SEA',3204:'SEA',3205:'SEA',3206:'SEA',3207:'SEA',3208:'SEA',3209:'SEA',3210:'JP',3211:'KR'};
+const SUBOVR={'8376':'NA'};
+function plSub(reg,x){if(!reg||reg==='CN'||!OQP[reg])return null;const ks=OQP[reg].map(k=>k[0]),v=x&&x.vid!=null?String(x.vid):null,o=v&&SUBOVR[v];if(o&&ks.includes(o))return o;
+  // New rookies borrow a random event name for display, so their flag decides; a re-entering player keeps his real event.
+  const fm=v&&typeof FAMAP!=='undefined'?FAMAP.get(v):null,rk=(x&&x.rk)||(fm&&fm.rk),re=(x&&x.re)||(fm&&fm.re);
+  let ev=rk&&!re?null:x&&x.ev;if(ev==null&&!rk&&fm)ev=fm.ev;if(rk&&re){const g=FAMAP.get(String(re));if(g)ev=g.ev}const e=EVSUB[ev];if(e&&ks.includes(e))return e;return subOfFlag(reg,(x&&x.flag)||'un')}
 const mySub=reg=>{const U=typeof userChal==='function'?userChal():null;return U&&U.reg===reg&&subList(reg).some(([k])=>k===U.chal.p)?U.chal.p:null};
 // The subregion select: All plus each subregion with its count; yours is marked.
 function subSel(id,reg,cur,cnt,cls){const L=subList(reg);if(!L.length)return'';const me=mySub(reg);
-  return `<select id="${id}"${cls?` class="${cls}"`:''} title="A player's subregion comes from his country. Tier 2 orgs play the qualifier of their own subregion."><option value="all" ${cur==='all'?'selected':''}>All subregions</option>${L.map(([k,n])=>`<option value="${k}" ${k===cur?'selected':''}>${esc(n)}${k===me?' (yours)':''} (${cnt[k]||0})</option>`).join('')}</select>`}
+  return `<select id="${id}"${cls?` class="${cls}"`:''} title="A player's subregion is where he played his 2026 open qualifier, or his country if he didn't play one. Tier 2 orgs play the qualifier of their own subregion."><option value="all" ${cur==='all'?'selected':''}>All subregions</option>${L.map(([k,n])=>`<option value="${k}" ${k===cur?'selected':''}>${esc(n)}${k===me?' (yours)':''} (${cnt[k]||0})</option>`).join('')}</select>`}
 // The challenger org pool (real 2027 open qualifier teams from vlr.gg): [name, tag, colour, path, 0 for an unsigned mix].
 const CHAL0={"AM":[["Cloud9","C9","#24a4d8","NA"],["ENVY","NV","#1d1d22","NA"],["Shopify Rebellion Black","SR","#1d1d22","NA"],["YFP","YFP","#0f2fd8","NA"],["Oafs","OAF","#1d1d22","NA"],["counterfeit","COU","#725627","NA"],["Wildcard","WIL","#1c95d8","NA"],["QoR","QOR","#179bd8","NA"],["SÓ TEM VELHO","STV","#c56139","BR"],["2Game Esports","2G","#6940d8","BR"],["Team Solid","TS","#1d1d22","BR"],["Fluxo W7M","FX","#7000bb","BR"],["Next","NEX","#b0c539","BR"],["ELEVATE","ELV","#d72027","BR"],["BRASIL2002","BRA","#c5397d","BR"],["Mafiosos","MAF","#96c539","BR"],["LEONES","LEO","#915737","LATAMN"],["FUEGO","FUE","#d8592a","LATAMN"],["Chivas Esports","CHI","#314972","LATAMN"],["Contra","CON","#d89100","LATAMN"],["EL LEGADO","EL","#a939c5","LATAMS"],["University War","UW","#b20221","LATAMS",0],["ARG.MIX","AM","#397ac5","LATAMS",0],["9z Globant","9Z","#1d1d22","LATAMS"]],"EM":[["Eintracht Frankfurt","SGE","#d8242b","EU"],["Natus Vincere Junior","NAVI","#d8cb00","EU"],["Barça eSports","BAR","#cfab02","EU"],["CGN Esports","CGN","#1d1d22","EU"],["UCAM Esports Club","UCA","#03447a","EU"],["MIR","MIR","#1d1d22","EU"],["F9 EICAR","FE","#1d1d22","EU"],["Mandatory","MDY","#d81b32","EU"],["No Org No Problem","NONP","#39c57a","MENA",0],["Stallions Esports","STA","#d87d42","MENA"],["Mix My Miks","MMM","#7d1015","MENA",0],["Gamax Esports","GAM","#add82b","MENA"],["Eternal Fire","EF","#9a834d","TR"],["PCIFIC Esports","PCI","#26a7c2","TR"],["Fire Flux Esports","FF","#67b1d8","TR"],["Beşiktaş Esports","BJK","#d83331","TR"],["Trigon Titans","TT","#1d1d22","TR"],["Misa Esports","MIS","#1d1d22","TR"],["Galatasaray","GS","#d88f1e","TR"],["team apanthe","TEA","#1d1d22","TR",0]],"PA":[["Nongshim RedForce","NS","#cd1e25","KR"],["KIWOOM DRX","DRX","#1d1d22","KR"],["VARREL","VL","#bb985d","KR"],["ToBe Gaming","TOB","#d8b501","KR"],["30 Attack","3A","#a439c5","KR"],["Not Outdone Anywhere","NOA","#d8a436","KR"],["For You","FY","#d8a94b","KR"],["Dplus Esports","DK","#1d1d22","KR"],["DetonatioN FocusMe","DFM","#215dd8","JP"],["QT DIG∞","QT","#d80010","JP"],["REJECT","RC","#1d1d22","JP"],["FENNEL","FEN","#1d1d22","JP"],["Murash Gaming","MUR","#1d1d22","JP"],["LFT","LFT","#c5397f","JP"],["SCARZ","SZ","#d50e0a","JP"],["amenochihare","AME","#d87d6c","JP"],["Team Secret x BOOM","TS","#1d1d22","SEA"],["Sharper Esports","SHP","#072672","SEA"],["M&M","MM","#3963c5","SEA"],["Oasis Gaming","OAS","#1babc9","SEA"],["Jade Lions","JL","#1d1d22","SEA"],["Xipto Esports","XP","#ad0000","SEA"],["GODX","GOD","#c539b7","SEA"],["Fancy United Esports","FU","#d8b520","SEA"],["Da Nang GrandStand","DNG","#257ba7","SEA"],["Học Viện 96","HV9","#a9c539","SEA"],["Saigon Phantom","SP","#d5ac64","SEA"],["Shang","SHA","#c10210","SEA"],["AX ESPORTS","AXE","#b2c539","SEA"],["Original Gaming","ORI","#d49736","SEA"],["Chiiwa Gang","CG","#1d1d22","SEA"],["Fourdaboy","FOU","#2aa0cc","SEA"],["MF TEAM","MFT","#6cd8a1","SEA"],["theodore","THE","#78c539","SEA"],["OverPowered Youths","OY","#1d1d22","SEA"],["Salamander","SAL","#9439c5","SEA"],["Young","YOU","#c539c5","SEA"],["ATC team","ATC","#3b39c5","SEA"],["bONF1RE","BON","#c53968","SEA"],["VALO 5 WAKTU","V5W","#42c539","SEA"],["SENTINEL DOGS","SD","#c55c39","SEA"],["GEKKOU ESPORTS","GEK","#b2c539","SEA"],["Seventh Letter Gaming","SL","#ce2365","SEA"],["NEVERLAND713","NEV","#944e29","SEA"],["MeatZn","MEA","#84361b","SEA"],["TROOPERS","TRO","#9bc539","SEA"],["Finishers","FIN","#447590","SEA"],["Bonkers","BON","#d88c11","SEA"],["GodLike Esports","GOD","#1d1d22","SEA"],["Revenant XSpark","RX","#c9a250","SEA"],["Kryon Esports","KRY","#d83135","SEA"],["ZEXAR ESPORTS","ZEX","#915ed8","SEA"],["GOC Esports","GOC","#13bfd8","SEA"],["SIGN Esports","SIG","#d85f1d","SEA"],["RANKERS","RAN","#c58839","SEA"],["Trigger Point Esports","TP","#c70000","SEA"]],"CN":[["Dragon Ranger Gaming","DRG","#2752d8","TH"],["Nova Esports","NOVA","#1d1d22","TH"],["Any Questions Gaming","AQG","#1d1d22","VCNT"],["A Team","AT","#1d1d22","VCNT"],["Victory No Limits Gaming","VLG","#1d1d22","TH"],["KeepBest Gaming","KBG","#1d1d22","VCNT"],["Rare Atom","RA","#1d1d22","TH"],["Octagonal Disposition Gaming","ODG","#1d1d22","VCNT"],["FunPlus Phoenix","FPX","#1d1d22","TH"],["World Sports Invictus Gaming","WSIG","#1d1d22","VCNT"],["Titan Esports Club","TEC","#1d1d22","TH"],["Young Gaming","YG","#1d1d22","VCNT"],["Second E-Sport Club","SEC","#1d1d22","TH"],["Unsettled Resentment","UR","#1d1d22","VCNT"]]};
 // The real 2027 Kickoff qualifiers and their rosters (vlr.gg player ids), used for the first Kickoff of a new 2027 save.
@@ -987,7 +997,7 @@ const chalPick=(T,L,r)=>{let ok=L.filter(f=>chalCan(T,f));if(!ok.length)return n
 const CHOUT=2;
 // T2 orgs stick to their subregion (v2): at most one player from another subregion of the same region.
 const outCap=T=>T&&T.chal&&EV2()?1:CHOUT;
-const outSub=(f,T)=>T.reg!=='CN'&&!!T.chal&&subOfFlag(T.reg,f.flag)!==T.chal.p;
+const outSub=(f,T)=>T.reg!=='CN'&&!!T.chal&&plSub(T.reg,f)!==T.chal.p;
 const outsOf=T=>T.players.map(id=>S.players[id]).filter(p=>p&&!p.trial&&outSub(p,T)).length;
 // A free agent who has played in this save (signed and released, developed or declined) is judged on his current
 // rating, not the pool's starting number.
@@ -2823,7 +2833,7 @@ const RKCF={NA:['us','us','us','us','ca','ca'],BR:['br'],LATAMN:['mx','mx','mx',
   EU:['fr','es','gb','de','se','fi','pl','ru','ua','dk','pt','it','nl','be','cz','lt'],MENA:['sa','sa','ae','eg','ma','jo','kw','tn','lb'],TR:['tr'],
   KR:['kr'],JP:['jp'],SEA:['ph','ph','id','id','th','th','sg','vn','vn','my','au','in'],CN:['cn','cn','cn','tw','hk']};
 function rkSlots(r,reg,pool){const N=RKSZ[reg]||25,L=subList(reg).map(([k])=>k);if(!L.length)return Array(N).fill('CN');
-  const cnt={};for(const k of L)cnt[k]=0;for(const f of pool){const k=subOfFlag(reg,f.flag||'un');if(k in cnt)cnt[k]++}
+  const cnt={};for(const k of L)cnt[k]=0;for(const f of pool){const k=plSub(reg,f);if(k in cnt)cnt[k]++}
   const tot=L.reduce((a,k)=>a+cnt[k],0)||1,ex=N-RKMIN*L.length,q={};let left=ex;
   for(const k of L){q[k]=RKMIN+Math.floor(ex*cnt[k]/tot);left-=q[k]-RKMIN}
   const ord=L.slice().sort((a,b)=>(ex*cnt[b]/tot%1)-(ex*cnt[a]/tot%1));for(let i=0;left>0;i++,left--)q[ord[i%ord.length]]++;
@@ -2844,7 +2854,7 @@ function rookieClass(){S.seed=S.seed||String(Math.floor(Math.random()*1e9));S.ro
     const low=pool.filter(f=>f.ovr<=cut&&!S.players[faId(f.vid)]&&!S.rkUsed[f.vid]);
     // The themed core is n players; the class is filled out to 20-25 with low-end players (same role lean, low ceilings, no gems).
     for(let i=0;i<N;i++){let row;const fill=i>=n;
-      const sub=slots[i%slots.length],lowS=low.filter(f=>reg==='CN'||subOfFlag(reg,f.flag||'un')===sub);
+      const sub=slots[i%slots.length],lowS=low.filter(f=>reg==='CN'||plSub(reg,f)===sub);
       const src0=!fill&&i<nRe&&lowS.length?lowS[Math.floor(r()*lowS.length)]:null,src=src0?low.splice(low.indexOf(src0),1)[0]:null;
       const role=src?src.role:wr&&r()<.55?wr:r()<.08?'Flex':ROLES[Math.floor(r()*4)];
       const ka=r();const ar=ka<.35?null:ka<.48?'aim':ka<.61?'tac':ka<.74?'raw':ka<.87?'pol':'late';
@@ -4822,7 +4832,7 @@ function viewRosters(){
   // Same filters as the free agents list: role, country, search, sort.
   const q=RVW.q.trim().toLowerCase();let fr=rows.filter(x=>(RVW.role==='all'||x.p.role===RVW.role)&&(!q||x.p.name.toLowerCase().includes(q)||x.T.short.toLowerCase().includes(q)||x.T.name.toLowerCase().includes(q)||CTRY(x.p.flag||'un').toLowerCase().includes(q)));
   if(!RVW.sub||!subList(RVW.reg).some(([k])=>k===RVW.sub))RVW.sub='all';
-  const rsc={};if(subList(RVW.reg).length){for(const x of fr){const k=subOfFlag(RVW.reg,x.p.flag||'un');rsc[k]=(rsc[k]||0)+1}if(RVW.sub!=='all')fr=fr.filter(x=>subOfFlag(RVW.reg,x.p.flag||'un')===RVW.sub)}
+  const rsc={};if(subList(RVW.reg).length){for(const x of fr){const k=plSub(RVW.reg,x.p);rsc[k]=(rsc[k]||0)+1}if(RVW.sub!=='all')fr=fr.filter(x=>plSub(RVW.reg,x.p)===RVW.sub)}
   const cc={};for(const x of fr)cc[x.p.flag||'un']=(cc[x.p.flag||'un']||0)+1;if(RVW.ctry!=='all'&&!cc[RVW.ctry])cc[RVW.ctry]=0;
   const ctryOpts=Object.keys(cc).sort((a,b)=>CTRY(a).localeCompare(CTRY(b))).map(c=>[c,esc(CTRY(c))+' ('+cc[c]+')']);
   if(RVW.ctry!=='all')fr=fr.filter(x=>(x.p.flag||'un')===RVW.ctry);rows.length=0;rows.push(...fr);
@@ -5184,7 +5194,7 @@ function viewFA(){
   // Released pros sit in the same list as everyone else.
   const proE=proFAs().map(p=>{const lt=p.lastTeam&&S.teams[p.lastTeam],sx=proStats(p);return{pro:p.id,rz:resOf(p),vid:'pro-'+p.id,name:p.name,flag:p.flag,tag:lt?lt.short:'',reg:p.lastReg||(lt?lt.reg:p.from)||T.reg,role:p.role,ag:(p.ag||[]).slice(0,3),maps:sx.m,rt:sx.rt,acs:sx.acs,kd:sx.kd,src:sx.src,ovr:ovr(p),...Object.fromEntries(ATTRS.map(([k])=>[k,p[k]]))}});
   list=list.concat(proE.filter(f=>(FAV.reg==='all'||homeOf(f)===FAV.reg)&&(FAV.role==='all'||f.role===FAV.role)&&(!q||f.name.toLowerCase().includes(q)||f.tag.toLowerCase().includes(q)||CTRY(f.flag).toLowerCase().includes(q))));
-  const fsc={};if(subList(FAV.reg).length){for(const f of list){const k=subOfFlag(FAV.reg,f.flag||'un');fsc[k]=(fsc[k]||0)+1}if(FAV.sub!=='all')list=list.filter(f=>subOfFlag(FAV.reg,f.flag||'un')===FAV.sub)}
+  const fsc={};if(subList(FAV.reg).length){for(const f of list){const k=plSub(FAV.reg,f);fsc[k]=(fsc[k]||0)+1}if(FAV.sub!=='all')list=list.filter(f=>plSub(FAV.reg,f)===FAV.sub)}
   const cc={};for(const f of list)cc[f.flag||'un']=(cc[f.flag||'un']||0)+1;if(FAV.ctry!=='all'&&!cc[FAV.ctry])cc[FAV.ctry]=0;
   const ctryOpts=Object.keys(cc).sort((a,b)=>CTRY(a).localeCompare(CTRY(b))).map(c=>[c,esc(CTRY(c))+' ('+cc[c]+')']);
   if(FAV.ctry!=='all')list=list.filter(f=>(f.flag||'un')===FAV.ctry);
