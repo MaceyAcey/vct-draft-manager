@@ -1910,7 +1910,7 @@ function leaveP(p,T,ctx){if(ctx.won){const ch=S.events.ch&&S.events.ch.place&&S.
   let q=champs?.03:.1+.3*r;if(dov(p)>=teamOvr(T)+3)q+=champs?.05:.15;if(!starter)q+=.25;
   // A disappointing season (Belle, Dec 30): a team with a top-third roster in its region that finished in the bottom half
   // loses its good players more often. They want a team with a better shot at a trophy.
-  {const L=PTV().filter(t=>t.reg===T.reg).map(teamOvr).sort((a,b)=>b-a),top=L.indexOf(teamOvr(T))<=Math.floor(L.length/3);if(top&&r>=.5){q+=.15;if(dov(p)>=78)q+=.1}}
+  {const L=PTV().filter(t=>t.reg===T.reg).map(teamOvr).sort((a,b)=>b-a),top=L.indexOf(teamOvr(T))<=Math.floor(L.length/3);if(top&&r>=.5){q+=.25;if(dov(p)>=78)q+=.1}}
   if((p.tn||1)>=3&&champs)q*=.3;return clamp(q,0,.6)}
 const wantsOut=p=>!!(p&&p.wo===SYEAR());
 // Silver Tongue: a player who wants out can be talked into one more year (50% Normal, 90% Elite), one try a year,
@@ -2730,7 +2730,7 @@ function beginOffseason(){
   S.fad=S.fad||{};for(const p of did){if(p.team||!p.fa||!p.vid)continue;const f=FAMAP.get(String(p.vid));if(!f)continue;const b=f._b0||f,ks=ATTRS.map(([k])=>k).filter(k=>p[k]!=null&&b[k]!=null);if(ks.length)S.fad[p.vid]=Math.round(ks.reduce((x,k)=>x+p[k]-b[k],0)/ks.length)}
   // Qualifier rosters break up only after development, so their players still develop as rostered players.
   try{chalSeasonEnd()}catch(e){console.error(e)}
-  S.off={step:1,dev,ret:rets,qret,v2:1,v3:1};S.off.patch=rotatePool();try{S.off.patch.ag=agentPatch()}catch(e){console.error(e)}faDev();rookieClass();
+  S.off={step:1,dev,ret:rets,qret,v2:1,v3:1,ps:Object.fromEntries(PTV().map(T=>[T.id,T.starters.map(id=>S.players[id]).filter(Boolean).map(p=>[p.id,p.role,ovr(p)])]))};S.off.patch=rotatePool();try{S.off.patch.ag=agentPatch()}catch(e){console.error(e)}faDev();rookieClass();
   // The yearly re-rate runs right after development, so the offseason screen shows each player's final number.
   try{leagueRerate(true,true);leagueRerate(true,true);for(const x of dev){const p=S.players[x.id];if(p){x.nd=dov(p);x.pd=dpot(p)}}}catch(e){console.error(e)}try{newsScan()}catch(e){console.error(e)}
 }
@@ -3532,6 +3532,23 @@ const candAP=c=>{const o=c.pid?S.players[c.pid]:(S.players[faId(c.vid)]||FAMAP.g
 const ppt=T=>150000*(1+wealth(T))*(capRoom(T)<150000?.75:1)*(identOf(T)==='sell'?.7:1)*(identMod(T)==='allin'?1.4:1);
 // Identities change who a team goes after: rebuilding and developing teams want young upside and pass on veterans,
 // contenders lean toward proven veterans, sellers avoid older players.
+// Like-for-like (Belle, Dec 30): a team that lost a starter this offseason goes after a player of the same role and level,
+// so the five it had stays as intact as it can.
+function likeFor(T,c){const L=(S.off&&S.off.ps&&S.off.ps[T.id])||[];let b=0;for(const [id,r,o] of L){if(T.players.includes(id))continue;if(c.r===r||c.r==='Flex'||r==='Flex')b=Math.max(b,c.o>=o-2?1.5:.6)}return b}
+// Tier 1 teams buy young tier 2 stars (Belle, Dec 30: Fnatic buying kajaak from Apeks). Before free agency, a tier 1 team
+// with a plan for young talent (developing, rebuilding, buying) or one that lost a starter looks at the best players 22 and
+// under on tier 2 orgs in its region and pays out the rest of his contract if he improves its five. Up to 3 a region a year,
+// one per team and one per org.
+function aiT2Buy(){const per={},soldBy=new Set();for(const T of PTV().filter(T=>!isHuman(T.id)).sort(()=>Math.random()-.5)){const id=identOf(T),lost=likeLost(T);
+    const want=id==='dev'||id==='rebuild'?.6:id==='buy'?.45:lost?.35:.12;if(Math.random()>want||(per[T.reg]||0)>=3)continue;
+    const core=coreOf(T),base=coreBest(core).v;let best=null;
+    for(const C of Object.values(S.teams)){if(!C.chal||!C.chal.org||C.reg!==T.reg||isHuman(C.id)||soldBy.has(C.id))continue;
+      for(const pid of C.players){const p=S.players[pid];if(!p||p.trial||!p.vid||(p.age??30)>22||dov(p)<74)continue;const f=FAMAP.get(String(p.vid));if(!f||faTeam(p.vid))continue;
+        const g=coreBest(core.concat({o:ovr(p),r:p.role,ag:p.ag})).v-base+(dpot(p)-dov(p))*.15+likeFor(T,{o:ovr(p),r:p.role});const fee=chalFee(f),ask=faMeta(f).ask;
+        if(g<1||capRoom(T)<ask||moneyRoom(T)-ask<fee)continue;if(!best||g>best.g)best={g,p,C}}}
+    if(!best)continue;const {p,C}=best,nm=p.name;if(signFA(T.id,p.vid)){per[T.reg]=(per[T.reg]||0)+1;soldBy.add(C.id);logMove(T.id,'fa',nm,null,null,p.id);
+      try{newsAdd({k:'move',reg:T.reg,t:[T.id],w:2,h:`${esc(T.name)} buys ${esc(nm)} from ${esc(C.name)}`,b:`The ${p.age}-year-old ${esc(p.role.toLowerCase())} was one of the best young players in tier 2.`})}catch(e){}}}}
+const likeLost=T=>((S.off&&S.off.ps&&S.off.ps[T.id])||[]).some(([id])=>!T.players.includes(id));
 function idBonus(T,c){const id=identOf(T),{age,gap}=candAP(c);if(age==null)return 0;
   if(id==='rebuild'||id==='dev')return age<=22?1+Math.min(1.5,gap*.12):age>=28?-2:0;
   // Contenders and buyers want proven players (Belle, Dec 30: PRX replacing a starter with a consistently good veteran):
@@ -3559,7 +3576,7 @@ function aiBids(){const pool=fwCands();let pool0=[];const out=[],cnt={};const F=
     let cutW=bench||fpOnly?null:cutFor(T),cutSal=cutW?((S.players[cutW.id].con||{}).sal||0):0;
     const ev2=EV2();if(fpOnly)pool0=pool.filter(c=>dovN(c.o)>=85);let cash=moneyRoom(T)+(bench?((S.players[bench.id].con||{}).sal||0):0);
     const opts=[];for(const c of (fpOnly?pool0:pool)){const st=fwSt(c.key);if(st&&(fwShut(st)||st.teams.includes(T.id)))continue;if(T.chal&&c.vid&&chalOwn(c.vid))continue;if(T.chal&&EV2()){const ob=c.pid?S.players[c.pid]:FAMAP.get(String(c.vid));if(ob&&outSub(ob,T)&&(outsOf(T)>=outCap(T)||seeded('os'+c.key+T.id+SYEAR())()<.8))continue}const imp=fwImp(T,c);if(imp&&importsOf(T)>=impCap(T))continue;if(T.chal&&EV2()&&imp&&seeded('vi'+c.key+T.id+SYEAR())()<(T.reg==='CN'?.3:.8))continue;const ap=candAP(c),yr=conYrs(ap.age,ap.gap),cs=bidSalT(T,c,yr);let cut=null;if(cs>room){if(!cutW||c.o-(imp?2:0)-cutW.o<5||cs>room+cutSal)continue;cut=cutW}
-      const g=coreBest((cut?core.filter(x=>x.id!==cut.id):core).concat({o:c.o-(imp?2:0),r:c.r,ag:c.ag})).v-base;if(g<(short?.01:T.chal?.5:1-Math.min(.5,wealth(T)*.4)))continue;const fee=c.vid?chalFee({vid:c.vid}):0;if(fee&&moneyRoom(T)-c.ask<fee)continue;const gb=T.chal?g:g+idBonus(T,c);opts.push({c,g:gb,cut,yr,cs,fee,v:gb-(cs+fee)/(T.chal?250000*(1+tr):ppt(T))})}
+      const g=coreBest((cut?core.filter(x=>x.id!==cut.id):core).concat({o:c.o-(imp?2:0),r:c.r,ag:c.ag})).v-base;if(g<(short?.01:T.chal?.5:1-Math.min(.5,wealth(T)*.4)))continue;const fee=c.vid?chalFee({vid:c.vid}):0;if(fee&&moneyRoom(T)-c.ask<fee)continue;const gb=T.chal?g:g+idBonus(T,c)+likeFor(T,c);opts.push({c,g:gb,cut,yr,cs,fee,v:gb-(cs+fee)/(T.chal?250000*(1+tr):ppt(T))})}
     opts.sort((a,b)=>b.v-a.v);const n=short?Math.min(opts.length,5-T.players.length+1):T.chal?Math.min(opts.length,2+Math.round(tr*2)):opts.length&&opts[0].v>0&&opts[0].g>=1.5-Math.min(.75,wealth(T))?1:0;
     const pick=[];for(const o of opts){if(pick.length>=n)break;const st=fwSt(o.c.key),q=cnt[o.c.key]||0;
       if(st?o.g<2:q+Object.keys((F.off||{})[o.c.key]||{}).length>=6)continue;pick.push(o)}
@@ -3832,7 +3849,7 @@ function rotatePool(){const P=MAPS.slice(),last=S.lastPatch||MAPLAST0,W=m=>Math.
   if(!MAPS.includes(S.practice))S.practice=MAPS[0];if(S.ban&&!MAPS.includes(S.ban))S.ban=null;if(S.pick&&!MAPS.includes(S.pick))S.pick=null;
   for(const T of Object.values(S.teams))if(T.set){if(T.set.practice&&!MAPS.includes(T.set.practice))T.set.practice=MAPS[0];if(T.set.ban&&!MAPS.includes(T.set.ban))T.set.ban=null;if(T.set.pick&&!MAPS.includes(T.set.pick))T.set.pick=null}
   return {v:patchNo(),out,in:inn,pool:np.slice()}}
-function offFA(){aiAgentCamp();aiPoach();aiRichAcad();aiCoachBuys();if(MODE==='league'){aiAcadAge();aiFreeAgency();return}endExpired();aiRetool();aiTrades(5+Math.floor(Math.random()*4));aiPromoteAcad();aiAcadAge();aiOffers();openFW('off')}
+function offFA(){aiAgentCamp();aiPoach();aiRichAcad();aiCoachBuys();if(MODE==='league'){aiAcadAge();aiFreeAgency();return}endExpired();aiRetool();try{aiT2Buy()}catch(e){console.error(e)}aiTrades(5+Math.floor(Math.random()*4));aiPromoteAcad();aiAcadAge();aiOffers();openFW('off')}
 // A tier 2 org whose budget can't pay five minimum salaries folds in the offseason (Belle, Dec 30): you pick another
 // tier 2 org that can afford a roster, or take over a tier 1 team.
 const foldNeed=T=>MODE==='solo'&&!!(T&&T.chal&&S.off&&budget(T)<5*MINSAL);
