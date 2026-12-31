@@ -3111,7 +3111,7 @@ const IDK=['buy','sell','cont','retool','rebuild','dev'];
 // Modifiers: [name, identity, description].
 const IDM={allin:['All-in','buy','Going for it this split. Overpays for a player who makes it better and will even give up young talent.'],
   bargain:['Bargain hunting','buy','Tight budget. Wants upgrades but hates sending cash.'],
-  firesale:['Fire sale','sell','Over or near its budget. Takes almost any deal that lowers its payroll.'],
+  firesale:['Fire sale','sell','Over its budget. Takes almost any deal that lowers its payroll.'],
   expiring:['Clearing expiring deals','sell','Moves players on their last contract year cheaply, but not the rest.'],
   lockedin:['Locked in','cont','Believes in this five. Will not move a starter at all unless the split goes badly.'],
   roleswap:['Role swap','retool','Missing a role. Pays more for a player who fills it.'],
@@ -3129,20 +3129,23 @@ function identOf(T){if(!T)return null;if(isHuman(T.id))return humanIdent(T);cons
 function identMod(T){if(!T)return null;if(isHuman(T.id))return humanMod(T);return identOf(T)?S.idt.x[T.id]||null:null}
 const stRoles=T=>T.starters.map(id=>(S.players[id]||{}).role).filter(Boolean);
 const missRole=T=>{const r=stRoles(T);return r.includes('Flex')?null:['Duelist','Initiator','Controller','Sentinel'].find(x=>!r.includes(x))||null};
+// Budget room judged against the rest of the league (Belle, Dec 30): teams now spend most of their budget, so a fixed
+// dollar line put nearly every team in Fire sale. Fire sale is for a team actually over its budget.
+function roomPct(T,L,f){const v=f(T),a=L.map(f);return a.length>1?a.filter(x=>x<v).length/(a.length-1):.5}
 function pickIdent(T,k){const reg=PTV().filter(t=>t.reg===T.reg&&t.starters.length).sort((a,b)=>teamOvr(b)-teamOvr(a));const r=reg.length>1?reg.indexOf(T)/(reg.length-1):.5;
   const st=T.starters.map(id=>S.players[id]).filter(Boolean),ros=T.players.map(id=>S.players[id]).filter(Boolean);if(!st.length)return ['rebuild',null];
   const age=st.reduce((x,p)=>x+(p.age??24),0)/st.length,gap=ros.reduce((x,p)=>x+Math.max(0,dpot(p)-dov(p)),0)/Math.max(1,ros.length);
   const early=k.endsWith('kick')||k.endsWith('off');
-  const room=capRoom(T),R=repLvl(),exp=ros.filter(p=>p.con&&p.con.yrs<=1&&dov(p)>=R+2).length,pr=early?.5:regRank(T),rn=seeded('id'+T.id+k);
+  const room=capRoom(T),pR=roomPct(T,PTV(),capRoom),R=repLvl(),exp=ros.filter(p=>p.con&&p.con.yrs<=1&&dov(p)>=R+2).length,pr=early?.5:regRank(T),rn=seeded('id'+T.id+k);
   const sc={cont:(r<=.15?2.6:r<=.3?.8:0)+(pr<=.2?.8:0),dev:(r>.25?(age<=22&&gap>=5?2.6:age<=23&&gap>=4?1.3:0):0),
-    rebuild:(r>=.65?2:0)+(r>=.65&&age>=25?1:0)+(pr>=.7?.5:0),buy:(room>=450000?1.5:room>=250000?.8:0)+(r>.2&&r<.7?1:0)+(!early&&pr>.2&&pr<.6?.5:0),
-    sell:(room<150000?1.6:0)+(exp>=2?1.6:exp>=1?1:0)+(r>=.4&&r<=.85?.8:0)+(pr>=.55&&!k.endsWith('kick')?1:0),
+    rebuild:(r>=.65?2:0)+(r>=.65&&age>=25?1:0)+(pr>=.7?.5:0),buy:(pR>=.7?1.5:pR>=.45?.8:0)+(r>.2&&r<.7?1:0)+(!early&&pr>.2&&pr<.6?.5:0),
+    sell:(room<0?1.6:pR<=.2?.8:0)+(exp>=2?1.6:exp>=1?1:0)+(r>=.4&&r<=.85?.8:0)+(pr>=.55&&!k.endsWith('kick')?1:0),
     retool:(r>=.1&&r<=.55?2.3:0)+(!early&&pr-r>=.25?1.2:0)+(missRole(T)?.8:0)};
   for(const x in sc)sc[x]+=rn()*1.2;const id=Object.entries(sc).sort((a,b)=>b[1]-a[1])[0][0];
   // Modifiers: each has a condition, and even then only some teams take it.
   const ch=rn(),weak=Math.min(...st.map(dov)),avg=st.reduce((x,p)=>x+dov(p),0)/st.length;let x=null;
-  if(id==='buy')x=!early&&(pr<=.5||k.endsWith('cup2'))&&ch<.75?'allin':room<300000&&ch<.6?'bargain':null;
-  if(id==='sell')x=room<100000&&ch<.8?'firesale':exp>=2&&ch<.6?'expiring':null;
+  if(id==='buy')x=!early&&(pr<=.5||k.endsWith('cup2'))&&ch<.75?'allin':pR<.6&&ch<.6?'bargain':null;
+  if(id==='sell')x=room<0&&ch<.8?'firesale':exp>=2&&ch<.6?'expiring':null;
   // Locked in: a contender or a young, very talented five that believes in its roster. It drops once the split goes badly.
   const elite=avg>=82||(age<=23&&avg>=80);
   if((id==='cont'||id==='dev')&&(r<=.1||elite)&&!(!early&&pr>=.6)&&ch<(elite?.9:.5))x='lockedin';
@@ -3157,17 +3160,17 @@ function pickIdentT2(T,k){const st=T.starters.map(id=>S.players[id]).filter(Bool
   let peers=Object.values(S.teams).filter(t=>t.chal&&t.chal.org&&t.players.length&&t.chal.p===T.chal.p);if(peers.length<3)peers=Object.values(S.teams).filter(t=>t.chal&&t.chal.org&&t.players.length&&t.reg===T.reg);
   peers.sort((a,b)=>teamOvr(b)-teamOvr(a));const r=peers.length>1?peers.indexOf(T)/(peers.length-1):.5;
   const t1=PTV().filter(t=>t.reg===T.reg&&t.starters.length).map(teamOvr).sort((a,b)=>a-b),med=t1.length?t1[Math.floor(t1.length/2)]:99;
-  const run=teamOvr(T)>=med-1||(r===0&&T.chal.q&&teamOvr(T)>=med-5),room=chalRoom(T),rn=seeded('id2'+T.id+k);
+  const run=teamOvr(T)>=med-1||(r===0&&T.chal.q&&teamOvr(T)>=med-5),room=chalRoom(T),pR=roomPct(T,Object.values(S.teams).filter(t=>t.chal&&t.chal.org&&t.players.length&&t.reg===T.reg),chalRoom),rn=seeded('id2'+T.id+k);
   const age=st.reduce((x,p)=>x+(p.age??24),0)/st.length,gap=st.reduce((x,p)=>x+Math.max(0,dpot(p)-dov(p)),0)/st.length;
   const sc={cont:run?4:r<=.25?2:0,dev:age<=22&&gap>=4?2:age<=23&&gap>=3?.9:0,rebuild:r>=.75?1.4:0,
-    buy:(room>=250000?1.2:room>=120000?.5:0)+(r>.1&&r<.6?.9:0),sell:.6+(room<80000?1.6:0)+(r>=.5?.8:0),retool:(r>.1&&r<=.6?1.3:0)+(missRole(T)?.8:0)};
+    buy:(pR>=.7?1.2:pR>=.45?.5:0)+(r>.1&&r<.6?.9:0),sell:.6+(room<0?1.6:pR<=.15?.6:0)+(r>=.5?.8:0),retool:(r>.1&&r<=.6?1.3:0)+(missRole(T)?.8:0)};
   for(const x in sc)sc[x]+=rn()*1.2;const id=run?'cont':Object.entries(sc).sort((a,b)=>b[1]-a[1])[0][0];const ch=rn();let x=null;
   // Locked in is for the very top: an org stronger than a mid-table T1 team, or one of the best 5% of orgs in its league.
   // Other contenders still guard their starters, but can be talked into a deal that's too good to pass up.
   const all=Object.values(S.teams).filter(t=>t.chal&&t.chal.org&&t.players.length&&t.reg===T.reg).sort((a,b)=>teamOvr(b)-teamOvr(a)),top=all.indexOf(T)<Math.max(1,Math.round(all.length*.05));
   if(id==='cont')x=teamOvr(T)>=med+1||top?'lockedin':null;
-  if(id==='buy')x=room<150000||ch<.5?'bargain':null;
-  if(id==='sell')x=room<60000&&ch<.8?'firesale':st.filter(p=>p.con&&p.con.yrs<=1).length>=2&&ch<.6?'expiring':null;
+  if(id==='buy')x=pR<.5||ch<.5?'bargain':null;
+  if(id==='sell')x=room<0&&ch<.8?'firesale':st.filter(p=>p.con&&p.con.yrs<=1).length>=2&&ch<.6?'expiring':null;
   if(id==='retool')x=missRole(T)&&ch<.7?'roleswap':null;
   if(id==='rebuild')x=age>=25.5&&ch<.55?'youth':ch<.45?'prospects':null;
   return[id,x]}
