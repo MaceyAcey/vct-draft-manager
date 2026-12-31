@@ -2860,7 +2860,20 @@ const STDR={D:'Duelist',I:'Initiator',C:'Controller',S:'Sentinel'};
 function archStd(m){const U=METAU[m]||META0[m]||[],sh={};let tot=0;const key=ags=>ags.map(a=>(roleOf(a)||'?')[0]).sort().join('');
   for(const [c,w] of U){const k=key(c);sh[k]=(sh[k]||0)+w;tot+=w}const mx=Math.max(1e-9,...STDARCH.map(([,r])=>sh[r.split('').sort().join('')]||0));
   return STDARCH.map(([n,r])=>({n,s:Math.round(60+30*Math.sqrt((sh[r.split('').sort().join('')]||0)/mx)),sl:r.split('').map(x=>'r:'+STDR[x])})).sort((a,b)=>b.s-a.s)}
-const archList=map=>ARCH[map]||[];
+// Comp archetypes shift with each offseason patch (Belle, Dec 31): every save keeps its own offset per map and archetype
+// (S.arw), added to the admin score. archList returns the shifted list, cached until the next patch.
+const ARCC=new Map();
+const archList=map=>{const L=ARCH[map]||[],W=S&&S.arw&&S.arw[map];if(!W)return L;const k=map+'|'+(S.agwv||0)+'|'+L.length;let c=ARCC.get(k);
+  if(!c||c.src!==L){c={src:L,v:L.map(A=>W[A.n]?{...A,s:clamp(A.s+W[A.n],50,97)}:A)};ARCC.set(k,c)}return c.v};
+// Each patch: last year's shifts fade by half, then on every map the strongest archetype is usually nerfed and one of the
+// weaker ones buffed, by 6 to 14 points each. Returns the changes on the given maps for the patch notes.
+function archPatch(maps){S.arw=S.arw||{};const out=[];for(const m of ALLMAPS){const L=ARCH[m]||[];if(L.length<2)continue;const R=S.arw[m]=S.arw[m]||{};
+  for(const n of Object.keys(R)){R[n]=Math.round(R[n]*.5);if(!R[n])delete R[n]}
+  const eff=A=>A.s+(R[A.n]||0),srt=L.slice().sort((a,b)=>eff(b)-eff(a));
+  if(Math.random()<.75){const A=srt[0],d=6+Math.floor(Math.random()*9);R[A.n]=(R[A.n]||0)-d;if(maps.includes(m))out.push([m,A.n,-d])}
+  if(Math.random()<.75){const lo=srt.slice(Math.ceil(srt.length/2)),A=lo[Math.floor(Math.random()*lo.length)],d=6+Math.floor(Math.random()*9);if(A){R[A.n]=(R[A.n]||0)+d;if(maps.includes(m))out.push([m,A.n,d])}}
+  for(const A of L){const v=R[A.n];if(v==null)continue;const e=A.s+v;if(e>95)R[A.n]-=e-95;if(e<55)R[A.n]+=55-e;if(!R[A.n])delete R[A.n]}}
+  ARCC.clear();return out}
 const ARK=new Map();
 // How many of an archetype's slots a comp fills (best assignment).
 function archK(A,ags){const k=A.sl.join('|')+'#'+ags.slice().sort().join('|');if(ARK.has(k))return ARK.get(k);let b=0;for(const pm of PERM5){let n=0;for(let i=0;i<5;i++)if(slotOk(A.sl[i],ags[pm[i]]))n++;if(n>b)b=n;if(b===5)break}if(ARK.size>20000)ARK.clear();ARK.set(k,b);return b}
@@ -3901,6 +3914,7 @@ function agentPatch(){const W=S.agw=S.agw||AGW0(),W0={...W},pk=S.agentPicks||{},
   S.mpr=S.mpr||{};const MP=S.mapPlays||{},MG=S.mapAg||{};for(const m of ALLMAPS){const base=MAPAG[m]||{},R=S.mpr[m]=S.mpr[m]||{},n=(MP[m]||0)*2;
     for(const a of ALLAG){const old=R[a]!=null?R[a]:(base[a]??0),act=n?100*((MG[m]||{})[a]||0)/n:old,dw=W[a]-W0[a];
       let v=AGPT.old*old+AGPT.act*act+AGPT.base*(base[a]??0);v*=1+dw/AGPT.mul;if(dw>0)v+=dw*AGPT.add;R[a]=clamp(Math.round(v),0,100)}}
+  try{out.arch=archPatch(MAPS)}catch(e){console.error(e);out.arch=[]}
   S.agwv=(S.agwv||0)+1;S.agp={y:SYEAR()+1,...out};if(typeof ACC!=='undefined')ACC.clear();
   MFC.clear();return out}
 function rotatePool(){const P=MAPS.slice(),last=S.lastPatch||MAPLAST0,W=m=>Math.max(1,MAPW[m]??50);
@@ -4622,7 +4636,9 @@ function viewOffseason(){
       :`<p class="note">No map changes this patch. The map pool stays ${MAPS.join(', ')}.</p>`;
     if(P&&P.ag){const it=agChip;
       body+=`<h3 class="mlbl" style="margin-top:16px">Agent balance</h3><p class="note" style="margin:0 0 6px">Buffed agents make every comp they're in stronger, and nerfed agents make theirs weaker. Double arrows are big changes. In every archetype slot that takes a sub-role, the strongest agent is the meta pick, so buffs and nerfs reshuffle who plays.</p>
-      <div class="rlab">Buffs</div><div class="agbal">${P.ag.buff.map(x=>it(x,1)).join('')||'<span class="note">None</span>'}</div><div class="rlab">Nerfs</div><div class="agbal">${P.ag.nerf.map(x=>it(x,0)).join('')||'<span class="note">None</span>'}</div>`}
+      <div class="rlab">Buffs</div><div class="agbal">${P.ag.buff.map(x=>it(x,1)).join('')||'<span class="note">None</span>'}</div><div class="rlab">Nerfs</div><div class="agbal">${P.ag.nerf.map(x=>it(x,0)).join('')||'<span class="note">None</span>'}</div>
+      ${(P.ag.arch||[]).length?`<h3 class="mlbl" style="margin-top:16px">Comp changes</h3><p class="note" style="margin:0 0 6px">How strong each comp archetype is on a map shifts too: the best comp on a map usually gets weaker and a weaker one stronger.</p>
+      <div class="agbal">${P.ag.arch.map(([m,n,d])=>`<span class="tag" style="margin:2px">${esc(m)}: ${esc(n)} <b style="color:${d>0?'var(--acc)':'#e0605a'}">${d>0?'▲ +':'▼ '}${d}</b></span>`).join('')}</div>`:''}`}
     body+=`<div class="actions"><button class="pri" data-offstep="3">Next: development</button></div>`}
   else if(v===3){const rows=o.dev.filter(x=>S.players[x.id]).sort((a,b)=>((b.nd??0)-(b.od??0))-((a.nd??0)-(a.od??0))).map(x=>{const p=S.players[x.id],xo=x.od??dovN(x.o),xn=x.nd??dovN(x.n),d=xn-xo;
       return `<tr><td class="pc">${pLink(x.id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}</td><td class="n">${x.age}</td><td class="n">${x.m&&x.rt!=null?`<span class="cb hp" style="${heat(x.rt,...SRNG.rt)}" title="${x.q?'Open qualifier rating, '+x.m+' maps':x.m+' maps'}">${x.rt.toFixed(2)}</span>${x.q?'<small class="sub">Qualifiers</small>':''}`:'–'}</td><td class="n">${xo}</td><td class="n"><b>${xn}</b></td><td class="n"><span class="pmv ${d>0?'up':d<0?'dn':''}">${d>0?'+':''}${d}</span></td><td class="n"><span class="pgr">${GRD[gIdx(x.pd??dovN(x.pot))]}</span></td><td class="note">${[x.aa>0?'Young, still growing':x.aa<0?'Past their peak':'',x.pf>0?(x.q?'Strong qualifiers':'Strong season'):x.pf<0?(x.q?'Weak qualifiers':'Weak season'):'',x.bbd?`Boom odds ${x.bbd>0?'+':''}${x.bbd}%`:'',x.dt==='boom'?'Boom year':x.dt==='bust'?'Bust year':'',x.pd!=null&&xn>=x.pd?'Reached potential':''].filter(Boolean).join(' · ')||'Steady'}</td></tr>`}).join('');
