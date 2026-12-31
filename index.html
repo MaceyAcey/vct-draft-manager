@@ -3611,7 +3611,9 @@ function aiBids(){const pool=fwCands();let pool0=[];const out=[],cnt={};const F=
   for(const T of PTV().concat(MODE==='solo'?T2B():[]).sort(()=>Math.random()-.5)){if(isHuman(T.id))continue;
     // First preseason: a full tier 1 roster keeps everyone. It can still open academy offers and add an 85+ star as an extra
     // player (never cutting anyone for him).
-    const fpOnly=!T.chal&&firstPre()&&T.players.length>=5;if(fpOnly&&T.players.length>=ROSTERMAX){aiAcBids(T,out);continue}const tr=t2Rich(T);if(T.chal&&T.players.length>=6)continue;const rk=T.chal?1:regRank(T),core=coreOf(T),base=coreBest(core).v;
+    const fpOnly=!T.chal&&firstPre()&&T.players.length>=5;if(fpOnly&&T.players.length>=ROSTERMAX){aiAcBids(T,out);continue}const tr=t2Rich(T);if(T.chal&&T.players.length>=6)continue;
+    // First preseason (Belle, Dec 30): the Kickoff qualifiers are already played, so a tier 2 roster of five stays as it is.
+    if(T.chal&&firstPre()&&T.players.length>=5)continue;const rk=T.chal?1:regRank(T),core=coreOf(T),base=coreBest(core).v;
     const short=T.players.length<5;let room=capRoom(T);
     const bench=T.players.length>=ROSTERMAX?coreOf(T).filter(x=>!coreBest(core).pick.includes(x)).sort((a,b)=>a.o-b.o)[0]:null;
     if(T.players.length>=ROSTERMAX&&!bench)continue;if(bench)room+=((S.players[bench.id].con||{}).sal||0);
@@ -3939,7 +3941,7 @@ function starBackstop(){if(!EV2())return 0;let n=0;
     if(signCand(best.T.id,{key:'p:'+p.id,o:ovr(p),r:p.role,ag:p.ag,pid:p.id},sal,1)){best.T.starters=bestFive(best.T);n++}}
   return n}
 function lateSign(){let n=0;try{n+=starBackstop()}catch(e){console.error(e)}for(const p of proFAs().sort((a,b)=>dov(b)-dov(a))){if(dov(p)<78)break;const o=ovr(p),sal0=salFor(eovr(p));let best=null;
-  for(const T of PTV().concat(MODE==='solo'?T2B():[])){if(isHuman(T.id))continue;if(T.chal&&T.players.length>=6)continue;const imp=isImport(p,T);if(imp&&importsOf(T)>=impCap(T))continue;
+  for(const T of PTV().concat(MODE==='solo'?T2B():[])){if(isHuman(T.id))continue;if(T.chal&&(T.players.length>=6||(firstPre()&&T.players.length>=5)))continue;const imp=isImport(p,T);if(imp&&importsOf(T)>=impCap(T))continue;
     const core=coreOf(T),base=coreBest(core).v;let room=capRoom(T),drop=T.players.length>=ROSTERMAX||room<sal0*.6?cutFor(T):T.players.length>=5?benchFor(T,{o,r:p.role,ag:p.ag,pid:p.id}):null;
     if((T.players.length>=ROSTERMAX||room<sal0*.6||T.players.length>=5)&&!drop)continue;if(drop&&o-(imp?2:0)-drop.o<3)continue;if(drop)room+=((S.players[drop.id].con||{}).sal||0);
     const ly=1+Math.floor(Math.random()*3),sal=EV2()?bidSal({ask:sal0},ly):Math.min(sal0,offerCap(T),Math.floor(room/5000)*5000);if(sal<MINSAL||(EV2()&&(sal>room||sal>offerCap(T))))continue;
