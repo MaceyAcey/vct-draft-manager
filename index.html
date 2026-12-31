@@ -950,8 +950,10 @@ function chalPrize(id,v,ev){const T=S.teams[id];if(!T||!T.chal||!T.chal.org||!v)
 function chalSeasonEnd(){try{orgTrim()}catch(e){console.error(e)}for(const T of Object.values(S.teams))if(T.chal){T.chal.ex=[];
   if(!T.chal.org){T.chal.q=false;for(const id of T.players.slice())chalLeave(id);continue}
   // Salaried orgs: contracts already ticked down with everyone else's; expiring players become free agents (the org may re-sign some before Kickoff).
-  // The bank rolls over like tier 1: what's left after salaries, plus the yearly allowance.
-  const left=chalLeft(T);T.chal.lastPrize=T.prizeY||0;T.prizeY=0;
+  // The bank rolls over like tier 1: what's left after the season's spend (payroll locked at the first match, plus signings
+  // during the season), plus sponsor money. Contracts have already ticked down here, so payroll(T) would only count the
+  // players who stay, and used to leave the season just played unpaid (Belle, Dec 30).
+  const left=budget(T)-(T.spent!=null?T.spent:payroll(T));T.spent=null;T.chal.lastPrize=T.prizeY||0;T.prizeY=0;
   // v2: no yearly allowance. Sponsors pay T2SPB plus T2SPQ for each tier 1 event the org qualified for this season.
   if(EV2()){const sp=T2SPB+T2SPQ*Math.min(3,T.chal.qn||0);T.chal.lastSpon=sp;T.chal.lqn=T.chal.qn||0;T.chal.qn=0;T.bank=Math.max(0,left)+sp}else T.bank=Math.max(T2ALLOW*.5,left+T2ALLOW);
   if(isHuman(T.id))continue;for(const id of T.players.slice()){const p=S.players[id];if(!p)continue;if(!(p.con&&p.con.yrs>0))chalLeave(id)}}}
@@ -1722,7 +1724,8 @@ const salOK=(T,add,rem=0)=>addCost(T,add,rem)<=moneyRoom(T);
 // The most salary a team can add with the money it has, counting the tax on any part above the line.
 const capRoom=T=>{const m=moneyRoom(T),pp=plPay(T);if(m<=0)return m;const below=Math.max(0,TAXLINE-pp);return m<=below?m:below+(m-below)/(1+TAXR)};
 const charge=(T,v)=>{if(S.locked)T.spent=(T.spent??payroll(T))+v};
-function lockBudgets(){if(S.locked)return;for(const T of PTV())T.spent=payroll(T);S.locked=true}
+// Tier 2 orgs lock their season's payroll too (Belle, Dec 30), so the season end charges the salaries of the season just played.
+function lockBudgets(){if(S.locked)return;for(const T of PTV())T.spent=payroll(T);for(const T of Object.values(S.teams))if(T.chal&&T.chal.org)T.spent=payroll(T);S.locked=true}
 // End of season: unspent money rolls into next season's budget on top of the new allowance.
 
 // ---------- coaches ----------
