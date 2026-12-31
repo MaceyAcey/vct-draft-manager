@@ -1668,14 +1668,17 @@ function acVis(T){const id=identOf(T),r=seeded('acv'+T.id+SYEAR())();let pipe=id
 const acNeed=(T,r)=>{const st=T.starters.map(id=>S.players[id]).filter(Boolean),to=teamOvr(T),L=st.filter(p=>p.role===r);if(!L.length)return 6;const w=L.sort((a,b)=>dov(a)-dov(b))[0];return ((w.age??24)>=27?3:0)+(w.con&&w.con.yrs<=1?2:0)+Math.max(0,to-dov(w))*.5};
 // Pipeline players: academy players in a role the main roster will need (need 3+), the best of them up to the plan's count.
 const acPipeIds=T=>{const A=acadOf(T),n=acVis(T).pipe;return new Set(A.ids.map(id=>S.players[id]).filter(p=>p&&acNeed(T,p.role==='Flex'?ROLE4.reduce((a,b)=>acNeed(T,a)>=acNeed(T,b)?a:b):p.role)>=3).sort((a,b)=>dpot(b)-dpot(a)).slice(0,n).map(p=>p.id))};
-function acadPri(T,f,fm){const base=fm.pot-Math.max(0,fm.age-21)*3;if(T.chal)return base;const st=T.starters.map(id=>S.players[id]).filter(Boolean),to=teamOvr(T),A=acadOf(T);
+// Speed (Dec 30): the team-level part is worked out once, and each candidate is scored once before sorting.
+function acadPriF(T){if(T.chal)return(f,fm)=>fm.pot-Math.max(0,fm.age-21)*3;const st=T.starters.map(id=>S.players[id]).filter(Boolean),to=teamOvr(T),A=acadOf(T);
   // Pipeline spots still open: sign for the role the main roster needs. Otherwise sign for resale: young, high potential.
-  if(acPipeIds(T).size>=acVis(T).pipe)return base+Math.max(0,fm.pot-(fm.ovr??fm.pot))*.3+(fm.age<=18?3:0);
+  const sell=acPipeIds(T).size>=acVis(T).pipe;
   const need=r=>{const L=st.filter(p=>p.role===r);if(!L.length)return 6;const w=L.sort((a,b)=>dov(a)-dov(b))[0];return ((w.age??24)>=27?3:0)+(w.con&&w.con.yrs<=1?2:0)+Math.max(0,to-dov(w))*.5};
-  const have=r=>A.ids.filter(id=>(S.players[id]||{}).role===r).length;
-  const n=f.role==='Flex'?Math.max(...ROLE4.map(need))*.6:need(f.role)-5*have(f.role);return base+n*1.5}
+  const have=r=>A.ids.filter(id=>(S.players[id]||{}).role===r).length,nd={};for(const r of ROLE4)nd[r]=need(r)-5*have(r);const flex=Math.max(...ROLE4.map(need))*.6;
+  return(f,fm)=>{const base=fm.pot-Math.max(0,fm.age-21)*3;if(sell)return base+Math.max(0,fm.pot-(fm.ovr??fm.pot))*.3+(fm.age<=18?3:0);return base+(f.role==='Flex'?flex:(nd[f.role]??0))*1.5}}
+const acadPri=(T,f,fm)=>acadPriF(T)(f,fm);
+const acadSort=(T,xs)=>{const sc=acadPriF(T);return xs.map(x=>[x,sc(x[0],x[1])]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])};
 function fillAcad(tid){const T=S.teams[tid],A=acadOf(T);if(!A.lvl)return;let g=0;
-  while(A.ids.length<ACSZ&&g++<ACSZ){const f=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&!acTooGood(T,fo(f))).map(f=>[f,faMeta(f)]).filter(x=>x[1].age<=ACAGE-3).sort((a,b)=>acadPri(T,b[0],b[1])-acadPri(T,a[0],a[1]))[0];if(!f||!signAcad(tid,f[0].vid))break}}
+  while(A.ids.length<ACSZ&&g++<ACSZ){const f=acadSort(T,(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&!acTooGood(T,fo(f))).map(f=>[f,faMeta(f)]).filter(x=>x[1].age<=ACAGE-3))[0];if(!f||!signAcad(tid,f[0].vid))break}}
 function setAcad(tid,lvl){const T=S.teams[tid],A=acadOf(T);lvl=clamp(+lvl||0,0,2);if(lvl===A.lvl||!acadOpen())return false;
   if(!lvl){for(const id of A.ids){const p=S.players[id];if(!p)continue;if(p.fa||p.dem){p.acad=null;delete p.dem}else delete S.players[id]}A.ids=[]}if(payroll(T)-acadCost(T)+ACAD[lvl].c>budget(T))return false;
   A.lvl=lvl;return true}
@@ -3625,7 +3628,7 @@ function aiBids(){const pool=fwCands();let pool0=[];const out=[],cnt={};const F=
   return out}
 // Academy offers an AI team adds to its week's bids: young prospects for its open academy slots.
 function aiAcBids(T,out){const A=T.chal?{lvl:0,ids:[]}:acadOf(T);if(A.lvl&&A.ids.length<ACSZ){const want=ACSZ-A.ids.length;const mainK=new Set(out.filter(b=>b.t===T.id).map(b=>b.key));
-      const ps=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&!mainK.has('f:'+f.vid)&&!acTooGood(T,fo(f))).map(f=>[f,faMeta(f)]).sort((a,b)=>acadPri(T,b[0],b[1])-acadPri(T,a[0],a[1])).slice(0,want*3);
+      const ps=acadSort(T,(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&!mainK.has('f:'+f.vid)&&!acTooGood(T,fo(f))).map(f=>[f,faMeta(f)])).slice(0,want*3);
       for(const [f] of ps.sort(()=>Math.random()-.5).slice(0,want))out.push({key:'f:'+f.vid,t:T.id,sal:0,yrs:0,ac:true})}}
 // End of a week: AI teams bid, then every player with offers picks one.
 // AI bids for the current week are placed when the week starts, so you can see them before it ends.
