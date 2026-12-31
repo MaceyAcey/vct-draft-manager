@@ -1654,8 +1654,25 @@ const proAcOk=p=>!!p&&(p.age??24)<=23&&dovN(ovr(p))<=74;
 function signAcadPro(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||p.acad||!proAcOk(p))return false;const A=acadOf(T);if(!A.lvl||A.ids.length>=ACSZ)return false;
   p.acad=tid;p.dem=true;p.con=null;p.acg=0;p.since=SYEAR();A.ids.push(pid);logMove(tid,'acsign',p.name,null,null,pid);return true}
 // Empty academy slots are filled with the best young unsigned qualifier players in the region when a stage ends.
+// A planned academy (Belle, Dec 30): AI teams sign prospects for the starters they will need to replace. A role with no
+// starter, or whose starter is old (27+), on his last contract year or below the team's level, counts most; a role the
+// academy already covers counts less for each prospect it has there.
+// Each AI academy has a plan for the season (Belle, Dec 30), from the team's identity: a pipeline of future starters,
+// prospects developed to sell high, or both. pipe is how many academy spots go to future starters.
+const ACVN={pipe:'Plan: pipeline for the main roster',sell:'Plan: developing players to sell',both:'Plan: a pipeline and players to sell'};
+function acVis(T){const id=identOf(T),r=seeded('acv'+T.id+SYEAR())();let pipe=id==='rebuild'||id==='dev'?3+(r<.5?1:0):id==='sell'?(r<.5?0:r<.85?1:2):id==='cont'||id==='lockedin'?1+(r<.5?1:0):r<.33?1:r<.66?2:3;
+  return{pipe,m:pipe>=3?'pipe':pipe<=0?'sell':'both'}}
+const acNeed=(T,r)=>{const st=T.starters.map(id=>S.players[id]).filter(Boolean),to=teamOvr(T),L=st.filter(p=>p.role===r);if(!L.length)return 6;const w=L.sort((a,b)=>dov(a)-dov(b))[0];return ((w.age??24)>=27?3:0)+(w.con&&w.con.yrs<=1?2:0)+Math.max(0,to-dov(w))*.5};
+// Pipeline players: academy players in a role the main roster will need (need 3+), the best of them up to the plan's count.
+const acPipeIds=T=>{const A=acadOf(T),n=acVis(T).pipe;return new Set(A.ids.map(id=>S.players[id]).filter(p=>p&&acNeed(T,p.role==='Flex'?ROLE4.reduce((a,b)=>acNeed(T,a)>=acNeed(T,b)?a:b):p.role)>=3).sort((a,b)=>dpot(b)-dpot(a)).slice(0,n).map(p=>p.id))};
+function acadPri(T,f,fm){const base=fm.pot-Math.max(0,fm.age-21)*3;if(T.chal)return base;const st=T.starters.map(id=>S.players[id]).filter(Boolean),to=teamOvr(T),A=acadOf(T);
+  // Pipeline spots still open: sign for the role the main roster needs. Otherwise sign for resale: young, high potential.
+  if(acPipeIds(T).size>=acVis(T).pipe)return base+Math.max(0,fm.pot-(fm.ovr??fm.pot))*.3+(fm.age<=18?3:0);
+  const need=r=>{const L=st.filter(p=>p.role===r);if(!L.length)return 6;const w=L.sort((a,b)=>dov(a)-dov(b))[0];return ((w.age??24)>=27?3:0)+(w.con&&w.con.yrs<=1?2:0)+Math.max(0,to-dov(w))*.5};
+  const have=r=>A.ids.filter(id=>(S.players[id]||{}).role===r).length;
+  const n=f.role==='Flex'?Math.max(...ROLE4.map(need))*.6:need(f.role)-5*have(f.role);return base+n*1.5}
 function fillAcad(tid){const T=S.teams[tid],A=acadOf(T);if(!A.lvl)return;let g=0;
-  while(A.ids.length<ACSZ&&g++<ACSZ){const f=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)).map(f=>[f,faMeta(f)]).filter(x=>x[1].age<=ACAGE-3).sort((a,b)=>(b[1].pot-Math.max(0,b[1].age-21)*3)-(a[1].pot-Math.max(0,a[1].age-21)*3))[0];if(!f||!signAcad(tid,f[0].vid))break}}
+  while(A.ids.length<ACSZ&&g++<ACSZ){const f=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)).map(f=>[f,faMeta(f)]).filter(x=>x[1].age<=ACAGE-3).sort((a,b)=>acadPri(T,b[0],b[1])-acadPri(T,a[0],a[1]))[0];if(!f||!signAcad(tid,f[0].vid))break}}
 function setAcad(tid,lvl){const T=S.teams[tid],A=acadOf(T);lvl=clamp(+lvl||0,0,2);if(lvl===A.lvl||!acadOpen())return false;
   if(!lvl){for(const id of A.ids){const p=S.players[id];if(!p)continue;if(p.fa||p.dem){p.acad=null;delete p.dem}else delete S.players[id]}A.ids=[]}if(payroll(T)-acadCost(T)+ACAD[lvl].c>budget(T))return false;
   A.lvl=lvl;return true}
@@ -3601,7 +3618,7 @@ function aiBids(){const pool=fwCands();let pool0=[];const out=[],cnt={};const F=
   return out}
 // Academy offers an AI team adds to its week's bids: young prospects for its open academy slots.
 function aiAcBids(T,out){const A=T.chal?{lvl:0,ids:[]}:acadOf(T);if(A.lvl&&A.ids.length<ACSZ){const want=ACSZ-A.ids.length;const mainK=new Set(out.filter(b=>b.t===T.id).map(b=>b.key));
-      const ps=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&!mainK.has('f:'+f.vid)).map(f=>[f,faMeta(f)]).sort((a,b)=>(b[1].pot-Math.max(0,b[1].age-21)*3)-(a[1].pot-Math.max(0,a[1].age-21)*3)).slice(0,want*3);
+      const ps=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&!mainK.has('f:'+f.vid)).map(f=>[f,faMeta(f)]).sort((a,b)=>acadPri(T,b[0],b[1])-acadPri(T,a[0],a[1])).slice(0,want*3);
       for(const [f] of ps.sort(()=>Math.random()-.5).slice(0,want))out.push({key:'f:'+f.vid,t:T.id,sal:0,yrs:0,ac:true})}}
 // End of a week: AI teams bid, then every player with offers picks one.
 // AI bids for the current week are placed when the week starts, so you can see them before it ends.
@@ -3796,6 +3813,8 @@ function acSell(sid,pid){const p=S.players[pid],T0=S.teams[sid];if(!p||dov(p)<64
   (p.hist=p.hist||[]).push([B.id,hiL(),null,hiY()]);lockNew(p);B.players.push(pid);B.starters=bestFive(B);
   logMove(sid,'sale',p.name,null,{to:B.id,fee},pid);logMove(B.id,'buy',p.name,null,{from:sid,fee},pid);return B.id}
 function aiAcadAge(){for(const T of PTV()){if(isHuman(T.id))continue;const A=acadOf(T);if(!A.lvl&&!A.ids.length)continue;let cut=0;
+  // Academies developing players to sell move a non-pipeline prospect once he's worth a lot (72+ OVR or 85+ potential, 19+).
+  if(A.lvl&&acVis(T).pipe<3){const pipe=acPipeIds(T);for(const id of A.ids.slice()){const p=S.players[id];if(!p||pipe.has(id)||(p.age??20)<19||acOld(p))continue;if((dov(p)>=72||dpot(p)>=85)&&Math.random()<.5){const nm=p.name;if(acSell(T.id,id))logMove(T.id,'sale',nm,null,null,id)}}}
   for(const id of A.ids.slice()){const p=S.players[id];if(!p||!acOld(p))continue;if(acSell(T.id,id))continue;const nm=p.name;if(cutProspect(T.id,id)){logMove(T.id,'acrel',nm,null,null,S.players[id]?id:null);cut++}}
   if(A.lvl&&!fwOpen())fillAcad(T.id)}}
 // noFA: during the season (Belle, Dec 30: a 79 sat in an academy behind two starters in the 60s) there's no free agency to
@@ -4808,7 +4827,7 @@ function teamMovesHtml(T){const A=acadOf(T);const mv=(S.tx||[]).filter(x=>x.t===
   const aps=A.ids.map(id=>S.players[id]).filter(Boolean).sort((x,y)=>eovr(y)-eovr(x));
   const ac=A.lvl?(aps.length?`<div class="mteam acm"><div class="scroll"><table class="mtab"><thead><tr><th class="pc">Player</th><th>Role</th><th>Agents</th><th class="n">OVR</th><th class="n">POT</th><th class="n">Age</th></tr></thead><tbody>${aps.map(p=>`<tr><td class="pc">${pLink(p.id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}${p.dem?'<small class="sub">Sent down</small>':''}</td><td>${esc(p.role||'')}</td><td class="mag">${(p.ag||[]).slice(0,3).map(agIcon).join('')}</td><td class="n"><span class="cb hp" style="${heat(dov(p),60,92)}">${dov(p)}</span></td><td class="n">${p.pot==null?'–':potG(p)}</td><td class="n">${p.age??'–'}</td></tr>`).join('')}</tbody></table></div></div>`:'<div class="panel"><p class="note" style="margin:0">No players yet.</p></div>'):'';
   if(!A.lvl&&!mv.length)return'';
-  return `<div class="pgrid"><div><h3 class="mlbl">Academy${A.lvl?'':' · none'}</h3>${A.lvl?ac:'<div class="panel"><p class="note" style="margin:0">This team does not run an academy.</p></div>'}</div>
+  return `<div class="pgrid"><div><h3 class="mlbl">Academy${A.lvl?(!isHuman(T.id)&&!T.chal?` · ${ACVN[acVis(T).m]}`:''):' · none'}</h3>${A.lvl?ac:'<div class="panel"><p class="note" style="margin:0">This team does not run an academy.</p></div>'}</div>
   <div><h3 class="mlbl">Roster moves</h3><div class="panel">${mv.length?mv.map(x=>`<div class="mvr"><small>${esc(SLBL(x.y).split(' · ')[0])} · ${esc(x.ph)}</small><span>${x.k==='trade'&&x.d?trDesc(x.d,T.id):x.k==='acad'?MVTXT.acad:x.k==='ret'?`${mvLink(x.i||'',x.ii)} retired`:`${MVTXT[x.k]||'Moved'} ${mvLink(x.i||'',x.ii)}${x.d&&(x.k==='sale'||x.k==='buy')&&S.teams[x.d.to||x.d.from]?` · ${x.k==='sale'?'to':'from'} ${esc(S.teams[x.d.to||x.d.from].short)} for ${money(x.d.fee)}`:''}${x.o?` · replaced ${mvLink(x.o,x.oi)}`:''}`}</span></div>`).join(''):'<p class="note" style="margin:0">No moves yet.</p>'}</div></div></div>`}
 function viewTeamProf(tid){
   const T=S.teams[tid];if(!T){VIEWP=null;return viewHome()}
