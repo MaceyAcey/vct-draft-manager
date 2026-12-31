@@ -1060,7 +1060,7 @@ function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.in
   const act=CHV(reg).filter(T=>T.chal.p===k&&(T.players.length||T.chal.org)&&!F.includes(T.id)&&!T.chal.fz&&!hum0(T));
   for(const T of act){if(isHuman(T.id)){T.chal.gone=false;while(T.players.length<5)addTrial(T.id);continue}chalResign(T,r);chalUpgrade(T,k,r);chalFill(T,k,r)}
   // A pool team that broke up earlier (no players now) can come back; only teams with a roster are taken.
-  const used=new Set(Object.values(S.teams).filter(T=>T.players.length||!T.chal).map(T=>T.name.toLowerCase()));
+  const used=new Set(Object.values(S.teams).filter(T=>T.players.length||!T.chal||isHuman(T.id)).map(T=>T.name.toLowerCase()));
   while(act.length+F.length+RU.length<8){const free=pool.filter(o=>!used.has(o[0].toLowerCase())&&!mixCool(o[0]));let T;
     // Pool teams (Admin > Challenger orgs) enter first; random mixes only fill what the pool can't.
     const fr=orgOpen(reg,k)?free:free.filter(o=>o[4]===0);if(fr.length){const o=fr[Math.floor(r()*fr.length)];T=Object.values(S.teams).find(U=>U.chal&&!isHuman(U.id)&&U.name===o[0]&&!U.players.length)||chalMake(reg,k,o,o[4]!==0);T.chal.gone=false;T.chal.p=k;T.chal.org=o[4]!==0;
@@ -4289,14 +4289,29 @@ function previewOvr(){if(PREVOVR&&PREVFA===FA.length)return PREVOVR;const keep=S
 // players are free, or empty, and the T2 starting bank. It enters its path's open qualifiers like every salaried org.
 const chalSlug=nm=>'c_'+(String(nm).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'').slice(0,14)||'team');
 const chalOrgs=()=>RK.flatMap(r=>chalPool(r).filter(o=>o[4]!==0).map(o=>({r,o})));
-function newChalGame(reg,name){const o=chalPool(reg).find(x=>x[0]===name);if(!o)return false;const id=chalSlug(o[0]);
-  newGame(id,S0=>{const path=o[3]==='LATAM'?latOf(o[0]):o[3]||(OQP[reg]||[[null]])[0][0];const T=chalMake(reg,path,o,true);S0.ptsReg=reg;T.chal.since=2027;T.chal.hum=1;T.bank=T2BANK0;
-    for(const v of(Array.isArray(o[6])?o[6]:[])){if(T.players.length>=ROSTERMAX)break;(T.chal.pv=T.chal.pv||[]).includes(String(v))||T.chal.pv.push(String(v));const f=FAMAP.get(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid))chalSign(T,f)}
-    for(const pid of T.players){const p=S.players[pid];if(p&&p.con)p.con.yrs=Math.max(p.con.yrs||1,1+Math.floor(Math.random()*2))}});
+// Starting a tier 2 save (Belle, Dec 30): you choose the sub-region qualifier your org plays in and build its roster there.
+// Choosing a sub-region other than the org's own drops its linked roster. An org that starts with nobody gets a one-time
+// founding investment so it can compete for free agents with the orgs already established there.
+const T2FOUND=250000,chalHome=(reg,o)=>o[3]==='LATAM'?latOf(o[0]):o[3]||(OQP[reg]||[[null]])[0][0];
+function newChalGame(reg,name,pick){const o=chalPool(reg).find(x=>x[0]===name);if(!o)return false;const id=chalSlug(o[0]);const home=chalHome(reg,o);const path=pick&&acPaths(reg).includes(pick)?pick:home;
+  newGame(id,S0=>{const T=chalMake(reg,path,o,true);S0.ptsReg=reg;T.chal.since=2027;T.chal.hum=1;T.bank=T2BANK0;
+    for(const v of(path===home&&Array.isArray(o[6])?o[6]:[])){if(T.players.length>=ROSTERMAX)break;(T.chal.pv=T.chal.pv||[]).includes(String(v))||T.chal.pv.push(String(v));const f=FAMAP.get(String(v));if(f&&!faTeam(f.vid)&&!chalOwn(f.vid))chalSign(T,f)}
+    for(const pid of T.players){const p=S.players[pid];if(p&&p.con)p.con.yrs=Math.max(p.con.yrs||1,1+Math.floor(Math.random()*2))}
+    if(!T.players.length){T.bank+=T2FOUND;T.chal.found=1}});
   return S.user===id&&!!S.teams[id]}
-function pickChal(){const L=chalOrgs();if(!L.length)return '<div class="panel"><p class="note" style="margin:0">No salaried challenger orgs yet. Admins add them under Admin, Challenger orgs.</p></div>';
+let CHSET=null;
+function chalSetup(){const {r,n,p}=CHSET,o=chalPool(r).find(x=>x[0]===n);if(!o){CHSET=null;return''}const home=chalHome(r,o),pn=k=>((OQP[r]||[]).find(x=>x[0]===k)||[k,k])[1];
+  const vs=(Array.isArray(o[6])?o[6]:[]).map(v=>FAMAP.get(String(v))).filter(Boolean),keep=p===home&&vs.length,found=!keep||!vs.length;
+  const nFA=k=>r==='CN'?(FAREG[r]||[]).length:(FAREG[r]||[]).filter(f=>plSub(r,f)===k).length;
+  return `<div class="panel" style="max-width:760px"><button class="lnk" data-chback="1">← All orgs</button>
+  <h2 style="margin:8px 0 4px">${esc(o[0])}</h2><p class="note" style="margin:0 0 12px">Choose the sub-region your org plays its open qualifiers in. You build your roster from that sub-region's free agents.</p>
+  <div class="pills" style="flex-wrap:wrap">${acPaths(r).map(k=>`<button data-chp="${esc(k)}" class="${k===p?'on':''}">${esc(pn(k))}${k===home?' · home':''} <span class="note">${nFA(k)} free agents</span></button>`).join('')}</div>
+  <p class="note" style="margin:12px 0">${keep?`Starts with its linked roster: ${esc(vs.slice(0,5).map(f=>f.name).join(', '))}.`:vs.length?`Its linked roster is in ${esc(pn(home))}, so in ${esc(pn(p))} you start empty and sign everyone.`:'No linked roster: you sign everyone.'}
+  Bank: ${money(400000+(found?T2FOUND:0))}${found?` (${money(400000)} plus a one-time ${money(T2FOUND)} founding investment, because you start with no players)`:''}.</p>
+  <button class="pri" data-chgo="1">Start as ${esc(o[0])} in ${esc(pn(p))}</button></div>`}
+function pickChal(){if(CHSET){const h=chalSetup();if(h)return h}const L=chalOrgs();if(!L.length)return '<div class="panel"><p class="note" style="margin:0">No salaried challenger orgs yet. Admins add them under Admin, Challenger orgs.</p></div>';
   const pn=(r,k)=>((OQP[r]||[]).find(x=>x[0]===k)||[k,k])[1];
-  return `<p class="note" style="margin:0 0 12px">Start as a tier 2 org: ${money(400000)} in the bank, no stipend, and your org plays the open qualifiers for a spot at Kickoff and the Cups. Free agents prefer tier 1 offers, and you only get an import slot once you have qualified for 3 events. Orgs start with their linked roster, minus anyone a partner team already signed, or empty.</p>
+  return `<p class="note" style="margin:0 0 12px">Start as a tier 2 org: ${money(400000)} in the bank (plus a one-time ${money(T2FOUND)} founding investment if you start with no players), no stipend, you pick the sub-region you play in, and your org plays the open qualifiers for a spot at Kickoff and the Cups. Free agents prefer tier 1 offers, and you only get an import slot once you have qualified for 3 events. Orgs start with their linked roster, minus anyone a partner team already signed, or empty.</p>
   <div class="tgrid pickg">${L.map(({r,o})=>{const vs=(Array.isArray(o[6])?o[6]:[]).map(v=>FAMAP.get(String(v))).filter(Boolean),os=vs.map(f=>dovN(f.ovr)).filter(x=>x>0),av=os.length?Math.round(os.reduce((a,b)=>a+b,0)/os.length):null;
     return `<button class="pcard" data-pick="ch|${r}|${esc(o[0])}" style="--tc:${esc(o[2]||'#2340d8')}"><span class="ph"><span class="lgw"><span class="logo lg">${acLogo(o)}</span></span><span><span class="nm fit" style="--nlmax:${Math.max(15,[...o[0]].length)}">${esc(o[0])}</span><span class="code">${esc(chalTag(o))}</span><span class="reg">${REG[r]}</span></span><span class="tovr"><small>OVR</small><b>${av||'–'}</b></span></span>
     <span class="ros">${vs.length?rosLine(vs.slice(0,5).map(f=>f.name)):'<em>No linked roster: you sign everyone</em>'}${vs.length>5?` <i>+${vs.length-5}</i>`:''}${vs.length&&vs.length<5?` <i>·</i> <em>${5-vs.length} open</em>`:''}</span>
@@ -6146,10 +6161,13 @@ app.addEventListener('click',e=>{
   if(d.act==='svnew'){svNew();return}
   if(d.act==='svback'){SHOWSAVES=false;render();return}
   if(d.act==='svdelno'){SVDEL=null;render();return}
-  if(d.reg){pickReg=d.reg;renderPick();return}
+  if(d.reg){pickReg=d.reg;CHSET=null;renderPick();return}
+  if(d.chp!=null&&CHSET&&!S){CHSET.p=d.chp;renderPick();return}
+  if(d.chgo!=null&&CHSET&&!S){if(!FAREADY)return;const c=CHSET;if(!newChalGame(c.r,c.n,c.p))return;CHSET=null;S.tab='home';render();window.scrollTo(0,0);return}
+  if(d.chback!=null&&!S){CHSET=null;renderPick();return}
   if(d.claim){claim(d.claim);return}
   if(d.unclaim){unclaim(d.unclaim);return}
-  if(d.pick){if(!FAREADY)return;if(d.pick.startsWith('ch|')){const [,r,...nm]=d.pick.split('|');if(!newChalGame(r,nm.join('|')))return;S.tab='home';render();window.scrollTo(0,0);return}newGame(d.pick);S.tab='home';render();window.scrollTo(0,0);return}
+  if(d.pick){if(!FAREADY)return;if(d.pick.startsWith('ch|')){const [,r,...nm]=d.pick.split('|');const o=chalPool(r).find(x=>x[0]===nm.join('|'));if(!o)return;CHSET={r,n:o[0],p:chalHome(r,o)};renderPick();window.scrollTo(0,0);return}newGame(d.pick);S.tab='home';render();window.scrollTo(0,0);return}
   if(d.tab){if(!S)return;if(d.tab==='news')NWV.oq=null;S.tab=d.tab;MSEL=null;MRET=null;VIEWP=null;PSTACK=[];render();window.scrollTo(0,0);return}
   if(d.mtab){MTAB=+d.mtab||0;render();return}
   if(d.fold&&S&&S.off){if(foldTo(d.fold)){save();render();window.scrollTo(0,0)}return}
