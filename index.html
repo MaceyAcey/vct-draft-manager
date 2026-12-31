@@ -1725,7 +1725,9 @@ const acRate=(o,gap,age)=>(ACGROW+(age<=18?.15:0))*Math.exp(-(o-60)/ACB)*(1-Math
 // Growth is set in displayed OVR: up to about +1 per stage (+5 a season) for a young prospect far from his potential,
 // less as he gets older or closer to it, scaled by his boom/average/bust odds. It's then turned into attribute points.
 const acAgeF=a=>a<=18?1.2:a<=20?1:a<=22?.8:a<=24?.5:.25;
-function growAcademies(){for(const T of PTV()){const A=T.acad;if(!A||!A.lvl)continue;fillAcad(T.id);const g=ACAD[A.lvl].g;
+// Tier 2 orgs can run an academy too (Belle, Dec 30): theirs grow like any other.
+const acTeams=()=>PTV().concat(MODE==='solo'?T2B().filter(T=>T.acad&&(T.acad.lvl||(T.acad.ids||[]).length)):[]);
+function growAcademies(){for(const T of acTeams()){const A=T.acad;if(!A||!A.lvl)continue;fillAcad(T.id);const g=ACAD[A.lvl].g;
   for(const id of A.ids){const p=S.players[id];if(!p)continue;const o=ovr(p),d0=dov(p),gap=dpot(p)-d0;if(gap<=0)continue;
     const [b,a,u]=devPct(p),dev=(b*1.35+a*1+u*.4)/100;
     if(d0>=acCapOf(p))continue;const want=.8*g*ACGROW*acAgeF(p.age??20)*(1-Math.exp(-gap/6))*dev*acCapF(d0);
@@ -2763,7 +2765,7 @@ function beginOffseason(){
       if(!p.trial&&wantsOut(p)&&ovr(p)>=avg-2&&canPersuade(T,p)&&persuade(T,p)){const a2=askRe(p);if(payroll(T)-p.con.sal+a2<=budget(T)&&salOK(T,a2,p.con.sal)){p.con={sal:a2,yrs:1};continue}}
       if(!p.trial&&!wantsOut(p)&&p.pr1!==SYEAR()&&keepW(T,p,b5)&&payroll(T)-p.con.sal+ask<=budget(T)&&salOK(T,ask,p.con.sal))p.con={sal:ask,yrs:capY(T,conYrs(p.age,dpot(p)-dov(p)))};else releaseAny(T.id,id)}}
   {const won=new Set(Object.values(S.events||{}).map(e=>e&&e.place&&e.place[0]).filter(Boolean)),cht=new Set(((S.events||{}).ch||{}).teams||[]);coachOffseason(won,cht)}
-  for(const T of PTV())for(const id of ((T.acad||{}).ids||[])){const p=S.players[id];if(p){p.acg=0}}
+  for(const T of acTeams())for(const id of ((T.acad||{}).ids||[])){const p=S.players[id];if(p){p.acg=0}}
   for(const T of Object.values(S.teams))for(const m of MAPS)T.maps[m]=Math.round(T.maps[m]*.6*4)/4;
   // Unsigned players who developed from qualifier play: the free agent list shows the same overall.
   S.fad=S.fad||{};for(const p of did){if(p.team||!p.fa||!p.vid)continue;const f=FAMAP.get(String(p.vid));if(!f)continue;const b=f._b0||f,ks=ATTRS.map(([k])=>k).filter(k=>p[k]!=null&&b[k]!=null);if(ks.length)S.fad[p.vid]=Math.round(ks.reduce((x,k)=>x+p[k]-b[k],0)/ks.length)}
