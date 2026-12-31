@@ -1628,6 +1628,10 @@ const ACPP=40000,ACSZ=5;
 // Elite academy (Dec 29): the same 5 slots at twice the cost, 40% faster growth and a growth cap 1 higher.
 const ACAD=[{n:'None',c:0,sl:0,g:0},{n:'Academy',c:ACPP*ACSZ,sl:ACSZ,g:1},{n:'Elite academy',c:ACPP*ACSZ*2,sl:ACSZ,g:1.4}];
 const ACFL={AM:['us','us','br','br','ca','ar','cl','mx'],EM:['fr','es','tr','gb','de','se','fi','pl','ru','ua','dk'],PA:['kr','kr','jp','ph','id','th','sg','vn','au','in'],CN:['cn','cn','cn','tw','hk']};
+// Academy players sit through at least one international event (a Masters or Champions) before a call-up (Belle, Dec 30).
+// intlDone() counts the international events finished so far; p.acE is the count when the player joined the academy.
+function intlDone(){if(!S)return 0;const y=SYEAR()*3;if(S.over||S.off)return y+3;let n=0;PH.forEach((h,i)=>{if(h.kind==='intl'&&(i<S.phase||(i===S.phase&&phaseDone())))n++});return y+n}
+const acWait=p=>!!(p&&p.acE!=null&&intlDone()<=p.acE);
 function acadOf(T){const A=T.acad||(T.acad={lvl:0,ids:[]});if(A.lvl>2)A.lvl=2;return A}
 // Performance center (Dec 29): each level (up to 2) costs 150k a year and gives every player on the team +2 boom and -2 bust.
 const facCost=T=>FACC*Math.min(2,T&&T.fac||0);
@@ -1643,7 +1647,7 @@ function scoutProspect(tid){const T=S.teams[tid],A=T.acad||(T.acad={lvl:0,ids:[]
   const p=S.players[id]={id,team:null,acad:tid,name:SYL[Math.floor(r()*SYL.length)]+SYL[Math.floor(r()*SYL.length)]+(r()<.35?String(Math.floor(r()*99)):''),flag:(ACFL[T.reg]||['un'])[Math.floor(r()*(ACFL[T.reg]||['un']).length)],
     aim:n(),util:n(),iq:n(),st:{m:0,k:0,d:0,a:0},age:16+Math.floor(r()*4),since:SYEAR()};
   p.name=p.name[0].toUpperCase()+p.name.slice(1);fillAttrs(p);giveAgents(p,Math.floor(r()*5));
-  const o=ovr(p);p.pot=Math.max(o,potCap(clamp(o+12+r()*12+(r()<.12?6:0),o+6,98)));p.ac0=o;A.ids.push(id);return id}
+  const o=ovr(p);p.pot=Math.max(o,potCap(clamp(o+12+r()*12+(r()<.12?6:0),o+6,98)));p.ac0=o;p.acE=intlDone();A.ids.push(id);return id}
 // Academy players are signed from the open qualifier free agents for a flat $40k slot each.
 // Academy deals are for players who can still develop there (Belle, Dec 30): anyone above the academy cap (74, 75 with an
 // Elite Star Factory coach) refuses one.
@@ -1651,11 +1655,11 @@ const acCapT=T=>ACCAP+(cbl(T,'sf')>=2?1:0),acTooGood=(T,o)=>dovN(o)>acCapT(T);
 function signAcad(tid,v){const f=FAMAP.get(String(v)),T=S.teams[tid];if(!f||!T||faTeam(f.vid)||acTooGood(T,fo(f)))return false;const A=acadOf(T);if(!A.lvl||A.ids.length>=ACSZ)return false;
   const fm=faMeta(f),id=faId(f.vid);const old=S.players[id];const CT=old?chalDetach(id):null;
   if(old){old.team=null;old.acad=tid;old.from=f.reg;if(!rzClean(old.rz).length)old.rz=faRz(f).slice()}else S.players[id]={id,team:null,acad:tid,name:f.name,flag:f.flag,fa:true,vid:f.vid,tag:f.tag,from:f.reg,rz:faRz(f).slice(),ev:f.ev,role:f.role,ag:f.ag.slice(),aim:f.aim,util:f.util,iq:f.iq,hsr:f.hsr,ent:f.ent,dmg:f.dmg,clu:f.clu,st:{m:0,k:0,d:0,a:0},...(f.bb?{bb:f.bb.slice()}:{}),...(f.arch?{arch:f.arch}:{}),...(f.dp!=null?{dp:f.dp}:{})};
-  const q=S.players[id];if(q.age==null){q.age=fm.age;q.pot=fm.pot}q.con=null;q.acg=0;q.since=SYEAR();A.ids.push(id);logMove(tid,'acsign',q.name,null,null,id);if(CT&&FA.length)chalFill(CT,CT.chal.p,Math.random);return true}
+  const q=S.players[id];if(q.age==null){q.age=fm.age;q.pot=fm.pot}q.con=null;q.acg=0;q.since=SYEAR();q.acE=intlDone();A.ids.push(id);logMove(tid,'acsign',q.name,null,null,id);if(CT&&FA.length)chalFill(CT,CT.chal.p,Math.random);return true}
 // Released tier 1 players can also take an academy offer if they're 23 or younger and 74 OVR or lower.
 const proAcOk=p=>!!p&&(p.age??24)<=23&&dovN(ovr(p))<=74;
 function signAcadPro(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p||p.team||p.acad||!proAcOk(p)||acTooGood(T,ovr(p)))return false;const A=acadOf(T);if(!A.lvl||A.ids.length>=ACSZ)return false;
-  p.acad=tid;p.dem=true;p.con=null;p.acg=0;p.since=SYEAR();A.ids.push(pid);logMove(tid,'acsign',p.name,null,null,pid);return true}
+  p.acad=tid;p.dem=true;p.con=null;p.acg=0;p.since=SYEAR();p.acE=intlDone();A.ids.push(pid);logMove(tid,'acsign',p.name,null,null,pid);return true}
 // Empty academy slots are filled with the best young unsigned qualifier players in the region when a stage ends.
 // A planned academy (Belle, Dec 30): AI teams sign prospects for the starters they will need to replace. A role with no
 // starter, or whose starter is old (27+), on his last contract year or below the team's level, counts most; a role the
@@ -1686,7 +1690,7 @@ function setAcad(tid,lvl){const T=S.teams[tid],A=acadOf(T);lvl=clamp(+lvl||0,0,2
 // and develops with the academy; moving him back up restores that contract. p.dem marks a sent-down player.
 const sendDownWhy=(T,pid)=>{const A=acadOf(T);if(!A.lvl)return'No academy';if(A.ids.length>=ACSZ)return'Academy is full';if(T.players.length<=5)return'Need 5 on the main roster';if(T.starters.includes(pid))return'Bench him first';return''};
 function sendDown(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!T.players.includes(pid)||sendDownWhy(T,pid))return false;const A=acadOf(T);
-  T.players=T.players.filter(x=>x!==pid);T.starters=T.starters.filter(x=>x!==pid);p.team=null;p.acad=tid;p.dem=true;p.acg=0;p.since=SYEAR();
+  T.players=T.players.filter(x=>x!==pid);T.starters=T.starters.filter(x=>x!==pid);p.team=null;p.acad=tid;p.dem=true;p.acg=0;p.since=SYEAR();p.acE=intlDone();
   const h=(p.hist||[]).filter(x=>x[0]===tid&&!x[2]).pop();if(h){h[2]=hiL();h[4]=hiE()};A.ids.push(pid);return true}
 // A sent-down player whose contract ran out becomes a normal prospect (promotes on a rookie deal).
 const demCon=p=>p&&p.dem&&p.con&&p.con.yrs>0?p.con:null;
@@ -1696,15 +1700,15 @@ function cutProspect(tid,pid){const A=acadOf(S.teams[tid]);if(!A.ids.includes(pi
 // player whose five, roles included, scores 2+ better with him in place of one of its starters; that starter goes.
 function aiCallUp(T){if(!T||isHuman(T.id))return;const A=acadOf(T);if(!A.lvl||!A.ids.length)return;const cv=p=>({o:ovr(p),r:p.role,ag:p.ag});
   for(let n=0;n<2;n++){const st=bestFive(T).map(id=>S.players[id]).filter(Boolean);if(!st.length)return;const base=coreScore(st.map(cv));let best=null;
-    for(const id of A.ids){const p=S.players[id];if(!p||(isImport(p,T)&&importsOf(T)>=impCap(T)))continue;
+    for(const id of A.ids){const p=S.players[id];if(!p||acWait(p)||(isImport(p,T)&&importsOf(T)>=impCap(T)))continue;
       if(st.length<5){const g=coreScore(st.concat(p).map(cv))-base;if(!best||g>best.g)best={g,p,d:null};continue}
       for(const d of st){if(isLocked(d)&&!S.off&&S.locked)continue;const g=coreScore(st.filter(x=>x!==d).concat(p).map(cv))-base;if(g>=2&&(!best||g>best.g))best={g,p,d}}}
     if(!best||(best.d&&best.g<2))return;const {p,d}=best;if(d)releaseAny(T.id,d.id);
     if(!promoteProspect(T.id,p.id)){if(d)signPro(T.id,d.id,1);T.starters=bestFive(T);return}
     logMove(T.id,'promote',p.name,d?d.name:null,null,p.id,d?d.id:null);T.starters=bestFive(T)}}
 // The best academy player an AI team could call up for a role, or -1.
-const acadFor=(T,r)=>{const A=acadOf(T);let b=-1;for(const id of A.ids){const p=S.players[id];if(p&&(p.role===r||p.role==='Flex'||r==='Flex'))b=Math.max(b,ovr(p))}return b};
-function promoteProspect(tid,pid){const T=S.teams[tid],A=acadOf(T),p=S.players[pid];if(!p||!A.ids.includes(pid)||T.players.length>=ROSTERMAX)return false;
+const acadFor=(T,r)=>{const A=acadOf(T);let b=-1;for(const id of A.ids){const p=S.players[id];if(p&&!acWait(p)&&(p.role===r||p.role==='Flex'||r==='Flex'))b=Math.max(b,ovr(p))}return b};
+function promoteProspect(tid,pid){const T=S.teams[tid],A=acadOf(T),p=S.players[pid];if(!p||!A.ids.includes(pid)||T.players.length>=ROSTERMAX||acWait(p))return false;
   if(isImport(p,T)&&importsOf(T)>=impCap(T))return false;
   const dc=demCon(p);if(dc){A.ids=A.ids.filter(x=>x!==pid);delete p.acad;delete p.dem;p.team=tid;}else{
   const sal=rookieSal(eovr(p));if(capRoom(T)<sal)return false;A.ids=A.ids.filter(x=>x!==pid);delete p.acad;delete p.dem;p.team=tid;p.con={sal,yrs:2};p.rookie=true;p.t1=true;charge(T,sal)}
@@ -3072,7 +3076,7 @@ function aiAcademy(T){const A=acadOf(T);if(A.lvl||!acadOpen())return;const room=
 function aiUpgrade(T,maxMoves,minGain){let done=0;
   for(let n=0;n<maxMoves;n++){const st=T.starters.map(id=>S.players[id]).filter(p=>p&&!isLocked(p)).sort((a,b)=>ovr(a)-ovr(b));const w=st[0];if(!w)break;const wo=ovr(w);
     const freed=S.locked?0:((w.con||{}).sal||0);const room=capRoom(T)+freed;const cands=[];
-    for(const id of acadOf(T).ids){const p=S.players[id];if(p&&ovr(p)>=wo+minGain-1&&rookieSal(eovr(p))<=room)cands.push({k:'promote',id,o:ovr(p)+1,r:p.role})}
+    for(const id of acadOf(T).ids){const p=S.players[id];if(p&&!acWait(p)&&ovr(p)>=wo+minGain-1&&rookieSal(eovr(p))<=room)cands.push({k:'promote',id,o:ovr(p)+1,r:p.role})}
     const impOk=importsOf(T)<MAXIMP;
     for(const p of proFAs()){const im=isImport(p,T);if(ovr(p)>=wo+minGain+(im?2:0)&&salFor(eovr(p))<=room&&(impOk||!im))cands.push({k:'pro',id:p.id,o:ovr(p)-(im?2:0),r:p.role})}
     for(const r of RK){if(r!==T.reg&&!impOk)continue;for(const f of FAREG[r]||[]){if(fo(f)<wo+minGain+(r!==T.reg?2:0))continue;if(faTeam(f.vid))continue;const fm=faMeta(f);if(fm.ask<=room&&chalFee(f)<=moneyRoom(T)-fm.ask)cands.push({k:'fa',id:f.vid,o:fo(f)-(r!==T.reg?2:0),r:f.role})}}
@@ -3097,7 +3101,7 @@ function aiUpgrade(T,maxMoves,minGain){let done=0;
 function aiFillShort(){FILLOK=EV2();try{aiFillShort0()}finally{FILLOK=false}}
 function aiFillShort0(){if(!S||MODE!=='solo')return;for(const T of PTV()){if(isHuman(T.id)||T.players.length>=5)continue;let g=0;
   while(T.players.length<5&&g++<8){const room=FILLOK?Math.max(capRoom(T),MINSAL):capRoom(T),c=[];
-    for(const id of acadOf(T).ids){const p=S.players[id];if(p)c.push({k:'promote',id,o:ovr(p)+1+(isProspect(p)?3:0),nm:p.name})}
+    for(const id of acadOf(T).ids){const p=S.players[id];if(p&&!acWait(p))c.push({k:'promote',id,o:ovr(p)+1+(isProspect(p)?3:0),nm:p.name})}
     const pv=p=>ovr(p)-(isImport(p,T)?2:0),pro=proFAs().filter(p=>salFor(eovr(p))<=room&&!(isImport(p,T)&&importsOf(T)>=impCap(T))).sort((a,b)=>pv(b)-pv(a))[0];if(pro)c.push({k:'pro',id:pro.id,o:pv(pro),nm:pro.name});
     const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>fo(b)-fo(a))[0];if(fa)c.push({k:'fa',id:fa.vid,o:fo(fa),nm:fa.name});
     c.sort((a,b)=>b.o-a.o);let ok=false;
@@ -3853,7 +3857,7 @@ function aiPromoteAcad(noFA){const pool=noFA?[]:fwCands();
       let room=capRoom(T)+(bench?((S.players[bench.id].con||{}).sal||0):0);const min=short?.01:1;
       let fb=-1e9;for(const c of pool){if(fwImp(T,c)&&importsOf(T)>=impCap(T))continue;if(c.ask>room||fwCand(c.key)==null)continue;
         const g=coreBest(core.concat({o:c.o-(fwImp(T,c)?2:0),r:c.r,ag:c.ag})).v-base;if(g>=min)fb=Math.max(fb,g-c.ask/150000)}
-      let ab=null,cut=null;for(const id of A.ids){const p=S.players[id];if(!p)continue;const sal=demCon(p)?0:rookieSal(eovr(p));let rl=null;
+      let ab=null,cut=null;for(const id of A.ids){const p=S.players[id];if(!p||acWait(p))continue;const sal=demCon(p)?0:rookieSal(eovr(p));let rl=null;
         // A team with five already doesn't add a 6th man: the prospect has to take a released player's spot (Belle, Dec 30).
         if(!short&&!full){if(!weak||ovr(p)<weak.o+2||sal>room+((S.players[weak.id].con||{}).sal||0))continue;rl=weak}
         else if(sal>room)continue;
@@ -5296,9 +5300,9 @@ const mbar=v=>`<span class="mbar"><b>${v}</b><i style="--w:${clamp((v-20)/77*100
 function acadHtml(T){const A=acadOf(T),L=ACAD[A.lvl],open=acadOpen(),full=T.players.length>=ROSTERMAX;
   const lv=ACAD.map((x,i)=>{const fits=payroll(T)-acadCost(T)+x.c<=budget(T),ok=open&&i!==A.lvl&&fits;
     return `<button type="button" class="aclv ${i===A.lvl?'on':''}" data-acl="${i}" ${ok?'':'disabled'}><b>${i===2?'Elite academy':i?'Run an academy':'No academy'}</b><small>${x.c?`${money(x.c)} of budget a year`:'Free'}</small><small>${i===2?'40% faster growth, growth cap +1':x.sl?`${ACSZ} players signed from free agency`:'Academy players return to free agency'}</small></button>`}).join('');
-  const rows=A.ids.map(id=>{const p=S.players[id];if(!p)return'';const o=ovr(p),dc=demCon(p),sal=dc?0:rookieSal(o),impX=isImport(p,T)&&importsOf(T)>=impCap(T),can=!full&&!impX&&(dc||moneyRoom(T)>=sal);
+  const rows=A.ids.map(id=>{const p=S.players[id];if(!p)return'';const o=ovr(p),dc=demCon(p),sal=dc?0:rookieSal(o),impX=isImport(p,T)&&importsOf(T)>=impCap(T),wt=acWait(p),can=!full&&!impX&&!wt&&(dc||moneyRoom(T)>=sal);
     return `<tr><td class="pc rpc"><span class="pnr">${pLink(id,`<span class="mpn">${pfl(p)}<b>${esc(p.name)}</b></span>`)}${isImport(p,T)?`<span class="tg imp" title="Counts toward your ${MAXIMP} import slots if promoted">Import · ${importsOf(T)}/${MAXIMP} used</span>`:''}</span></td><td>${esc(p.role)}</td><td class="mag">${p.ag.map(agIcon).join('')}</td><td class="n">${p.age}</td><td class="n"><span class="cb hp" style="${heat(dov(p),60,92)}">${dov(p)}</span></td><td class="n">${potG(p)}</td><td class="n">${p.acg?`<span class="up">+${p.acg}</span>`:'–'}</td>
-      <td class="ract"><button class="edit" data-acp="${id}" ${can?'':'disabled'} title="${impX?`Import limit reached (${MAXIMP}/${MAXIMP}): release an import first`:full?'Main roster is full':can?(dc?'Back to the main roster on his current contract':''):'Not enough budget left'}">${impX?'Import limit':dc?`Move up · ${money(dc.sal)}`:`Promote · ${money(sal)}`}</button><button class="edit" data-acr="${id}">Cut</button></td></tr>`}).join('')
+      <td class="ract"><button class="edit" data-acp="${id}" ${can?'':'disabled'} title="${wt?'New to the academy: he can be called up after the next Masters or Champions':impX?`Import limit reached (${MAXIMP}/${MAXIMP}): release an import first`:full?'Main roster is full':can?(dc?'Back to the main roster on his current contract':''):'Not enough budget left'}">${wt?'After next event':impX?'Import limit':dc?`Move up · ${money(dc.sal)}`:`Promote · ${money(sal)}`}</button><button class="edit" data-acr="${id}">Cut</button></td></tr>`}).join('')
     +(A.lvl?Array.from({length:L.sl-A.ids.length},()=>`<tr class="open"><td colspan="9"><span class="note">Open slot</span> <button class="edit" data-tab="fa">Sign from free agents</button> <button class="edit" data-act="acfill">${fwOpen()?'Make offers for me':'Fill for me'}</button>${T.players.filter(id=>!sendDownWhy(T,id)).map(id=>`<button class="edit" data-sdn="${id}" title="Send this bench player down. He keeps his contract.">Send down ${esc(S.players[id].name)}</button>`).join(' ')}</tr>`).join(''):'');
   const fl=T.fac||0,fac=[0,1,2].map(i=>{const ok=open&&i!==fl&&(i<fl||moneyRoom(T)>=FACC*(i-fl));return `<button type="button" class="aclv ${i===fl?'on':''}" data-facl="${i}" ${ok?'':'disabled'}><b>${i?['','Performance center','Elite performance center'][i]:'No performance center'}</b><small>${i?`${money(FACC*i)} of budget a year`:'Free'}</small><small>${i?`+${2*i}% boom, -${2*i}% bust for every player`:'No effect'}</small></button>`}).join('');
   return `<h3 class="mlbl" style="margin-top:22px">Facilities</h3><div class="panel"><p class="note" style="margin-top:0">Money above your salaries can go into a performance center. It changes in the offseason or preseason, and its yearly cost comes out of your budget like a salary.</p><div class="aclvs">${fac}</div></div>
