@@ -1076,7 +1076,11 @@ function oqPath(reg,[k,n,slots],r,F,key,RU){F=F||[];RU=(RU||[]).filter(id=>!F.in
   // Your org's path (Belle, Dec 29) is played match by match like any event; no forced results in it.
   if(S.oqHold&&S.oqHold.key===key&&S.oqHold.reg===reg&&ids.includes(S.user)){ev.done=false;ev.day=0;ev.ph=S.phase;ev.live=1;S.order.push(ev.id);return{k,n,ev:ev.id,teams:ids,live:1,slots}}
   oqPlayEv(ev,pri,r);return oqPathEnd(ev,k,n,ids,slots)}
-function oqPathEnd(ev,k,n,ids,slots){const g=ev.m.gf.res;chalPrize(g.w,OQPRIZE[0],ev);chalPrize(g.l,OQPRIZE[1],ev);const lf=ev.m.lf&&ev.m.lf.res;if(lf)chalPrize(lf.l,OQPRIZE[2],ev);return{k,n,ev:ev.id,teams:ids,games:oqGames(ev),q:slots===2?[g.w,g.l]:[g.w],ru:slots===1?g.l:null}}
+function oqPathEnd(ev,k,n,ids,slots){const g=ev.m.gf.res;chalPrize(g.w,OQPRIZE[0],ev);chalPrize(g.l,OQPRIZE[1],ev);const lf=ev.m.lf&&ev.m.lf.res;if(lf)chalPrize(lf.l,OQPRIZE[2],ev);const q=slots===2?[g.w,g.l]:[g.w],ru=slots===1?g.l:null;
+  // Mixes knocked out of this path break up now (Belle, Dec 30), not when the region's last stage ends: their players were
+  // sitting out the LATAM Final and Last Chance on rosters that no longer play.
+  for(const id of ids){const T=S.teams[id];if(T&&T.chal&&!T.chal.org&&!isHuman(id)&&!q.includes(id)&&id!==ru){chalRelease(T);T.chal.gone=true}}
+  return{k,n,ev:ev.id,teams:ids,games:oqGames(ev),q,ru}}
 // Runs a region's open qualifiers for the split about to start and returns the 4 qualified teams. Results are kept on S.oqr.
 function oqRun(reg,splitK){S.oqr=S.oqr||{};const key=SYEAR()+':'+splitK;if(S.oqr[key]&&S.oqr[key][reg])return S.oqr[key][reg].q;
   const r=seeded('oq'+key+reg+(S.seed||(S.seed=String(Math.floor(Math.random()*1e9)))));
