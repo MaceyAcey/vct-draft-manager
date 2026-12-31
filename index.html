@@ -1669,6 +1669,18 @@ function sendDown(tid,pid){const T=S.teams[tid],p=S.players[pid];if(!T||!p||!T.p
 const demCon=p=>p&&p.dem&&p.con&&p.con.yrs>0?p.con:null;
 function cutProspect(tid,pid){const A=acadOf(S.teams[tid]);if(!A.ids.includes(pid))return false;A.ids=A.ids.filter(x=>x!==pid);const p=S.players[pid];
   if(p&&p.dem){p.acad=null;delete p.dem;p.team=null;p.con=null;p.lastTeam=tid;p.lastReg=S.teams[tid].reg}else if(p&&p.fa)p.acad=null;else delete S.players[pid];return true}
+// Academy call-ups (Belle, Dec 30: MIBR started a 65 import while its academy had a 75). An AI team promotes an academy
+// player whose five, roles included, scores 2+ better with him in place of one of its starters; that starter goes.
+function aiCallUp(T){if(!T||isHuman(T.id))return;const A=acadOf(T);if(!A.lvl||!A.ids.length)return;const cv=p=>({o:ovr(p),r:p.role,ag:p.ag});
+  for(let n=0;n<2;n++){const st=bestFive(T).map(id=>S.players[id]).filter(Boolean);if(!st.length)return;const base=coreScore(st.map(cv));let best=null;
+    for(const id of A.ids){const p=S.players[id];if(!p||(isImport(p,T)&&importsOf(T)>=impCap(T)))continue;
+      if(st.length<5){const g=coreScore(st.concat(p).map(cv))-base;if(!best||g>best.g)best={g,p,d:null};continue}
+      for(const d of st){if(isLocked(d)&&!S.off&&S.locked)continue;const g=coreScore(st.filter(x=>x!==d).concat(p).map(cv))-base;if(g>=2&&(!best||g>best.g))best={g,p,d}}}
+    if(!best||(best.d&&best.g<2))return;const {p,d}=best;if(d)releaseAny(T.id,d.id);
+    if(!promoteProspect(T.id,p.id)){if(d)signPro(T.id,d.id,1);T.starters=bestFive(T);return}
+    logMove(T.id,'promote',p.name,d?d.name:null,null,p.id,d?d.id:null);T.starters=bestFive(T)}}
+// The best academy player an AI team could call up for a role, or -1.
+const acadFor=(T,r)=>{const A=acadOf(T);let b=-1;for(const id of A.ids){const p=S.players[id];if(p&&(p.role===r||p.role==='Flex'||r==='Flex'))b=Math.max(b,ovr(p))}return b};
 function promoteProspect(tid,pid){const T=S.teams[tid],A=acadOf(T),p=S.players[pid];if(!p||!A.ids.includes(pid)||T.players.length>=ROSTERMAX)return false;
   if(isImport(p,T)&&importsOf(T)>=impCap(T))return false;
   const dc=demCon(p);if(dc){A.ids=A.ids.filter(x=>x!==pid);delete p.acad;delete p.dem;p.team=tid;}else{
@@ -3576,7 +3588,7 @@ function aiBids(){const pool=fwCands();let pool0=[];const out=[],cnt={};const F=
     let cutW=bench||fpOnly?null:cutFor(T),cutSal=cutW?((S.players[cutW.id].con||{}).sal||0):0;
     const ev2=EV2();if(fpOnly)pool0=pool.filter(c=>dovN(c.o)>=85);let cash=moneyRoom(T)+(bench?((S.players[bench.id].con||{}).sal||0):0);
     const opts=[];for(const c of (fpOnly?pool0:pool)){const st=fwSt(c.key);if(st&&(fwShut(st)||st.teams.includes(T.id)))continue;if(T.chal&&c.vid&&chalOwn(c.vid))continue;if(T.chal&&EV2()){const ob=c.pid?S.players[c.pid]:FAMAP.get(String(c.vid));if(ob&&outSub(ob,T)&&(outsOf(T)>=outCap(T)||seeded('os'+c.key+T.id+SYEAR())()<.8))continue}const imp=fwImp(T,c);if(imp&&importsOf(T)>=impCap(T))continue;if(T.chal&&EV2()&&imp&&seeded('vi'+c.key+T.id+SYEAR())()<(T.reg==='CN'?.3:.8))continue;const ap=candAP(c),yr=conYrs(ap.age,ap.gap),cs=bidSalT(T,c,yr);let cut=null;if(cs>room){if(!cutW||c.o-(imp?2:0)-cutW.o<5||cs>room+cutSal)continue;cut=cutW}
-      const g=coreBest((cut?core.filter(x=>x.id!==cut.id):core).concat({o:c.o-(imp?2:0),r:c.r,ag:c.ag})).v-base;if(g<(short?.01:T.chal?.5:1-Math.min(.5,wealth(T)*.4)))continue;const fee=c.vid?chalFee({vid:c.vid}):0;if(fee&&moneyRoom(T)-c.ask<fee)continue;const gb=T.chal?g:g+idBonus(T,c)+likeFor(T,c);opts.push({c,g:gb,cut,yr,cs,fee,v:gb-(cs+fee)/(T.chal?250000*(1+tr):ppt(T))})}
+      const g=coreBest((cut?core.filter(x=>x.id!==cut.id):core).concat({o:c.o-(imp?2:0),r:c.r,ag:c.ag})).v-base;if(g<(short?.01:T.chal?.5:1-Math.min(.5,wealth(T)*.4)))continue;if(!T.chal&&short&&acadFor(T,c.r)>=c.o-(imp?2:0)-1)continue;if(!T.chal&&imp&&(g<2||dovN(c.o)<72))continue;const fee=c.vid?chalFee({vid:c.vid}):0;if(fee&&moneyRoom(T)-c.ask<fee)continue;const gb=T.chal?g:g+idBonus(T,c)+likeFor(T,c);opts.push({c,g:gb,cut,yr,cs,fee,v:gb-(cs+fee)/(T.chal?250000*(1+tr):ppt(T))})}
     opts.sort((a,b)=>b.v-a.v);const n=short?Math.min(opts.length,5-T.players.length+1):T.chal?Math.min(opts.length,2+Math.round(tr*2)):opts.length&&opts[0].v>0&&opts[0].g>=1.5-Math.min(.75,wealth(T))?1:0;
     const pick=[];for(const o of opts){if(pick.length>=n)break;const st=fwSt(o.c.key),q=cnt[o.c.key]||0;
       if(st?o.g<2:q+Object.keys((F.off||{})[o.c.key]||{}).length>=6)continue;pick.push(o)}
@@ -3719,6 +3731,7 @@ function closeFW0(){const F=S.fw;if(!F||F.done)return;F.done=true;F.rc=1;F.bids=
       const fa=(FAREG[T.reg]||[]).filter(f=>!faTeam(f.vid)&&faMeta(f).ask<=room).sort((a,b)=>fo(b)-fo(a))[0];
       if(pro&&(!fa||ovr(pro)>=fa.ovr)){if(!signPro(T.id,pro.id,FILLOK?1:1+Math.floor(Math.random()*3)))break;logMove(T.id,'pro',pro.name,null,null,pro.id)}else if(fa){if(!signFA(T.id,fa.vid))break;logMove(T.id,'fa',fa.name,null,null,faId(fa.vid))}else break}
     while(T.players.length<5)addTrial(T.id);T.starters=bestFive(T);fillAcad(T.id)}
+  if(MODE==='solo')for(const T of PTV())try{aiCallUp(T)}catch(e){console.error(e)}
   const fp=F.k==='pre'&&SYEAR()===2027;if(!fp){try{aiBuyouts()}catch(e){console.error(e)}aiTrimAll()}
   // First preseason (Belle, Dec 29): AI teams still trim to 5, by releasing their extra player rather than trading him.
   else{NOSELL=true;try{aiTrimAll()}finally{NOSELL=false}}if(F.k==='pre')lockBudgets()}
@@ -3915,7 +3928,7 @@ function finishOffseason(auto){
   for(const T of PTV())for(const id of expiring(T)){if(auto&&resign(T.id,id,2))continue;releaseAny(T.id,id)}
   offMig();if(S.off.step<5)offFA();finishFW();try{lateSign()}catch(e){console.error(e)}
   aiFillShort();for(const T of PTV()){if(T.players.length<5&&FA.length)autoFill(T.id);while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id)}
-  if(MODE==='solo'&&FA.length){try{aiStarFix()}catch(e){console.error(e)}for(const T of PTV())if(!isHuman(T.id))try{aiRoleFix(T)}catch(e){console.error(e)}}
+  if(MODE==='solo'&&FA.length){try{aiStarFix()}catch(e){console.error(e)}for(const T of PTV())if(!isHuman(T.id))try{aiCallUp(T);aiRoleFix(T)}catch(e){console.error(e)}}
   if(S.cvRef)S.cv=S.cvRef;
   // The settle-up once free agency has decided who actually starts: the same soft rules, so a player coming off a good
   // season still can't be moved down by it.
