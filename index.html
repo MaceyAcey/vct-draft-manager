@@ -897,7 +897,7 @@ const chalPay=T=>T.players.reduce((x,id)=>{const c=(S.players[id]||{}).con;retur
 const chalRoom=T=>T.chal&&T.chal.org?capRoom(T):1e12;
 const chalLeft=T=>budget(T)-payroll(T);
 // A player on a challenger roster: free for partner teams to sign, but not for another challenger team.
-const chalOwn=v=>{const p=S.players[faId(v)];return!!(p&&p.team&&S.teams[p.team]&&S.teams[p.team].chal)};
+const chalOwn=v=>{const p=S.players[faId(v)];const T=p&&p.team&&S.teams[p.team];return!!(T&&T.chal&&T.players.includes(p.id))};
 function chalId(name){const b='c_'+(String(name).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'').slice(0,14)||'team');let id=b,i=2;while(S.teams[id])id=b+i++;return id}
 function chalMake(reg,path,o,org){const id=chalId(o[0]);const T={id,name:String(o[0]).slice(0,32),short:chalTag(o),reg,status:'q',style:['fast','adapt','retake'][hash(id)%3],players:[],starters:[],form:0,chem:1,base:72,
   chal:{p:path,org:!!org,col:o[2]||chalCol(o[0]),since:SYEAR(),miss:0},coach:{...genCoach(id),b:{},h:[{t:id,a:SYEAR()}],cy:2}};giveMaps(T);S.teams[id]=T;S.pts[id]=S.pts[id]||0;return T}
@@ -918,6 +918,8 @@ function chalSweep(s0){const s=s0||S;if(!s||!s.teams||!s.players)return;const se
       for(const id of drop){const p=s.players[id];p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}
       if(drop.size){T.players=T.players.filter(id=>!drop.has(id));T.starters=T.starters.filter(id=>!drop.has(id))}}
     for(const id of T.players)seen.add(id);if(T.players.length<n&&T.players.length<5&&!T.chal.gone&&!isHuman(T.id))short.push(T)}
+  // A player whose team no longer lists him (Belle, Dec 30: Less showed as TBS but wasn't on TBS, so no mix could sign him) is a free agent again.
+  for(const p of Object.values(s.players)){const T=p.team&&s.teams[p.team];if(!T||!T.chal||T.players.includes(p.id)||p.trial)continue;p.team=null;p.con=null;const h=p.hist&&p.hist[p.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}
   if(s===S&&FA.length)for(const T of short){chalFill(T,T.chal.p,Math.random);while(T.starters.length<5&&T.starters.length<T.players.length){const x=T.players.find(id=>!T.starters.includes(id));if(!x)break;T.starters.push(x)}}}
 // Saves made before the real 2027 qualifier rosters were added: while the 2027 Kickoff is still to finish, the qualified
 // teams get their real lineups back and teams that missed the Kickoff break up.
@@ -2349,6 +2351,8 @@ function oqHoldEnd(q){const H=S.oqHold;S.oqHold=null;regEvent(H.i,H.reg,q)}
 // best unsigned players of its subregion who came free after the bracket was drawn (Belle, Dec 30: players released after
 // the first Masters sat in free agency while mixes in the bracket played 60-rated lineups).
 function oqRefill(ev){if(Object.values(ev.m).some(m=>m.res))return false;let ch=false;const k=ev.id.split('_').pop(),used=new Set(Object.values(S.teams).filter(T=>T.players.length).map(T=>T.name.toLowerCase()));
+  // An AI mix of this subregion that isn't in any event still running holds players no one gets to use: it breaks up first.
+  {const live=new Set(Object.values(S.events||{}).filter(e=>!e.done).flatMap(e=>e.teams));for(const T of Object.values(S.teams))if(T.chal&&!T.chal.org&&!isHuman(T.id)&&T.reg===ev.id.split('_').slice(-2)[0]&&T.chal.p===k&&T.players.length&&!live.has(T.id)){chalRelease(T);T.chal.gone=true;ch=true}}
   for(const id of ev.teams){const T=S.teams[id];if(!T||!T.chal||isHuman(id)||T.players.length<5)continue;const b=T.players.join();try{chalUpgrade(T,T.chal.p||k,Math.random)}catch(e){console.error(e)}if(T.players.join()!==b){T.starters=bestFive(T);ch=true}}
   for(const id of ev.teams){const T=S.teams[id];if(!T||!T.chal||isHuman(id))continue;const tr=T.players.filter(x=>S.players[x]&&S.players[x].trial);if(!tr.length)continue;ch=true;
     for(const x of tr){T.players=T.players.filter(y=>y!==x);T.starters=T.starters.filter(y=>y!==x);delete S.players[x]}chalFill(T,T.chal.p||k,Math.random);T.starters=T.players.slice(0,5);
