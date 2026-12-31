@@ -3077,10 +3077,14 @@ function aiUpgrade(T,maxMoves,minGain){let done=0;
     // Judge each move by the whole top 5 (ratings plus role coverage), the same way the roster trim does, so a signing isn't cut straight after.
     const others=T.starters.filter(id=>id!==w.id).map(id=>({o:ovr(S.players[id]),r:S.players[id].role,ag:S.players[id].ag})),base=coreScore(others.concat({o:wo,r:w.role,ag:w.ag}));
     cands.forEach(c=>{c.g=coreScore(others.concat(c))-base;c.sc=c.g+Math.random()*1.5});const ok2=cands.filter(c=>c.g>=minGain&&!(c.k==='pro'&&S.players[c.id].relBy===T.id+SYEAR()));if(!ok2.length)break;ok2.sort((a,b)=>b.sc-a.sc);const c=ok2[0];
-    if(T.players.length>=ROSTERMAX||!S.locked)releaseAny(T.id,w.id);else{T.starters=T.starters.filter(x=>x!==w.id)}
+    // Mid-season contracts can't be ended: the replaced starter goes back to the academy if he can, or the move is off
+    // (no paying a 6th man, Belle Dec 30).
+    const down=S.locked&&T.players.length<ROSTERMAX;if(down){const A=acadOf(T);if(!(proAcOk(w)&&!acTooGood(T,wo)&&A.lvl&&A.ids.length<ACSZ))break;T.starters=T.starters.filter(x=>x!==w.id)}
+    else if(T.players.length>=ROSTERMAX||!S.locked)releaseAny(T.id,w.id);else{T.starters=T.starters.filter(x=>x!==w.id)}
     let ok=false,nm='';if(c.k==='promote'){ok=promoteProspect(T.id,c.id);nm=S.players[c.id].name}else if(c.k==='pro'){ok=signPro(T.id,c.id,1+Math.floor(Math.random()*3));nm=S.players[c.id].name}else{ok=signFA(T.id,c.id);nm=(FAMAP.get(String(c.id))||{}).name}
     if(!ok){if(!w.team)signPro(T.id,w.id,1);if(T.players.includes(w.id)&&!T.starters.includes(w.id))T.starters.push(w.id);break}
     const nid=c.k==='fa'?faId(c.id):c.id;if(!T.starters.includes(nid)){T.starters=T.starters.filter(x=>x!==nid);if(T.starters.length<5)T.starters.push(nid)}
+    if(down&&sendDown(T.id,w.id))logMove(T.id,'demote',w.name,null,null,w.id);
     while(T.starters.length<5){const b=T.players.find(x=>!T.starters.includes(x));if(!b)break;T.starters.push(b)}
     T.chem=clamp(T.chem*.9,0,chCap(T));logMove(T.id,c.k,nm,w.name,null,nid,w.id);done++}
   return done}
@@ -3677,10 +3681,22 @@ function fwValid(T,c,b){if(b.ac){if(acTooGood(T,c.o))return null;const A=acadOf(
   if(fwImp(T,c)&&importsOf(T)>=impCap(T))return null;let room=capRoom(T),drop=null;
   if(T.players.length>=ROSTERMAX){if(isHuman(T.id))return null;const core=coreOf(T),pk=coreBest(core).pick;drop=core.filter(x=>!pk.includes(x)&&!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0];if(!drop)return null;room+=((S.players[drop.id].con||{}).sal||0)}
   if(room<b.sal&&!drop&&!isHuman(T.id)&&!firstPre()){const w=cutFor(T);if(w&&c.o-(fwImp(T,c)?2:0)-w.o>=5){drop=w;room+=((S.players[w.id].con||{}).sal||0)}}
+  // No 6th men (Belle, Dec 30): an AI tier 1 team with five already releases whoever the signing pushes out of its top 5.
+  if(!drop&&!isHuman(T.id)&&!T.chal&&T.players.length>=5){const w=benchFor(T,c);if(!w)return null;drop=w;room+=((S.players[w.id].con||{}).sal||0)}
   // v2: the bonus must be covered in cash too, with the minimum salary kept aside for each slot still open after him.
   if(EV2()&&room>=b.sal&&moneyRoom(T)+(room-capRoom(T))-b.sal-(isHuman(T.id)?0:Math.max(0,4-T.players.length)*MINSAL)<(b.bon||0))return null;
   return room>=b.sal?{drop}:null}
 // The player an AI team would cut to clear cap room: its weakest player who isn't newly signed.
+// No 6th men on AI tier 1 teams (Belle, Dec 30: a sub only costs a salary and a contract year). Whoever sits outside the
+// top 5 goes back to the academy if he can, otherwise he's released unless he's newly signed (then he waits as the sub).
+function aiNoSixth(T){if(!T||isHuman(T.id)||T.chal)return;let g=0;while(T.players.length>5&&g++<3){const top=bestFive(T);T.starters=top;
+  const out=T.players.filter(id=>!top.includes(id)).map(id=>S.players[id]).filter(Boolean).sort((a,b)=>dov(a)-dov(b));let done=false;
+  for(const p of out){if(proAcOk(p)&&!acTooGood(T,ovr(p))&&!sendDownWhy(T,p.id)&&sendDown(T.id,p.id)){logMove(T.id,'demote',p.name,null,null,p.id);done=true;break}
+    if(!isLocked(p)){releaseAny(T.id,p.id);logMove(T.id,'rel',p.name,null,null,p.id);done=true;break}}
+  if(!done)break;T.starters=bestFive(T)}}
+// The player a newcomer would push out of the top 5 (never locked), for teams that don't keep a 6th man.
+function benchFor(T,c){const core=coreOf(T),nw={id:'__new',o:c.o-(fwImp(T,c)?2:0),r:c.r,ag:c.ag},pk=coreBest(core.concat(nw)).pick;if(!pk.includes(nw))return null;
+  return core.filter(x=>!pk.includes(x)&&!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0]||null}
 function cutFor(T){if(isHuman(T.id))return null;return coreOf(T).filter(x=>!isLocked(S.players[x.id])).sort((a,b)=>a.o-b.o)[0]||null}
 // Every offer on a player right now: standing offers from earlier weeks, this week's AI bids and raises, and yours.
 function fwOffers(key){const F=S.fw;if(!F)return[];const m={};for(const [t,b] of Object.entries((F.off||{})[key]||{}))m[t]={key,t,...b,old:1};
@@ -3766,12 +3782,14 @@ function aiBuyouts(){if(!S||MODE!=='solo')return 0;let n=0;const pool=[];
   for(const C of T2B()){if(chalLock(C))continue;for(const id of C.players){const p=S.players[id];if(p&&!p.trial&&!p.ret&&!isLocked(p))pool.push([p,C])}}
   if(!pool.length)return 0;
   for(const T of PTV().filter(t=>!isHuman(t.id)).sort(()=>Math.random()-.5)){if(T.players.length<5)continue;const core=coreOf(T),base=coreBest(core).v;let best=null;
-    const drop=T.players.length>=ROSTERMAX?cutFor(T):null,dsal=drop&&!S.locked?((S.players[drop.id].con||{}).sal||0):0;
+    const drop0=T.players.length>=ROSTERMAX?cutFor(T):null;
     for(const [p,C] of pool){if(p.team!==C.id)continue;const im=isImport(p,T);if(im&&importsOf(T)>=impCap(T))continue;
+      // No 6th men (Belle, Dec 30): a team with five releases whoever the new player pushes out of the top 5, or doesn't buy.
+      const drop=drop0||(T.players.length>=5?benchFor(T,{o:ovr(p),r:p.role,ag:p.ag,pid:p.id}):null);if(!drop)continue;const dsal=!S.locked?((S.players[drop.id].con||{}).sal||0):0;
       const ask=salFor(eovr(p)),fee=p.con&&p.con.yrs>0?(p.con.sal||0)*p.con.yrs:0;if(capRoom(T)+dsal<ask||moneyRoom(T)+dsal<ask+fee)continue;
       const g=coreBest((drop?core.filter(x=>x.id!==drop.id):core).concat({o:ovr(p)-(im?2:0),r:p.role,ag:p.ag})).v-base;if(g<(t2Star(p)?1.5:3))continue;
-      const v=g-(ask+fee)/200000;if(!best||v>best.v)best={p,C,ask,fee,v}}
-    if(!best)continue;const {p,C,fee}=best;
+      const v=g-(ask+fee)/200000;if(!best||v>best.v)best={p,C,ask,fee,v,drop,dsal}}
+    if(!best)continue;const {p,C,fee,drop,dsal}=best;
     // Your T2 org (Belle, Dec 30): the team sends you a buyout offer instead, and you accept or decline it on the Trades page.
     if(isHuman(C.id)){const m=r5k(Math.max(fee,best.ask*.5,(p.con&&p.con.sal)||MINSAL));if(!(S.offers=S.offers||[]).some(o=>o.bo&&(o.get[0]===p.id||o.from===T.id))&&moneyRoom(T)+dsal>=best.ask+m)S.offers.push({id:'b'+Date.now().toString(36)+n+T.id,from:T.id,give:[],get:[p.id],m,bo:1,ask:best.ask});continue}
     if(t2Buy(T,p,C,fee,drop))n++}
@@ -3833,15 +3851,17 @@ function aiPromoteAcad(noFA){const pool=noFA?[]:fwCands();
       let fb=-1e9;for(const c of pool){if(fwImp(T,c)&&importsOf(T)>=impCap(T))continue;if(c.ask>room||fwCand(c.key)==null)continue;
         const g=coreBest(core.concat({o:c.o-(fwImp(T,c)?2:0),r:c.r,ag:c.ag})).v-base;if(g>=min)fb=Math.max(fb,g-c.ask/150000)}
       let ab=null,cut=null;for(const id of A.ids){const p=S.players[id];if(!p)continue;const sal=demCon(p)?0:rookieSal(eovr(p));let rl=null;
-        if(sal>room){if(weak&&ovr(p)>=weak.o+4&&sal<=room+((S.players[weak.id].con||{}).sal||0))rl=weak;else continue}
-        const g=coreBest(core.concat({o:ovr(p),r:p.role,ag:p.ag})).v-base;if(g<min)continue;const v=g-sal/150000;if(!ab||v>ab.v){ab={id,v,p};cut=rl}}
+        // A team with five already doesn't add a 6th man: the prospect has to take a released player's spot (Belle, Dec 30).
+        if(!short&&!full){if(!weak||ovr(p)<weak.o+2||sal>room+((S.players[weak.id].con||{}).sal||0))continue;rl=weak}
+        else if(sal>room)continue;
+        const g=coreBest((rl?core.filter(x=>x!==rl):core).concat({o:ovr(p),r:p.role,ag:p.ag})).v-base;if(g<min)continue;const v=g-sal/150000;if(!ab||v>ab.v){ab={id,v,p};cut=rl}}
       if(!ab||ab.v<fb)break;
       if(cut&&!bench)bench=cut;
       if(bench)releaseAny(T.id,bench.id);
       if(!promoteProspect(T.id,ab.id))break;logMove(T.id,'promote',ab.p.name,bench?S.players[bench.id].name:null,null,ab.id,bench?bench.id:null);T.starters=bestFive(T)}
-    // A prospect stuck at the academy cap with real potential (80+) is called up to the bench to keep growing, if there's a free roster spot and budget.
-    if(T.players.length<ROSTERMAX){const c=A.ids.map(id=>S.players[id]).filter(p=>p&&dov(p)>=ACCAP-1&&dpot(p)>=80&&(!isImport(p,T)||importsOf(T)<MAXIMP)&&(demCon(p)?0:rookieSal(eovr(p)))<=capRoom(T)).sort((a,b)=>dpot(b)-dpot(a))[0];
-      if(c&&promoteProspect(T.id,c.id)){logMove(T.id,'promote',c.name,null,null,c.id);T.starters=bestFive(T)}}}}
+    // (Removed, Belle Dec 30: AI teams no longer call a capped prospect up as a 6th man; it cost a salary and a contract year
+    // for a player who doesn't start.)
+    }}
 // Offseason retooling: AI teams cut players who didn't perform (under 0.90 rating over 15+ maps), even under contract,
 // and teams that finished in the bottom part of their region also drop their weakest starter. Up to 2 cuts (3 for the worst).
 function aiRetool(){for(const T of PTV()){if(isHuman(T.id))continue;const rk=regRank(T),cap=rk>=.75?3:2;let n=0;
@@ -3913,8 +3933,8 @@ function starBackstop(){if(!EV2())return 0;let n=0;
   return n}
 function lateSign(){let n=0;try{n+=starBackstop()}catch(e){console.error(e)}for(const p of proFAs().sort((a,b)=>dov(b)-dov(a))){if(dov(p)<78)break;const o=ovr(p),sal0=salFor(eovr(p));let best=null;
   for(const T of PTV().concat(MODE==='solo'?T2B():[])){if(isHuman(T.id))continue;if(T.chal&&T.players.length>=6&&!t2Rich(T))continue;const imp=isImport(p,T);if(imp&&importsOf(T)>=impCap(T))continue;
-    const core=coreOf(T),base=coreBest(core).v;let room=capRoom(T),drop=T.players.length>=ROSTERMAX||room<sal0*.6?cutFor(T):null;
-    if((T.players.length>=ROSTERMAX||room<sal0*.6)&&!drop)continue;if(drop&&o-(imp?2:0)-drop.o<3)continue;if(drop)room+=((S.players[drop.id].con||{}).sal||0);
+    const core=coreOf(T),base=coreBest(core).v;let room=capRoom(T),drop=T.players.length>=ROSTERMAX||room<sal0*.6?cutFor(T):!T.chal&&T.players.length>=5?benchFor(T,{o,r:p.role,ag:p.ag,pid:p.id}):null;
+    if((T.players.length>=ROSTERMAX||room<sal0*.6||(!T.chal&&T.players.length>=5))&&!drop)continue;if(drop&&o-(imp?2:0)-drop.o<3)continue;if(drop)room+=((S.players[drop.id].con||{}).sal||0);
     const ly=1+Math.floor(Math.random()*3),sal=EV2()?bidSal({ask:sal0},ly):Math.min(sal0,offerCap(T),Math.floor(room/5000)*5000);if(sal<MINSAL||(EV2()&&(sal>room||sal>offerCap(T))))continue;
     const g=coreBest((drop?core.filter(x=>x.id!==drop.id):core).concat({o:o-(imp?2:0),r:p.role,ag:p.ag})).v-base;if(g<=0)continue;
     const v=g-(T.chal?1.5+Math.max(0,dovN(o)-78)*.5:0);if(!best||v>best.v)best={T,g,v,drop,sal,ly}}
@@ -3950,7 +3970,7 @@ function finishOffseason(auto){
   for(const T of PTV())for(const id of expiring(T)){if(auto&&resign(T.id,id,2))continue;releaseAny(T.id,id)}
   offMig();if(S.off.step<5)offFA();finishFW();try{lateSign()}catch(e){console.error(e)}
   aiFillShort();for(const T of PTV()){if(T.players.length<5&&FA.length)autoFill(T.id);while(T.players.length<5)addTrial(T.id);for(const id of T.players)if(T.starters.length<5&&!T.starters.includes(id))T.starters.push(id)}
-  if(MODE==='solo'&&FA.length){try{aiStarFix()}catch(e){console.error(e)}for(const T of PTV())if(!isHuman(T.id))try{aiCallUp(T);aiRoleFix(T)}catch(e){console.error(e)}}
+  if(MODE==='solo'&&FA.length){try{aiStarFix()}catch(e){console.error(e)}for(const T of PTV())if(!isHuman(T.id))try{aiCallUp(T);aiRoleFix(T);aiCampRoles(T);aiNoSixth(T)}catch(e){console.error(e)}}
   if(S.cvRef)S.cv=S.cvRef;
   // The settle-up once free agency has decided who actually starts: the same soft rules, so a player coming off a good
   // season still can't be moved down by it.
@@ -4101,10 +4121,23 @@ function agRoleFix(p){if(p.role==='Flex')return;const c={};for(const a of p.ag.s
 // With fewer than 5 agents, out='' adds the new agent instead of replacing one.
 function agSwap(p,out,inn){if(!inn||p.ag.includes(inn))return false;if(!out){if(p.ag.length>=5)return false;p.ag.push(inn)}else{const i=p.ag.indexOf(out);if(i<0)return false;p.ag[i]=inn}p.agN=p.agN||{};p.agN[inn]=AGN;agRoleFix(p);return true}
 function agNeed(p,inn){return (p.role==='Flex'||roleOf(inn)===p.role?8:12)-2*cbl(S.teams[p.team],'sg')}
-function aiAgentCamp(){for(const T of PTV()){if(isHuman(T.id))continue;for(const id of T.players){const p=S.players[id];if(!p||!p.ag||!p.ag.length||Math.random()>.14)continue;
-  const pop=a=>MAPS.reduce((x,m)=>x+archList(m).reduce((y,A)=>y+A.sl.reduce((z,c)=>z+(slotOk(c,a)?Math.pow(Math.max(0,A.s*agWM(a,m)/100-45),2)*(slotMeta(c,null,m)===a?1:.4):0),0),0),0);
+// How much an agent is played across this season's map pool (meta weight).
+const agPopF=a=>MAPS.reduce((x,m)=>x+archList(m).reduce((y,A)=>y+A.sl.reduce((z,c)=>z+(slotOk(c,a)?Math.pow(Math.max(0,A.s*agWM(a,m)/100-45),2)*(slotMeta(c,null,m)===a?1:.4):0),0),0),0);
+function aiAgentCamp(){for(const T of PTV()){if(isHuman(T.id))continue;for(const id of T.players){const p=S.players[id];if(!p||!p.ag||!p.ag.length||Math.random()>.25)continue;
+  const pop=agPopF;
   const role=p.role==='Flex'?roleOf(p.ag[0]):p.role;const cand=(AG[role]||[]).filter(a=>!p.ag.includes(a)).sort((a,b)=>pop(b)-pop(a));
-  const out=p.ag.slice(1).sort((a,b)=>pop(a)-pop(b))[0]||p.ag[p.ag.length-1];if(cand.length&&pop(cand[0])>pop(out)*1.15)agSwap(p,out,cand[0])}}}
+  const out=p.ag.slice(1).sort((a,b)=>pop(a)-pop(b))[0]||p.ag[p.ag.length-1];if(cand.length&&pop(cand[0])>pop(out)*1.15)agSwap(p,out,cand[0])}
+  aiCampRoles(T)}}
+// The five plays every role by its agents (Belle, Dec 30: teams should read the agents, not the role labels). If the
+// starters' top agents can't cover all four roles, the starter whose role is doubled up (a Flex first) learns the best
+// agent of a missing role in place of one of his top 3, keeping his main agent. Only a swap that completes more roles is kept.
+function aiCampRoles(T){try{const one=p=>({o:ovr(p),r:p.role,ag:p.ag});for(let n=0;n<2;n++){const st=bestFive(T).map(id=>S.players[id]).filter(Boolean);if(st.length<5)break;
+    const cur=rolesCovered(st.map(one));if(cur>=4)break;const cnt=r=>st.filter(q=>q.role===r).length;let done=false;
+    const order=st.filter(q=>q.ag&&q.ag.length>=2).sort((a,b)=>(b.role==='Flex'?9:cnt(b.role))-(a.role==='Flex'?9:cnt(a.role))||dov(a)-dov(b));
+    for(const r of ROLE4){if(done)break;const nw0=(AG[r]||[]).slice().sort((a,b)=>agPopF(b)-agPopF(a));
+      for(const q of order){const nw=nw0.find(a=>!q.ag.includes(a));if(!nw)continue;const out=q.ag.slice(1,3).sort((a,b)=>agPopF(a)-agPopF(b))[0];
+        const ag2=q.ag.map(a=>a===out?nw:a);if(rolesCovered(st.map(x=>x===q?{o:ovr(x),r:x.role,ag:ag2}:one(x)))>cur){done=agSwap(q,out,nw);break}}}
+    if(!done)break}}catch(e){console.error(e)}}
 // Match engine scale: development spreads attributes out over the years (season 1 SD about 4, about 6.5 by season 10),
 // which stretched match stats far past real pro ranges. The engine reads each attribute against this season's starters,
 // mapped back onto the 2027 spread, so ratings, ACS and K:D stay near real VCT ranges while rank order is unchanged.
