@@ -2029,7 +2029,7 @@ function renderSaves(){
     return `<div class="svc${on?' on':''}" style="--tc:${esc(x.tc||tglow(x.team))}"><div class="svt">${T?chip({id:T[0],short:T[2]},'lg'):x.lg?`<span class="logo lg"><img class="${esc(x.lgk||'')}" src="${esc(x.lg)}" alt="" loading="lazy"></span>`:''}<div><b>${esc(nm)}</b><small>Save ${x.n||''}${on?' · playing now':''}</small></div></div>
     <div class="svm"><span>${x.season||2027} · ${esc(x.stage||'')}</span><small>Last played ${esc(when(x.t))}</small></div>
     <div class="svb">${SVDEL===x.id?`<span class="note">Delete this save for good?</span><button class="pri" data-svdelok="${x.id}">Delete</button><button data-act="svdelno">Keep</button>`:
-      `<button class="pri" data-svload="${x.id}">${on?'Continue':'Load'}</button><button data-svdel="${x.id}">Delete</button>`}</div></div>`};
+      `<button class="pri" data-svload="${x.id}">${on?'Continue':'Load'}</button><button data-svdl="${x.id}" title="Download this save as a file, to send for bug reports">Download</button><button data-svdel="${x.id}">Delete</button>`}</div></div>`};
   const main=`<div class="head"><div><h1>Solo league</h1><p>Pick up one of your saves or start a new one. Your game autosaves as you play.</p></div><div><button class="pri" data-act="svnew">New save</button></div></div>
   ${L.length?`<div class="svl">${L.map(card).join('')}</div>`:`<div class="panel"><p class="note" style="margin:0">No saves yet. Start a new save to choose your team.</p></div>`}`;
   shell(side,main)}
@@ -5974,6 +5974,7 @@ app.addEventListener('click',e=>{
   if(d.admdel){admSet(d.admdel,false);return}
   if(d.admkick){admKick(d.admkick);return}
   if(d.svload){svLoad(d.svload);return}
+  if(d.svdl){(async()=>{try{if(CUR===d.svdl)await slotSync(true);const str=await slotGet(d.svdl);if(!str)return;const nm=((SAVES.find(x=>x.id===d.svdl)||{}).name||d.svdl).replace(/[^\w -]+/g,'').trim()||'save';const u=URL.createObjectURL(new Blob([str],{type:'application/json'}));const A=document.createElement('a');A.href=u;A.download=nm+'.json';document.body.appendChild(A);A.click();A.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}catch(e){console.error(e)}})();return}
   if(d.svdel){SVDEL=d.svdel;render();return}
   if(d.svdelok){svDelete(d.svdelok);return}
   if(d.act==='svnew'){svNew();return}
