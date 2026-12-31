@@ -2865,27 +2865,27 @@ function archStd(m){const U=METAU[m]||META0[m]||[],sh={};let tot=0;const key=ags
 const ARCC=new Map();
 const archList=map=>{const L=ARCH[map]||[],W=S&&S.arw&&S.arw[map];if(!W)return L;const k=map+'|'+(S.agwv||0)+'|'+L.length;let c=ARCC.get(k);
   if(!c||c.src!==L){c={src:L,v:L.map(A=>W[A.n]?{...A,s:clamp(A.s+W[A.n],50,97)}:A)};ARCC.set(k,c)}return c.v};
-// Each patch (Belle, Dec 31): comps move with the agent buffs and nerfs. Every slot of a comp takes the average weight change
-// of the agents that can fill it, so nerfed duelists pull Double Duelist down and buffed initiators lift comps with two of
-// them. On each map a comp's shift is measured against that map's other comps. Last year's shifts fade by half.
-// Returns the comps that moved, with their change averaged over the maps in the pool, for the patch notes.
-const ARCK=4;
-function archPatch(maps,dw){S.arw=S.arw||{};const agl=ALLAG,sum={},cnt={};const sd=new Map();
-  const slotD=c=>{if(sd.has(c))return sd.get(c);const L=agl.filter(a=>slotOk(c,a)),v=L.length?L.reduce((x,a)=>x+(dw[a]||0),0)/L.length:0;sd.set(c,v);return v};
-  for(const m of ALLMAPS){const L=ARCH[m]||[];if(L.length<2)continue;const R=S.arw[m]=S.arw[m]||{};
-    for(const n of Object.keys(R)){R[n]=Math.round(R[n]*.5);if(!R[n])delete R[n]}
-    const raw=L.map(A=>A.sl.reduce((x,c)=>x+slotD(c),0)),mean=raw.reduce((a,b)=>a+b,0)/raw.length;
-    L.forEach((A,i)=>{const d=clamp(Math.round((raw[i]-mean)*ARCK),-14,14);if(d)R[A.n]=(R[A.n]||0)+d;
-      const e=A.s+(R[A.n]||0);if(e>95)R[A.n]-=e-95;if(e<55)R[A.n]+=55-e;if(!R[A.n])delete R[A.n];
-      if(maps.includes(m)){sum[A.n]=(sum[A.n]||0)+d;cnt[A.n]=(cnt[A.n]||0)+1}})}
+// Each patch (Belle, Dec 31): comps follow the agents that are good right now. A slot is worth the average weight of the
+// best 3 agents that can fill it (the best 1 for a single agent slot), so strong sentinels make comps with more sentinel
+// slots strong. On each map a comp is set against that map's other comps: its shift is ARCK per weight point above or
+// below their average, up to 20 either way. It's worked out fresh each patch from the current weights.
+const ARCK=2,ARCH_KEEP=.5;
+function archPatch(maps){S.arw=S.arw||{};const sum={},cnt={},sd=new Map(),old=JSON.parse(JSON.stringify(S.arw));
+  const slotV=c=>{if(sd.has(c))return sd.get(c);const ws=ALLAG.filter(a=>slotOk(c,a)).map(agW).sort((a,b)=>b-a).slice(0,c[0]==='a'?1:3),v=ws.length?ws.reduce((x,y)=>x+y,0)/ws.length:100;sd.set(c,v);return v};
+  for(const m of ALLMAPS){const L=ARCH[m]||[];if(L.length<2)continue;const R=S.arw[m]={};
+    // The map's own taste (the admin score) still counts, but at half its gap from the map's average comp, so the agents decide more.
+    const raw=L.map(A=>A.sl.reduce((x,c)=>x+slotV(c),0)),mean=raw.reduce((a,b)=>a+b,0)/raw.length,sm=L.reduce((x,A)=>x+A.s,0)/L.length;
+    L.forEach((A,i)=>{let d=Math.round(-(A.s-sm)*ARCH_KEEP+clamp((raw[i]-mean)*ARCK,-20,20));const e=A.s+d;if(e>95)d-=e-95;if(e<55)d+=55-e;if(d)R[A.n]=d})}
   // Every map in the pool keeps 1 or 2 S tier comps (86+ with its meta agents) after the patch (Belle, Dec 31).
   ARCC.clear();if(typeof ACC!=='undefined')ACC.clear();MFC.clear();
   for(const m of maps){const L=ARCH[m]||[];if(!L.length)continue;const R=S.arw[m]=S.arw[m]||{};
     const f=A=>{const g=archMetaAgs(A,m);return g.length?g.reduce((t,a)=>t+agWM(a,m),0)/g.length/100:1},eff=A=>A.s+(R[A.n]||0);
     const rows=L.map(A=>({A,f:f(A)})).map(x=>({...x,st:eff(x.A)*x.f})).sort((a,b)=>b.st-a.st);const nS=rows.filter(x=>x.st>=86).length;
-    const setTo=(x,st)=>{const want=Math.round(st/Math.max(.5,x.f)-x.A.s);const d=want-(R[x.A.n]||0);R[x.A.n]=want;if(!R[x.A.n])delete R[x.A.n];sum[x.A.n]=(sum[x.A.n]||0)+d;cnt[x.A.n]=cnt[x.A.n]||1};
+    const setTo=(x,st)=>{R[x.A.n]=Math.round(st/Math.max(.5,x.f)-x.A.s);if(!R[x.A.n])delete R[x.A.n]};
     if(!nS)setTo(rows[0],86.5+Math.random()*3);else if(nS>2)rows.slice(2).filter(x=>x.st>=86).forEach(x=>setTo(x,84.5));}
   ARCC.clear();if(typeof ACC!=='undefined')ACC.clear();
+  // Patch notes: each comp's change from last year, averaged over the maps in the pool.
+  for(const m of maps)for(const A of ARCH[m]||[]){const d=((S.arw[m]||{})[A.n]||0)-((old[m]||{})[A.n]||0);sum[A.n]=(sum[A.n]||0)+d;cnt[A.n]=(cnt[A.n]||0)+1}
   return Object.keys(sum).map(n=>[n,Math.round(sum[n]/cnt[n])]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1])}
 const ARK=new Map();
 // How many of an archetype's slots a comp fills (best assignment).
@@ -3927,7 +3927,7 @@ function agentPatch(){const W=S.agw=S.agw||AGW0(),W0={...W},pk=S.agentPicks||{},
   S.mpr=S.mpr||{};const MP=S.mapPlays||{},MG=S.mapAg||{};for(const m of ALLMAPS){const base=MAPAG[m]||{},R=S.mpr[m]=S.mpr[m]||{},n=(MP[m]||0)*2;
     for(const a of ALLAG){const old=R[a]!=null?R[a]:(base[a]??0),act=n?100*((MG[m]||{})[a]||0)/n:old,dw=W[a]-W0[a];
       let v=AGPT.old*old+AGPT.act*act+AGPT.base*(base[a]??0);v*=1+dw/AGPT.mul;if(dw>0)v+=dw*AGPT.add;R[a]=clamp(Math.round(v),0,100)}}
-  try{const dw={};for(const a of ALLAG)dw[a]=(W[a]??100)-(W0[a]??100);out.arch=archPatch(MAPS,dw)}catch(e){console.error(e);out.arch=[]}
+  try{const dw={};for(const a of ALLAG)dw[a]=(W[a]??100)-(W0[a]??100);out.arch=archPatch(MAPS)}catch(e){console.error(e);out.arch=[]}
   S.agwv=(S.agwv||0)+1;S.agp={y:SYEAR()+1,...out};if(typeof ACC!=='undefined')ACC.clear();
   MFC.clear();return out}
 function rotatePool(){const P=MAPS.slice(),last=S.lastPatch||MAPLAST0,W=m=>Math.max(1,MAPW[m]??50);
@@ -4650,7 +4650,7 @@ function viewOffseason(){
     if(P&&P.ag){const it=agChip;
       body+=`<h3 class="mlbl" style="margin-top:16px">Agent balance</h3><p class="note" style="margin:0 0 6px">Buffed agents make every comp they're in stronger, and nerfed agents make theirs weaker. Double arrows are big changes. In every archetype slot that takes a sub-role, the strongest agent is the meta pick, so buffs and nerfs reshuffle who plays.</p>
       <div class="rlab">Buffs</div><div class="agbal">${P.ag.buff.map(x=>it(x,1)).join('')||'<span class="note">None</span>'}</div><div class="rlab">Nerfs</div><div class="agbal">${P.ag.nerf.map(x=>it(x,0)).join('')||'<span class="note">None</span>'}</div>
-      ${(P.ag.arch||[]).length?`<h3 class="mlbl" style="margin-top:16px">Comp changes</h3><p class="note" style="margin:0 0 6px">Comps move with the agent changes: a comp built on nerfed roles gets weaker, one built on buffed roles stronger. Average change across the map pool.</p>
+      ${(P.ag.arch||[]).length?`<h3 class="mlbl" style="margin-top:16px">Comp changes</h3><p class="note" style="margin:0 0 6px">Comps follow the agents that are strong: the more slots a comp has for the best agents right now, the stronger it is. Change from last year, averaged across the map pool.</p>
       <div class="agbal">${P.ag.arch.map(([n,d])=>`<span class="tag" style="margin:2px">${esc(n)} <b style="color:${d>0?'var(--acc)':'#e0605a'}">${d>0?'▲ +':'▼ '}${d}</b></span>`).join('')}</div>`:''}`}
     body+=`<div class="actions"><button class="pri" data-offstep="3">Next: development</button></div>`}
   else if(v===3){const rows=o.dev.filter(x=>S.players[x.id]).sort((a,b)=>((b.nd??0)-(b.od??0))-((a.nd??0)-(a.od??0))).map(x=>{const p=S.players[x.id],xo=x.od??dovN(x.o),xn=x.nd??dovN(x.n),d=xn-xo;
