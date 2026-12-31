@@ -1038,7 +1038,8 @@ function oqPlayEv(ev,pri,r){for(const k of ev.ord){const m=ev.m[k];const a=src(e
 const oqGames=ev=>ev.ord.filter(k=>ev.m[k].res).map(k=>{const m=ev.m[k];return[m.ta,m.tb,m.res.sc[0],m.res.sc[1],k]});
 // An org swaps its weakest player for a clearly better free agent from its sub-region, at most once a split.
 function chalUpgrade(T,path,r){for(let n=0;n<3;n++)if(!chalUp1(T,path,r))break}
-function chalUp1(T,path,r){if(!T.chal.org||T.players.length<5)return;const ps=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>ovr(a)-ovr(b));const w=ps[0],L0=w?faAvail(T.reg,path).filter(f=>!(fImp(f,T)&&importsOf(T)-(isImport(w,T)?1:0)>=impCap(T))&&!(outSub(f,T)&&(EV2()||outsOf(T)-(outSub(w,T)?1:0)>=CHOUT))&&!(EV2()&&dovN(fo(f))>=80)):[];if(!w)return;const N=chalNeeds({players:T.players.filter(x=>x!==w.id)}),L=L0.filter(f=>f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0);const room=chalRoom(T)+(((w.con||{}).yrs>0&&(w.con||{}).sal)||0);let L2=L.filter(f=>chalSal(f)<=room);
+// Mixes upgrade too (Belle, Dec 30): a mix waiting for its qualifier swaps in clearly better unsigned players who came free.
+function chalUp1(T,path,r){if(T.players.length<5)return;const ps=T.players.map(id=>S.players[id]).filter(Boolean).sort((a,b)=>ovr(a)-ovr(b));const w=ps[0],L0=w?faAvail(T.reg,path).filter(f=>!(fImp(f,T)&&importsOf(T)-(isImport(w,T)?1:0)>=impCap(T))&&!(outSub(f,T)&&(EV2()||outsOf(T)-(outSub(w,T)?1:0)>=CHOUT))&&!(EV2()&&dovN(fo(f))>=80)):[];if(!w)return;const N=chalNeeds({players:T.players.filter(x=>x!==w.id)}),L=L0.filter(f=>f.role==='Flex'?N.flex<2&&N.open>0:N.want[f.role]>0);const room=chalRoom(T)+(((w.con||{}).yrs>0&&(w.con||{}).sal)||0);let L2=L.filter(f=>chalSal(f)<=room);
   // No better player for his role: a much better player of another role still takes the spot (the lineup reshuffles).
   if(!L2.length||fo(L2[0])<ovr(w)+3){L2=L0.filter(f=>chalSal(f)<=room);if(!L2.length||fo(L2[0])<ovr(w)+6)return}L.splice(0,L.length,...L2);
   T.players=T.players.filter(x=>x!==w.id);T.starters=T.starters.filter(x=>x!==w.id);if(w.trial)delete S.players[w.id];else{w.team=null;w.con=null;const h=w.hist&&w.hist[w.hist.length-1];if(h&&h[0]===T.id&&h[2]==null){h[2]=hiL();h[4]=hiE()}}chalSign(T,L[0]);return true}
@@ -2344,7 +2345,11 @@ function oqHoldStart(early){const H=S.oqHold;if(!FAREADY||!FA.length)return;if(!
 function oqHoldEnd(q){const H=S.oqHold;S.oqHold=null;regEvent(H.i,H.reg,q)}
 // Repair (Belle, Dec 30): a qualifier opened before the free agent list loaded filled its teams with trialists. Before its
 // first match, those teams sign real free agents from their path instead, and mixes take their best player's name.
+// Before your live qualifier's first match: teams with trialists sign real players, and every other team in it upgrades to the
+// best unsigned players of its subregion who came free after the bracket was drawn (Belle, Dec 30: players released after
+// the first Masters sat in free agency while mixes in the bracket played 60-rated lineups).
 function oqRefill(ev){if(Object.values(ev.m).some(m=>m.res))return false;let ch=false;const k=ev.id.split('_').pop(),used=new Set(Object.values(S.teams).filter(T=>T.players.length).map(T=>T.name.toLowerCase()));
+  for(const id of ev.teams){const T=S.teams[id];if(!T||!T.chal||isHuman(id)||T.players.length<5)continue;const b=T.players.join();try{chalUpgrade(T,T.chal.p||k,Math.random)}catch(e){console.error(e)}if(T.players.join()!==b){T.starters=bestFive(T);ch=true}}
   for(const id of ev.teams){const T=S.teams[id];if(!T||!T.chal||isHuman(id))continue;const tr=T.players.filter(x=>S.players[x]&&S.players[x].trial);if(!tr.length)continue;ch=true;
     for(const x of tr){T.players=T.players.filter(y=>y!==x);T.starters=T.starters.filter(y=>y!==x);delete S.players[x]}chalFill(T,T.chal.p||k,Math.random);T.starters=T.players.slice(0,5);
     if(!T.chal.org&&/^(Team Mix|Mix|No Org Yet)/.test(T.name)){const b=T.players.map(q=>S.players[q]).filter(q=>q&&!q.trial).sort((x,y)=>ovr(y)-ovr(x))[0];if(b){used.delete(T.name.toLowerCase());let nm=MIXN[Math.floor(Math.random()*MIXN.length)].replace('{c}',b.name);if((used.has(nm.toLowerCase())||mixCool(nm)))nm='Team '+b.name;for(let i=2;(used.has(nm.toLowerCase())||mixCool(nm));i++)nm='Team '+b.name+' '+i;T.name=nm.slice(0,32);T.short=chalTag([nm,b.name.slice(0,4)]);used.add(nm.toLowerCase())}}}
