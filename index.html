@@ -1739,7 +1739,7 @@ const BADGES={cd:['Aim Trainer','A flat boost to every player\'s Aim and Headsho
   lo:['Core Loyalty','Your 3 core players re-sign for less. Set your core at the start of each season.'],
   wd:['Second Wind','Your team plays better for the rest of a map after losing its first half.'],
   fr:['Film Room','Pick a team to study. Once your staff has had a match day to prepare, your team plays better against them and you get a scouting report on their veto and comps.'],
-  mt:['Passing the Torch','Pair a veteran with a young player. The young player grows faster, and the pair plays better when both start.']};
+  mt:['Veteran Presence','Pair a veteran with a young player. The young player grows faster, and the pair plays better when both start.']};
 const BKEYS=Object.keys(BADGES),CSLOTS=5,CBUYMAX=3;
 // Badges coaches never start with (bought only). Newer badges are listed here too, so existing saves and new games seed the same starting badges.
 const BNOSEED=new Set(['lo','rc','dh','wd','fr','mt']);
@@ -3894,7 +3894,7 @@ function compInfo(t,map,c){
   const off=t.starters.filter(id=>!S.players[id].ag.includes(c[id])).length;if(off)warn.push(off+' off their agent pool');
   return {s,warn};
 }
-// Second Wind, Film Room and Passing the Torch (Belle, Dec 30).
+// Second Wind, Film Room and Veteran Presence (Belle, Dec 30).
 const WDB=[0,3,6],FRB=[0,1.5,3],MTG=[0,1,1.5],MTS=[0,.5,1],MTVET=25,MTYNG=22;
 // Film Room: a human team studies one team (coach.fr = {tid, d}); the edge counts once the team has played a match since
 // picking it (T.frN counts its matches), so the staff had a match day to prepare. AI coaches always study their next opponent.
@@ -3912,7 +3912,7 @@ function frSel(T,id){const f=coachOf(T).fr,cur=f&&f.tid;const ev=curEvents().fil
   ids.sort((a,b)=>S.teams[a].name.localeCompare(S.teams[b].name));
   return `<select id="${id}" class="dd" aria-label="Team to study"><option value="">No team</option>${ids.map(x=>`<option value="${x}" ${x===cur?'selected':''}>${esc(S.teams[x].name)}</option>`).join('')}</select>`}
 const frNote=T=>{const f=coachOf(T).fr;if(!f||!f.tid||!S.teams[f.tid])return 'Pick a team to study.';return frReady(T)?`Studying ${S.teams[f.tid].name}: ready.`:`Studying ${S.teams[f.tid].name}: ready after your next match.`};
-// Passing the Torch: coach.mtp = {season: [[veteranId, youngId], ...]}. One pair (Elite: two). Pairs are kept by season,
+// Veteran Presence: coach.mtp = {season: [[veteranId, youngId], ...]}. One pair (Elite: two). Pairs are kept by season,
 // so setting next season's pairs after Champions doesn't touch the pairs the offseason growth reads (the season just played).
 // AI coaches pair their best veteran with the young player who has the most room to grow, every season.
 function mtPairs(T,y=cbKey()){const l=Math.min(2,cbl(T,'mt'));if(!l)return [];const C=coachOf(T),ok=(v,g)=>{const V=S.players[v],G=S.players[g];return V&&G&&v!==g&&T.players.includes(v)&&T.players.includes(g)&&V.age>=MTVET&&G.age<=MTYNG};
